@@ -72,6 +72,8 @@ function TradingViewWidgetComponent({
       allow_symbol_change: allowSymbolChange,
       hide_side_toolbar: hideSideToolbar,
       hide_top_toolbar: hideTopToolbar,
+      withdateranges: true,
+      save_image: true,
       calendar: calendar,
       details: details,
       studies: [

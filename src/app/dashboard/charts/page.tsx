@@ -11,6 +11,7 @@ import { TradeDoc, AccountDoc } from "@/lib/firebase/schema";
 import { DEMO_ACCOUNTS, generateTradesForAccount } from "@/lib/adminDemoData";
 import { TradingViewWidget } from "@/components/charts/TradingViewWidget";
 import { TradeExecutionChart } from "@/components/charts/TradeExecutionChart";
+import { MovableTradingViewWindow } from "@/components/charts/MovableTradingViewWindow";
 import { 
   GLOBAL_WATCHLIST_GROUPS, 
   resolveGlobalTradingViewSymbol 
@@ -44,6 +45,7 @@ function ChartsContent() {
   const [searchInput, setSearchInput] = useState<string>("");
   const [activeCategory, setActiveCategory] = useState<number>(0);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
+  const [isFloating, setIsFloating] = useState<boolean>(false);
 
   // Replay State
   const [trades, setTrades] = useState<TradeDoc[]>([]);
@@ -238,6 +240,21 @@ function ChartsContent() {
               <i className={`las ${isFullscreen ? "la-compress" : "la-expand"} text-base`}></i>
             </button>
 
+            {/* Float / Movable Window Button */}
+            <button
+              type="button"
+              onClick={() => setIsFloating(!isFloating)}
+              title="Pop out into Movable Floating Window"
+              className={`h-8 px-2.5 rounded border transition-colors flex items-center gap-1.5 text-xs font-mono ${
+                isFloating
+                  ? "bg-slate-700 border-slate-600 text-white"
+                  : "border-slate-800 hover:border-slate-700 text-slate-300 hover:text-white bg-[#090d16]"
+              }`}
+            >
+              <i className="las la-external-link-square-alt text-sm"></i>
+              <span className="hidden sm:inline">Float</span>
+            </button>
+
             {/* TradingView External Link */}
             <a
               href={`https://www.tradingview.com/chart/?symbol=${encodeURIComponent(selectedSymbol)}`}
@@ -285,6 +302,21 @@ function ChartsContent() {
               className="h-8 px-2.5 rounded border border-slate-800 hover:border-slate-700 text-slate-300 hover:text-white bg-[#090d16] transition-colors"
             >
               <i className={`las ${isFullscreen ? "la-compress" : "la-expand"} text-base`}></i>
+            </button>
+
+            {/* Float / Movable Window Button */}
+            <button
+              type="button"
+              onClick={() => setIsFloating(!isFloating)}
+              title="Pop out into Movable Floating Window"
+              className={`h-8 px-2.5 rounded border transition-colors flex items-center gap-1.5 text-xs font-mono ${
+                isFloating
+                  ? "bg-slate-700 border-slate-600 text-white"
+                  : "border-slate-800 hover:border-slate-700 text-slate-300 hover:text-white bg-[#090d16]"
+              }`}
+            >
+              <i className="las la-external-link-square-alt text-sm"></i>
+              <span className="hidden sm:inline">Float</span>
             </button>
           </div>
         )}
@@ -335,19 +367,36 @@ function ChartsContent() {
           </div>
 
           {/* Main Chart Container */}
-          <div className={`w-full ${isFullscreen ? "flex-1 min-h-0" : "h-[640px]"}`}>
-            <TradingViewWidget
-              key={`${selectedSymbol}-${activeInterval}`}
-              symbol={selectedSymbol}
-              interval={activeInterval}
-              autosize={true}
-              allowSymbolChange={true}
-              hideSideToolbar={false}
-              details={true}
-              calendar={false}
-              className="border-slate-800"
-            />
-          </div>
+          {isFloating ? (
+            <div className="h-64 flex flex-col items-center justify-center border border-slate-800 rounded-lg bg-[#090d16] text-xs font-mono text-slate-400 gap-2.5 p-6 text-center">
+              <i className="las la-window-restore text-3xl text-slate-500"></i>
+              <div>
+                <p className="font-semibold text-slate-300">Chart is active in Movable Floating Window</p>
+                <p className="text-slate-500 text-[11px] mt-0.5">You can drag, resize, minimize, or move the window anywhere on your screen.</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsFloating(false)}
+                className="mt-1 px-3 py-1 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded text-xs transition-colors border border-slate-700 font-mono"
+              >
+                Dock Chart Back In
+              </button>
+            </div>
+          ) : (
+            <div className={`w-full ${isFullscreen ? "flex-1 min-h-0" : "h-[640px]"}`}>
+              <TradingViewWidget
+                key={`${selectedSymbol}-${activeInterval}`}
+                symbol={selectedSymbol}
+                interval={activeInterval}
+                autosize={true}
+                allowSymbolChange={true}
+                hideSideToolbar={false}
+                details={true}
+                calendar={false}
+                className="border-slate-800"
+              />
+            </div>
+          )}
         </div>
       )}
 
@@ -375,6 +424,14 @@ function ChartsContent() {
           )}
         </div>
       )}
+
+      {/* Movable Floating TradingView Window */}
+      <MovableTradingViewWindow
+        isOpen={isFloating}
+        onClose={() => setIsFloating(false)}
+        onDock={() => setIsFloating(false)}
+        defaultSymbol={selectedSymbol}
+      />
 
     </div>
   );

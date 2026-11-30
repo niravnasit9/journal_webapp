@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { TradeDoc } from '@/lib/firebase/schema';
 import { TradingViewWidget } from '@/components/charts/TradingViewWidget';
 import { TradeExecutionChart } from '@/components/charts/TradeExecutionChart';
+import { MovableTradingViewWindow } from '@/components/charts/MovableTradingViewWindow';
 
 interface TradeDetailDrawerProps {
   isOpen: boolean;
@@ -16,6 +17,7 @@ interface TradeDetailDrawerProps {
 export const TradeDetailDrawer: React.FC<TradeDetailDrawerProps> = ({ isOpen, onClose, trade, currency }) => {
   const [chartView, setChartView] = useState<"replay" | "live">("replay");
   const [showChart, setShowChart] = useState<boolean>(true);
+  const [isFloatingChart, setIsFloatingChart] = useState<boolean>(false);
 
   if (!isOpen || !trade) return null;
 
@@ -69,13 +71,23 @@ export const TradeDetailDrawer: React.FC<TradeDetailDrawerProps> = ({ isOpen, on
               </span>
               <h2 className="text-xl font-bold text-primary tracking-tight">{trade.symbol}</h2>
               {currency === "USD" && (
-                <Link
-                  href={`/dashboard/charts?symbol=${encodeURIComponent(trade.symbol)}`}
-                  className="text-[10px] font-bold text-blue-400 hover:text-blue-300 flex items-center gap-1 bg-blue-500/10 hover:bg-blue-500/20 px-2 py-0.5 rounded border border-blue-500/20 transition-colors"
-                  title="Open full TradingView chart"
-                >
-                  <i className="las la-chart-line"></i> Full Chart
-                </Link>
+                <>
+                  <Link
+                    href={`/dashboard/charts?symbol=${encodeURIComponent(trade.symbol)}`}
+                    className="text-[10px] font-bold text-blue-400 hover:text-blue-300 flex items-center gap-1 bg-blue-500/10 hover:bg-blue-500/20 px-2 py-0.5 rounded border border-blue-500/20 transition-colors"
+                    title="Open full TradingView chart"
+                  >
+                    <i className="las la-chart-line"></i> Full Chart
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => setIsFloatingChart(true)}
+                    className="text-[10px] font-bold text-slate-300 hover:text-white flex items-center gap-1 bg-slate-800 hover:bg-slate-700 px-2 py-0.5 rounded border border-slate-700 transition-colors"
+                    title="Open in movable floating window"
+                  >
+                    <i className="las la-external-link-square-alt"></i> Float
+                  </button>
+                </>
               )}
             </div>
             <p className="text-xs text-secondary font-mono">{new Date(trade.open_time).toLocaleString()}</p>
@@ -289,6 +301,15 @@ export const TradeDetailDrawer: React.FC<TradeDetailDrawerProps> = ({ isOpen, on
 
         </div>
       </div>
+
+      {/* Floating Movable TradingView Window */}
+      {currency === "USD" && (
+        <MovableTradingViewWindow
+          isOpen={isFloatingChart}
+          onClose={() => setIsFloatingChart(false)}
+          defaultSymbol={trade.symbol}
+        />
+      )}
     </>
   );
 };
