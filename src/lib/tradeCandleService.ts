@@ -1,5 +1,6 @@
 import { UTCTimestamp } from "lightweight-charts";
 import { TradeDoc } from "@/lib/firebase/schema";
+import { getTradeTimeInSeconds, DEFAULT_BROKER_OFFSET_HOURS } from "@/lib/brokerTimeUtils";
 
 export interface CandleBar {
   time: UTCTimestamp;
@@ -45,19 +46,18 @@ export function generateAnchoredCandles(
   trade: TradeDoc,
   intervalMinutes: number = 5
 ): CandleBar[] {
-  const openMs = new Date(trade.open_time).getTime();
-  const closeMs = new Date(trade.close_time).getTime();
+  const { brokerSec: openSec } = getTradeTimeInSeconds(trade.open_time);
+  const { brokerSec: closeSec } = getTradeTimeInSeconds(trade.close_time);
   
   // Guard against invalid or backwards dates
-  const validStart = Math.min(openMs, closeMs);
-  const validEnd = Math.max(openMs, closeMs);
+  const validStart = Math.min(openSec, closeSec);
+  const validEnd = Math.max(openSec, closeSec);
   
   const stepSec = Math.max(60, intervalMinutes * 60);
-  const stepMs = stepSec * 1000;
 
   // Round open and close to step boundaries
-  const startSec = Math.floor(validStart / stepMs) * stepSec;
-  const endSec = Math.ceil(validEnd / stepMs) * stepSec;
+  const startSec = Math.floor(validStart / stepSec) * stepSec;
+  const endSec = Math.ceil(validEnd / stepSec) * stepSec;
 
   // Add 30 bars before entry and 30 bars after exit for clear market context
   const paddingBars = 35;
@@ -160,23 +160,24 @@ export async function getTradeCandles(
 ): Promise<CandleBar[]> {
   try {
     const { provider, ticker } = mapToExternalTicker(trade.symbol);
-    const openSec = Math.floor(new Date(trade.open_time).getTime() / 1000);
-    const closeSec = Math.floor(new Date(trade.close_time).getTime() / 1000);
+    const { brokerSec: openBrokerSec, utcSec: openUtcSec } = getTradeTimeInSeconds(trade.open_time);
+    const { brokerSec: closeBrokerSec, utcSec: closeUtcSec } = getTradeTimeInSeconds(trade.close_time);
     const padding = 3600 * 4; // 4 hours padding
 
     if (provider === "binance") {
       const intervalMap: Record<number, string> = { 1: "1m", 5: "5m", 15: "15m", 60: "1h" };
       const intervalStr = intervalMap[intervalMinutes] || "5m";
-      const startMs = (openSec - padding) * 1000;
-      const endMs = (closeSec + padding) * 1000;
+      const startMs = (openUtcSec - padding) * 1000;
+      const endMs = (closeUtcSec + padding) * 1000;
 
       const url = `https://api.binance.com/api/v3/klines?symbol=${ticker}&interval=${intervalStr}&startTime=${startMs}&endTime=${endMs}&limit=500`;
       const res = await fetch(url, { signal: AbortSignal.timeout(3500) });
       if (res.ok) {
         const raw = await res.json();
         if (Array.isArray(raw) && raw.length > 5) {
+          // Shift candle timestamps from UTC to Broker Time (UTC+2) to match broker execution
           return raw.map((k: any) => ({
-            time: Math.floor(k[0] / 1000) as UTCTimestamp,
+            time: (Math.floor(k[0] / 1000) + (DEFAULT_BROKER_OFFSET_HOURS * 3600)) as UTCTimestamp,
             open: parseFloat(k[1]),
             high: parseFloat(k[2]),
             low: parseFloat(k[3]),

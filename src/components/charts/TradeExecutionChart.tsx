@@ -14,6 +14,7 @@ import {
 } from "lightweight-charts";
 import { TradeDoc } from "@/lib/firebase/schema";
 import { getTradeCandles, CandleBar } from "@/lib/tradeCandleService";
+import { getTradeTimeInSeconds } from "@/lib/brokerTimeUtils";
 
 interface TradeExecutionChartProps {
   trade: TradeDoc;
@@ -45,6 +46,9 @@ export function TradeExecutionChart({
   const isBuy = trade.direction === "BUY";
   const netPnL = (trade.profit_loss || 0) - (trade.commission || 0);
   const isWin = netPnL >= 0;
+
+  const { formattedBrokerTime: openTimeStr } = getTradeTimeInSeconds(trade.open_time);
+  const { formattedBrokerTime: closeTimeStr } = getTradeTimeInSeconds(trade.close_time);
 
   const formatMoney = (val: number) => {
     return new Intl.NumberFormat(currency === "INR" ? "en-IN" : "en-US", {
@@ -125,8 +129,8 @@ export function TradeExecutionChart({
 
       candleSeries.setData(candles);
 
-      const openSec = Math.floor(new Date(trade.open_time).getTime() / 1000);
-      const closeSec = Math.floor(new Date(trade.close_time).getTime() / 1000);
+      const { brokerSec: openSec } = getTradeTimeInSeconds(trade.open_time);
+      const { brokerSec: closeSec } = getTradeTimeInSeconds(trade.close_time);
 
       // Align marker timestamps to closest candle bars
       const findClosestTime = (targetSec: number): UTCTimestamp => {
@@ -299,15 +303,15 @@ export function TradeExecutionChart({
       </div>
 
       {/* Clean Bottom Legend */}
-      <div className="flex items-center justify-between px-4 py-2 border-t border-slate-800 text-[11px] font-mono text-slate-400 bg-[#0c121e]">
-        <div className="flex items-center gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 border-t border-slate-800 text-[11px] font-mono text-slate-400 bg-[#0c121e]">
+        <div className="flex flex-wrap items-center gap-4">
           <div className="flex items-center gap-1.5">
             <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
-            <span>Entry ({new Date(trade.open_time).toLocaleTimeString()})</span>
+            <span>Entry {openTimeStr} (Broker UTC+2)</span>
           </div>
           <div className="flex items-center gap-1.5">
             <span className="w-2 h-2 rounded-full bg-slate-400"></span>
-            <span>Exit ({new Date(trade.close_time).toLocaleTimeString()})</span>
+            <span>Exit {closeTimeStr} (Broker UTC+2)</span>
           </div>
           {trade.stop_loss_price && (
             <div className="flex items-center gap-1.5 text-rose-400">
@@ -322,7 +326,8 @@ export function TradeExecutionChart({
             </div>
           )}
         </div>
-        <div>
+        <div className="flex items-center gap-3">
+          <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">Broker Time (UTC+2)</span>
           {trade.risk_reward_ratio ? (
             <span>R:R 1:{trade.risk_reward_ratio}</span>
           ) : null}

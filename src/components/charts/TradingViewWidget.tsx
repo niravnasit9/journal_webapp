@@ -26,7 +26,7 @@ function TradingViewWidgetComponent({
   theme: propTheme,
   interval = "D",
   autosize = true,
-  timezone = "Etc/UTC",
+  timezone = "Europe/Athens", // Default to Broker Server Time (UTC+2 / EET, Exness, Elefin, MT5)
   allowSymbolChange = true,
   hideSideToolbar = false,
   hideTopToolbar = false,
