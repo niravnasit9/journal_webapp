@@ -255,6 +255,18 @@ export interface PropFirmPreset {
   consistency_rule_pct: number;
 }
 
+export interface SavedPanDoc {
+  id: string;
+  owner_uid: string;
+  pan: string;
+  name: string;
+  relation?: string;
+  bank_name?: string;
+  demat_id?: string;
+  created_at: any;
+  updated_at?: any;
+}
+
 export interface IpoApplicationDoc {
   id: string;
   owner_uid: string;
@@ -267,7 +279,13 @@ export interface IpoApplicationDoc {
   lots_applied: number;
   total_amount: number; // calculated as lots_applied * minAmount
   
-  // New fields for tracking listed/sold IPOs
+  // Registrar & Application Data
+  shares_applied?: number;
+  shares_allotted?: number;
+  refund_amount?: number;
+  registrar?: string;
+
+  // Tracking listed/sold IPOs
   applied_account_id?: string; // Account applied from
   applied_account_name?: string; // Account name applied from
   allotted_account_id?: string; // Account received allotment in

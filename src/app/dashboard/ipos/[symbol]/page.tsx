@@ -1,13 +1,32 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useMemo } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import LoadingSpinner from "@/components/ui/LoadingSpinner";
 import toast from "react-hot-toast";
-import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import MultiPanAllotmentModal from "@/components/dashboard/MultiPanAllotmentModal";
+
+interface QuotaItem {
+  category: string;
+  shares: string;
+  percentage: string;
+  maxAllottees: string;
+  eligibleLimit: string;
+  rules: string;
+  isShareholder?: boolean;
+  isEmployee?: boolean;
+}
+
+interface FinancialItem {
+  period: string;
+  revenue: string;
+  pat: string;
+  netWorth: string;
+  borrowings: string;
+}
 
 export default function IpoDetailPage() {
   const params = useParams();
@@ -17,6 +36,9 @@ export default function IpoDetailPage() {
   const [loading, setLoading] = useState(true);
   const [ipoData, setIpoData] = useState<any>(null);
   const [deepData, setDeepData] = useState<any>(null);
+  const [isCheckerOpen, setIsCheckerOpen] = useState(false);
+  const [selectedQuota, setSelectedQuota] = useState<"RETAIL" | "SHAREHOLDER" | "SNII" | "BNII">("RETAIL");
+  const [selectedLots, setSelectedLots] = useState(1);
 
   useEffect(() => {
     fetchIpoDetails();
@@ -27,22 +49,29 @@ export default function IpoDetailPage() {
       setLoading(true);
       const res = await fetch("/api/ipos");
       if (!res.ok) throw new Error("Failed to fetch IPO data");
-      
+
       const allIpos = await res.json();
       const decodedSymbol = decodeURIComponent(symbol);
-      const specificIpo = allIpos.find((i: any) => i.symbol === decodedSymbol);
-      
+      const specificIpo = allIpos.find(
+        (i: any) =>
+          i.symbol === decodedSymbol ||
+          i.name?.toLowerCase().includes(decodedSymbol.toLowerCase()) ||
+          decodedSymbol.toLowerCase().includes(i.name?.toLowerCase() || "")
+      );
+
       if (!specificIpo) {
         toast.error("IPO details not found");
         router.push("/dashboard/ipos");
         return;
       }
-      
+
       setIpoData(specificIpo);
 
       if (specificIpo.detailUrl) {
         try {
-          const detailRes = await fetch(`/api/ipos/details?url=${encodeURIComponent(specificIpo.detailUrl)}`);
+          const detailRes = await fetch(
+            `/api/ipos/details?url=${encodeURIComponent(specificIpo.detailUrl)}`
+          );
           if (detailRes.ok) {
             const dData = await detailRes.json();
             setDeepData(dData);
@@ -59,39 +88,105 @@ export default function IpoDetailPage() {
     }
   };
 
+  // Base Calculations
+  const minAmt = ipoData?.minAmount || 15000;
+  const minLt = ipoData?.minLot || 1;
+  const isSme =
+    ipoData?.exchange?.includes("SME") || ipoData?.name?.includes("SME");
+  const isLive = ipoData?.status === "Live";
+
+  // Tier Calculation for Retail, Shareholders, sHNI and bHNI
+  const maxRetailLots = isSme ? 1 : Math.max(1, Math.floor(200000 / minAmt));
+  const minSHNILots = isSme ? 1 : Math.ceil(200000 / minAmt);
+  const maxSHNILots = isSme ? 5 : Math.max(minSHNILots, Math.floor(1000000 / minAmt));
+  const minBHNILots = isSme ? 6 : Math.ceil(1000000 / minAmt);
+
+  // Sync selected lots on quota change
+  useEffect(() => {
+    if (selectedQuota === "RETAIL" || selectedQuota === "SHAREHOLDER") {
+      setSelectedLots(1);
+    } else if (selectedQuota === "SNII") {
+      setSelectedLots(minSHNILots);
+    } else {
+      setSelectedLots(minBHNILots);
+    }
+  }, [selectedQuota, minSHNILots, minBHNILots]);
+
+  // Quota & Reservations logic - 100% dynamic from live scraped details
+  const quotaReservations: QuotaItem[] = useMemo(() => {
+    return deepData?.quotas || [];
+  }, [deepData?.quotas]);
+
+  // Check if Shareholders Quota is present in this IPO
+  const shareholderQuotaItem = useMemo(() => {
+    return quotaReservations.find(
+      (q) =>
+        q.isShareholder ||
+        q.category.toLowerCase().includes("shareholder") ||
+        q.category.toLowerCase().includes("share holder")
+    );
+  }, [quotaReservations]);
+
   if (loading) {
     return (
-      <div className="flex h-[60vh] items-center justify-center">
-        <LoadingSpinner />
+      <div className="flex flex-col h-[65vh] items-center justify-center gap-3">
+        <LoadingSpinner className="w-8 h-8 text-purple-600" />
+        <p className="text-xs text-secondary font-medium">
+          Loading Live IPO Intelligence & Quotas...
+        </p>
       </div>
     );
   }
 
   if (!ipoData) return null;
 
-  const lotSizeData = [
-    { cat: "Retail (Min)", lots: 1, shares: ipoData.minLot, amount: ipoData.minAmount },
-    { cat: "sHNI (Min)", lots: Math.ceil(200000 / ipoData.minAmount), shares: ipoData.minLot * Math.ceil(200000 / ipoData.minAmount), amount: ipoData.minAmount * Math.ceil(200000 / ipoData.minAmount) },
-    { cat: "bHNI (Min)", lots: Math.ceil(1000000 / ipoData.minAmount), shares: ipoData.minLot * Math.ceil(1000000 / ipoData.minAmount), amount: ipoData.minAmount * Math.ceil(1000000 / ipoData.minAmount) },
-  ];
-
-
-
-  // Dynamic Timeline Logic
+  // Timeline Step Tracker
   const parseDate = (dStr: string) => {
-    if (dStr === "TBA" || !dStr) return Infinity;
+    if (!dStr || dStr === "TBA") return Infinity;
     const d = new Date(dStr);
     return isNaN(d.getTime()) ? Infinity : d.getTime();
   };
-  
+
   const today = new Date().getTime();
   const timelineSteps = [
-    { label: "Open", date: ipoData.date, time: parseDate(ipoData.date), icon: "la-door-open" },
-    { label: "Close", date: ipoData.closeDate, time: parseDate(ipoData.closeDate), icon: "la-door-closed" },
-    { label: "Allotment", date: ipoData.allotmentDate || deepData?.allotmentDate || "TBA", time: parseDate(ipoData.allotmentDate || deepData?.allotmentDate), icon: "la-award" },
-    { label: "Listing", date: ipoData.listingDate || deepData?.listingDate || "TBA", time: parseDate(ipoData.listingDate || deepData?.listingDate), icon: "la-flag-checkered" }
+    {
+      label: "Bidding Open",
+      date: ipoData.date,
+      time: parseDate(ipoData.date),
+      icon: "la-door-open",
+    },
+    {
+      label: "Bidding Close",
+      date: ipoData.closeDate,
+      time: parseDate(ipoData.closeDate),
+      icon: "la-door-closed",
+    },
+    {
+      label: "Allotment Finalized",
+      date: deepData?.allotmentDate || ipoData.allotmentDate || "TBA",
+      time: parseDate(deepData?.allotmentDate || ipoData.allotmentDate),
+      icon: "la-award",
+    },
+    {
+      label: "Refunds / Unblocking",
+      date: deepData?.refundsDate || "1 Day after Allotment",
+      time: parseDate(deepData?.refundsDate),
+      icon: "la-undo",
+    },
+    {
+      label: "Demat Transfer",
+      date: deepData?.dematDate || "Prior to Listing",
+      time: parseDate(deepData?.dematDate),
+      icon: "la-wallet",
+    },
+    {
+      label: "Listing on Exchange",
+      date: deepData?.listingDate || ipoData.listingDate || "TBA",
+      time: parseDate(deepData?.listingDate || ipoData.listingDate),
+      icon: "la-flag-checkered",
+    },
   ];
-  
+
   let currentStepIndex = -1;
   timelineSteps.forEach((s, i) => {
     if (today >= s.time && s.date !== "TBA") {
@@ -99,271 +194,771 @@ export default function IpoDetailPage() {
     }
   });
 
-  // Hard override based on status to ensure accuracy even if dates are missing or slightly off
-  if (ipoData.status === 'Closed' && currentStepIndex < 1) currentStepIndex = 1;
-  if (ipoData.status === 'Allotment Awaited' && currentStepIndex < 1) currentStepIndex = 1;
-  if (ipoData.status === 'Allotment Out' && currentStepIndex < 2) currentStepIndex = 2;
-  if (ipoData.status === 'Listed' && currentStepIndex < 3) currentStepIndex = 3;
+  if (ipoData.status === "Closed" && currentStepIndex < 1) currentStepIndex = 1;
+  if (ipoData.status === "Allotment Awaited" && currentStepIndex < 2) currentStepIndex = 1;
+  if (ipoData.status === "Allotment Out" && currentStepIndex < 3) currentStepIndex = 2;
+  if (ipoData.status === "Listed" && currentStepIndex < 5) currentStepIndex = 5;
 
   const getProgressWidth = (idx: number) => {
     if (idx === -1) return 0;
     if (idx >= timelineSteps.length - 1) return 100;
-    return (idx * (100 / (timelineSteps.length - 1)));
+    return idx * (100 / (timelineSteps.length - 1));
   };
   const timelineWidth = getProgressWidth(currentStepIndex);
 
+  // Computed Current Investment for interactive calculator
+  const computedShares = selectedLots * minLt;
+  const computedAmount = selectedLots * minAmt;
+
   return (
-    <div className="max-w-6xl mx-auto space-y-8 pb-24 animate-in fade-in zoom-in duration-500">
-      
-      {/* Premium Navigation & Header */}
-      <div className="flex items-center justify-between mb-2 sticky top-0 bg-background/80 backdrop-blur-xl z-40 py-4 border-b border-default/50">
-        <div className="flex items-center gap-4">
-          <button onClick={() => router.back()} className="w-10 h-10 flex items-center justify-center rounded-full bg-surface hover:bg-elevated text-secondary hover:text-primary transition-all border border-default shadow-sm hover:shadow-md">
-            <i className="las la-arrow-left text-xl"></i>
+    <div className="max-w-7xl mx-auto space-y-6 sm:space-y-8 pb-24 p-3.5 sm:p-6 animate-fade-in text-primary">
+      {/* 1. Header Navigation Bar */}
+      <div className="flex items-center justify-between sticky top-0 bg-base/85 backdrop-blur-xl z-40 py-3 border-b border-default">
+        <div className="flex items-center gap-3">
+          <button
+            onClick={() => router.back()}
+            className="w-9 h-9 flex items-center justify-center rounded-xl bg-surface hover:bg-elevated text-secondary hover:text-primary transition-all border border-default shadow-xs"
+            aria-label="Back to IPOs"
+          >
+            <i className="las la-arrow-left text-lg"></i>
           </button>
-          <div className="flex flex-col">
-            <h1 className="text-xl md:text-2xl font-extrabold text-primary tracking-tight leading-none truncate max-w-[200px] sm:max-w-md">{ipoData.name}</h1>
-            <span className="text-[10px] text-muted font-mono tracking-wider uppercase mt-1">{ipoData.symbol}</span>
+          <div>
+            <h1 className="text-lg sm:text-2xl font-extrabold text-primary tracking-tight leading-tight truncate max-w-[220px] sm:max-w-md">
+              {ipoData.name}
+            </h1>
+            <p className="text-[11px] text-muted font-mono tracking-wider uppercase mt-0.5">
+              {ipoData.symbol || "MAINBOARD"} &bull; {ipoData.exchange || "NSE/BSE"} &bull;{" "}
+              {deepData?.issueType || "Book Built Issue"}
+            </p>
           </div>
         </div>
+
         <div className="flex items-center gap-2">
-          <Badge variant="neutral" className="bg-blue-500/10 text-blue-500 border-blue-500/20 text-xs hidden sm:inline-flex">
-            <i className="las la-building mr-1"></i> {ipoData.exchange.includes('NSE') && !ipoData.exchange.includes('SME') ? 'MAINBOARD' : 'SME'}
+          <Badge
+            variant="neutral"
+            className="bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/20 text-xs hidden sm:inline-flex"
+          >
+            <i className="las la-building mr-1"></i> {isSme ? "SME ISSUE" : "MAINBOARD"}
           </Badge>
-          <span className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-bold uppercase tracking-wider whitespace-nowrap border ${
-            ipoData.status === 'Live' ? 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20' : 
-            ipoData.status === 'Upcoming' ? 'bg-blue-500/10 text-blue-500 border-blue-500/20' :
-            ipoData.status === 'Allotment Awaited' || ipoData.status === 'Closed' ? 'bg-amber-500/10 text-amber-500 border-amber-500/20' :
-            ipoData.status === 'Allotment Out' ? 'bg-cyan-500/10 text-cyan-500 border-cyan-500/20' :
-            ipoData.status === 'Listed' ? 'bg-purple-500/10 text-purple-500 border-purple-500/20' :
-            'bg-surface border-default/50 text-muted'
-          }`}>
-            {ipoData.status === 'Live' && <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse mr-1.5"></span>}
-            {ipoData.status}
+
+          <span
+            className={`inline-flex items-center rounded-lg px-2.5 py-1 text-xs font-bold uppercase tracking-wider whitespace-nowrap border ${
+              isLive
+                ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
+                : ipoData.status === "Upcoming"
+                ? "bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20"
+                : ipoData.status === "Allotment Out"
+                ? "bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/20"
+                : ipoData.status === "Listed"
+                ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
+                : "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20"
+            }`}
+          >
+            {isLive && (
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse mr-1.5"></span>
+            )}
+            {ipoData.status || "Upcoming"}
           </span>
 
-          {/* Glowing Check Allotment Button */}
-          {ipoData.status === 'Allotment Out' && deepData?.allotmentUrl ? (
-            <a 
-              href={deepData.allotmentUrl} 
-              target="_blank" 
-              rel="noopener noreferrer"
-              className="ml-2 group relative inline-flex items-center gap-2 px-3 py-1.5 text-xs font-bold text-white transition-all duration-300 bg-gradient-to-r from-blue-600 to-indigo-600 rounded-lg hover:from-blue-500 hover:to-indigo-500 border border-blue-400/50 shadow-[0_0_15px_rgba(59,130,246,0.5)] hover:shadow-[0_0_25px_rgba(59,130,246,0.8)]"
-            >
-              <i className="las la-external-link-alt text-sm"></i>
-              Check Allotment
-              <span className="absolute inset-0 rounded-lg ring-2 ring-white/20 group-hover:ring-white/50 transition-all duration-300"></span>
-            </a>
-          ) : (
-            <button 
-              disabled
-              className="ml-2 inline-flex items-center gap-2 px-3 py-1.5 text-xs font-bold text-muted transition-all duration-300 bg-surface rounded-lg border border-default/50 opacity-50 cursor-not-allowed"
-            >
-              <i className="las la-lock text-sm"></i>
-              Allotment Locked
-            </button>
-          )}
+          <Button
+            onClick={() => setIsCheckerOpen(true)}
+            className="text-xs py-1.5 px-3 bg-purple-600 hover:bg-purple-700 text-white font-bold rounded-xl flex items-center gap-1.5 shadow-xs"
+          >
+            <i className="las la-poll-h text-sm"></i>
+            <span className="hidden xs:inline">Check Allotment</span>
+          </Button>
         </div>
       </div>
 
-      {/* Spectacular Hero Banner */}
-      <div className="relative rounded-3xl overflow-hidden border border-default/30 shadow-2xl group">
-        {/* Animated Background */}
-        <div className="absolute inset-0 bg-gradient-to-br from-purple-900/40 via-background to-blue-900/40"></div>
-        <div className="absolute top-0 left-0 w-full h-full bg-[url('https://www.transparenttextures.com/patterns/cubes.png')] opacity-10 mix-blend-overlay"></div>
-        <div className="absolute -top-24 -right-24 w-96 h-96 bg-purple-500/20 rounded-full blur-[100px] group-hover:bg-purple-500/30 transition-colors duration-700"></div>
-        
-        <div className="relative z-10 p-6 md:p-10 flex flex-col md:flex-row items-center gap-8 backdrop-blur-sm">
-          {/* Logo Entity */}
-          <div className="w-32 h-32 rounded-2xl bg-white p-3 shadow-xl ring-4 ring-white/10 shrink-0 transform group-hover:scale-105 transition-transform duration-500">
-            <img src={`https://api.dicebear.com/7.x/initials/svg?seed=${ipoData.name}&backgroundColor=000000&textColor=ffffff`} alt={ipoData.name} className="w-full h-full object-contain rounded-xl" />
+      {/* 2. Hero Header Card */}
+      <div className="relative rounded-3xl overflow-hidden border border-default shadow-sm group bg-surface">
+        <div className="absolute inset-0 bg-gradient-to-br from-purple-500/5 via-surface to-blue-500/5 pointer-events-none"></div>
+
+        <div className="relative z-10 p-5 sm:p-8 flex flex-col md:flex-row items-center gap-6 sm:gap-8">
+          <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl bg-elevated border border-default p-2.5 shadow-sm flex items-center justify-center font-extrabold text-2xl sm:text-3xl text-purple-600 dark:text-purple-400 shrink-0">
+            {ipoData.name.charAt(0).toUpperCase()}
           </div>
-          
-          {/* Core Metrics */}
+
           <div className="flex-1 w-full flex flex-col md:flex-row justify-between gap-6">
-            <div className="space-y-4">
+            <div className="space-y-3">
               <div>
-                <p className="text-xs text-muted uppercase tracking-widest font-bold mb-1">Offer Period</p>
-                <p className="text-lg font-medium text-primary bg-surface/50 px-3 py-1.5 rounded-lg inline-block border border-default/50 backdrop-blur-md">
-                  <i className="las la-calendar-day text-purple-400 mr-2"></i>
-                  {ipoData.date} <span className="text-muted mx-2">→</span> {ipoData.closeDate}
+                <p className="text-[10px] text-muted uppercase tracking-widest font-bold mb-1">
+                  Issue Bidding Window
+                </p>
+                <p className="text-sm sm:text-base font-semibold text-primary bg-elevated px-3 py-1.5 rounded-xl inline-block border border-default">
+                  <i className="las la-calendar-day text-purple-500 mr-2"></i>
+                  {ipoData.date} <span className="text-muted mx-1.5">&rarr;</span>{" "}
+                  {ipoData.closeDate}
                 </p>
               </div>
-              <div className="flex gap-4">
-                <div className="bg-surface/50 px-4 py-2 rounded-xl border border-default/50 backdrop-blur-md">
-                  <p className="text-[10px] text-muted uppercase tracking-widest mb-0.5">Issue Price</p>
-                  <p className="text-xl font-bold">{ipoData.priceRange}</p>
+
+              <div className="flex gap-2.5 sm:gap-3 flex-wrap">
+                <div className="bg-elevated px-3 py-2 rounded-xl border border-default">
+                  <p className="text-[10px] text-muted uppercase tracking-wider mb-0.5">
+                    Price Band
+                  </p>
+                  <p className="text-sm sm:text-base font-bold font-mono text-primary">
+                    {ipoData.priceRange || ipoData.issuePrice || "TBA"}
+                  </p>
                 </div>
-                <div className="bg-surface/50 px-4 py-2 rounded-xl border border-default/50 backdrop-blur-md">
-                  <p className="text-[10px] text-muted uppercase tracking-widest mb-0.5">Lot Size</p>
-                  <p className="text-xl font-bold">{ipoData.minLot}</p>
+                <div className="bg-elevated px-3 py-2 rounded-xl border border-default">
+                  <p className="text-[10px] text-muted uppercase tracking-wider mb-0.5">
+                    Lot Size
+                  </p>
+                  <p className="text-sm sm:text-base font-bold font-mono text-primary">
+                    {minLt} Shares
+                  </p>
                 </div>
+                <div className="bg-elevated px-3 py-2 rounded-xl border border-default">
+                  <p className="text-[10px] text-muted uppercase tracking-wider mb-0.5">
+                    Min. Retail Bid
+                  </p>
+                  <p className="text-sm sm:text-base font-bold font-mono text-primary">
+                    ₹{minAmt.toLocaleString()}
+                  </p>
+                </div>
+                <div className="bg-elevated px-3 py-2 rounded-xl border border-default">
+                  <p className="text-[10px] text-muted uppercase tracking-wider mb-0.5">
+                    Total Issue Size
+                  </p>
+                  <p className="text-sm sm:text-base font-bold font-mono text-primary">
+                    {ipoData.issueSize || deepData?.issueSize || "TBA"}
+                  </p>
+                </div>
+                {deepData?.employeeDiscount && (
+                  <div className="bg-purple-500/10 border border-purple-500/20 px-3 py-2 rounded-xl">
+                    <p className="text-[10px] text-purple-600 dark:text-purple-400 uppercase tracking-wider font-bold mb-0.5">
+                      Employee Discount
+                    </p>
+                    <p className="text-sm sm:text-base font-bold font-mono text-purple-600 dark:text-purple-400">
+                      ₹{deepData.employeeDiscount} / share
+                    </p>
+                  </div>
+                )}
               </div>
             </div>
 
-            {/* GMP Highlight or Listed Performance */}
-            {ipoData.status === 'Listed' ? (
-              <div className="bg-surface/80 p-5 rounded-2xl border border-default shadow-lg flex flex-col justify-center items-center min-w-[200px] backdrop-blur-md transform group-hover:-translate-y-1 transition-transform duration-300">
-                <p className="text-xs text-muted uppercase tracking-widest font-bold mb-2">Current LTP</p>
-                <div className="text-3xl font-extrabold tracking-tight text-emerald-500 drop-shadow-[0_0_15px_rgba(16,185,129,0.3)]">
-                  {ipoData.currentLtp?.split(' ')[0] || '--'}
-                </div>
-                <p className="text-[10px] text-emerald-500 font-bold mt-1">{ipoData.currentLtp?.split(' ')[1] || ''}</p>
+            {/* Premium / LTP Box */}
+            <div className="bg-elevated p-4 sm:p-5 rounded-2xl border border-default shadow-xs flex flex-col justify-center items-center min-w-[200px]">
+              <p className="text-[10px] text-muted uppercase tracking-widest font-bold mb-1">
+                {ipoData.status === "Listed" ? "Current LTP" : "Expected Premium (GMP)"}
+              </p>
+              <div
+                className={`text-2xl sm:text-3xl font-extrabold font-mono tracking-tight ${
+                  ipoData.status === "Listed"
+                    ? "text-emerald-600 dark:text-emerald-400"
+                    : ipoData.gmp &&
+                      !ipoData.gmp.startsWith("₹0") &&
+                      !ipoData.gmp.includes("--")
+                    ? "text-emerald-600 dark:text-emerald-400"
+                    : "text-secondary"
+                }`}
+              >
+                {ipoData.status === "Listed"
+                  ? ipoData.currentLtp || "--"
+                  : ipoData.gmp || "No GMP yet"}
               </div>
-            ) : (
-              <div className="bg-surface/80 p-5 rounded-2xl border border-default shadow-lg flex flex-col justify-center items-center min-w-[200px] backdrop-blur-md transform group-hover:-translate-y-1 transition-transform duration-300">
-                <p className="text-xs text-muted uppercase tracking-widest font-bold mb-2">Expected Premium</p>
-                <div className={`text-4xl font-extrabold tracking-tight ${ipoData.gmp && !ipoData.gmp.startsWith('₹0') ? 'text-emerald-500 drop-shadow-[0_0_15px_rgba(16,185,129,0.3)]' : 'text-rose-500 drop-shadow-[0_0_15px_rgba(244,63,94,0.3)]'}`}>
-                  {ipoData.gmp}
-                </div>
+              <p className="text-[10px] text-secondary font-medium mt-1">
+                {ipoData.status === "Listed" ? "Exchange Traded" : "Grey Market Estimate"}
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* 3. SPECIAL SHAREHOLDERS QUOTA CALLOUT BANNER (When Applicable) */}
+      {shareholderQuotaItem && (
+        <div className="rounded-3xl border border-amber-500/30 bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-transparent p-5 sm:p-6 shadow-xs space-y-2.5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-xl bg-amber-500/20 border border-amber-500/30 flex items-center justify-center text-amber-600 dark:text-amber-400 text-lg">
+                <i className="las la-crown"></i>
               </div>
+              <div>
+                <h3 className="text-sm sm:text-base font-extrabold text-amber-600 dark:text-amber-400 flex items-center gap-2">
+                  <span>Shareholders Quota Available ({shareholderQuotaItem.percentage})</span>
+                  <span className="text-[10px] font-bold bg-amber-500/20 text-amber-700 dark:text-amber-300 px-2 py-0.5 rounded-full uppercase">
+                    Double Application Allowed
+                  </span>
+                </h3>
+                <p className="text-xs text-secondary mt-0.5">
+                  Reserved Shares: <span className="font-mono font-bold text-primary">{shareholderQuotaItem.shares}</span> &bull; Eligible limit: <span className="font-semibold text-primary">{shareholderQuotaItem.eligibleLimit}</span>
+                </p>
+              </div>
+            </div>
+
+            <Button
+              onClick={() => {
+                setSelectedQuota("SHAREHOLDER");
+                setSelectedLots(1);
+              }}
+              className="py-1.5 px-3 bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs rounded-xl shadow-xs shrink-0"
+            >
+              <i className="las la-calculator mr-1"></i> Apply as Shareholder
+            </Button>
+          </div>
+
+          <div className="p-3 rounded-xl bg-surface/80 border border-amber-500/20 text-xs text-secondary space-y-1">
+            <p className="font-bold text-primary flex items-center gap-1.5">
+              <i className="las la-info-circle text-amber-500"></i>
+              <span>Insider Application Strategy:</span>
+            </p>
+            <p className="leading-relaxed">
+              If you held shares of the parent company on the record date, you can apply in <strong>BOTH</strong> the <strong>Retail Quota</strong> (up to ₹2 Lakh) AND the <strong>Shareholders Quota</strong> (up to ₹2 Lakh) using the <strong>SAME PAN card</strong>! Both applications will be treated as separate valid bids.
+            </p>
+            {deepData?.reservationNote && (
+              <p className="text-[11px] text-muted pt-1 border-t border-default/50 italic">
+                &ldquo;{deepData.reservationNote}&rdquo;
+              </p>
             )}
           </div>
         </div>
+      )}
+
+      {/* 4. ELIGIBLE QUOTA & RESERVATION BREAKDOWN */}
+      <div className="rounded-3xl border border-default bg-surface p-5 sm:p-6 shadow-xs space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-default">
+          <div>
+            <h2 className="text-base sm:text-lg font-extrabold text-primary flex items-center gap-2">
+              <i className="las la-pie-chart text-purple-600 dark:text-purple-400 text-xl"></i>
+              <span>Eligible Quota & Investor Reservations</span>
+            </h2>
+            <p className="text-xs text-muted mt-0.5">
+              SEBI statutory allocation limits, shares reserved, and allotment methodology
+            </p>
+          </div>
+          <span className="text-[11px] font-bold uppercase text-purple-600 dark:text-purple-400 bg-purple-500/10 px-2.5 py-1 rounded-lg border border-purple-500/20 w-fit">
+            {isSme ? "SEBI SME Quota" : "SEBI Mainboard Quota"}
+          </span>
+        </div>
+
+        {/* Quota Cards Grid */}
+        {quotaReservations.length > 0 ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3.5">
+            {quotaReservations.map((quota, idx) => {
+              const isRetail = quota.category.toLowerCase().includes("retail");
+              const isSHNI =
+                quota.category.toLowerCase().includes("snii") ||
+                quota.category.toLowerCase().includes("s-hni") ||
+                quota.category.toLowerCase().includes("< ₹10l");
+              const isBHNI =
+                quota.category.toLowerCase().includes("bnii") ||
+                quota.category.toLowerCase().includes("b-hni") ||
+                quota.category.toLowerCase().includes("> ₹10l");
+              const isShareholder =
+                quota.isShareholder ||
+                quota.category.toLowerCase().includes("shareholder");
+              const isEmployee =
+                quota.isEmployee ||
+                quota.category.toLowerCase().includes("employee");
+
+              return (
+                <div
+                  key={idx}
+                  className={`p-4 rounded-2xl bg-elevated border transition-all flex flex-col justify-between space-y-3 ${
+                    isShareholder
+                      ? "border-amber-500/50 bg-amber-500/5"
+                      : isRetail
+                      ? "border-purple-500/30"
+                      : "border-default hover:border-purple-500/30"
+                  }`}
+                >
+                  <div>
+                    <div className="flex items-center justify-between mb-2">
+                      <span
+                        className={`text-[10px] font-extrabold uppercase px-2 py-0.5 rounded border ${
+                          isShareholder
+                            ? "bg-amber-500/20 text-amber-600 dark:text-amber-400 border-amber-500/30"
+                            : isRetail
+                            ? "bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/20"
+                            : isSHNI
+                            ? "bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20"
+                            : isBHNI
+                            ? "bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/20"
+                            : isEmployee
+                            ? "bg-pink-500/10 text-pink-600 dark:text-pink-400 border-pink-500/20"
+                            : "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
+                        }`}
+                      >
+                        {quota.percentage}
+                      </span>
+                      {quota.maxAllottees && quota.maxAllottees !== "--" && (
+                        <span className="text-[10px] text-muted font-medium">
+                          Max: {quota.maxAllottees}
+                        </span>
+                      )}
+                    </div>
+
+                    <h3 className="font-bold text-sm text-primary leading-snug flex items-center gap-1.5">
+                      {isShareholder && <i className="las la-crown text-amber-500"></i>}
+                      <span>{quota.category}</span>
+                    </h3>
+
+                    <div className="mt-2.5 pt-2 border-t border-default space-y-1.5 text-xs">
+                      <div className="flex justify-between items-center">
+                        <span className="text-muted text-[11px]">Investment Limit:</span>
+                        <span className="font-semibold text-primary text-[11px] truncate max-w-[150px]">
+                          {quota.eligibleLimit}
+                        </span>
+                      </div>
+                      <div className="flex justify-between items-center">
+                        <span className="text-muted text-[11px]">Reserved Shares:</span>
+                        <span className="font-mono font-semibold text-primary text-[11px]">
+                          {quota.shares}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="p-2.5 rounded-xl bg-surface border border-default text-[11px] text-muted space-y-1">
+                    <span className="font-bold text-primary block text-[10px] uppercase">
+                      Allotment Rule:
+                    </span>
+                    <p className="line-clamp-2 leading-relaxed">{quota.rules}</p>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="p-8 rounded-2xl bg-elevated border border-dashed border-default text-center">
+            <p className="text-xs text-secondary font-medium">
+              Official quota reservations will appear here once published by the registrar & company in the Final RHP.
+            </p>
+          </div>
+        )}
       </div>
 
-      {/* Main Grid Data */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        
-        {/* Left Column: Subs & Timeline */}
-        <div className="space-y-6 lg:col-span-2">
-          
-          {/* Subscription Dashboard */}
-          {/* Subscription Dashboard */}
-          <div className="rounded-xl border border-white/10 bg-[#0f0f0f] overflow-hidden">
-            <div className="p-4 border-b border-white/5 flex justify-between items-center">
-              <h3 className="font-bold text-white flex items-center gap-2 text-sm">
-                <i className="las la-fire text-orange-500 text-lg"></i> Live Subscription
-              </h3>
+      {/* 5. INTERACTIVE QUOTA APPLICATION CALCULATOR */}
+      <div className="rounded-3xl border border-default bg-surface p-5 sm:p-6 shadow-xs space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-default">
+          <div>
+            <h2 className="text-base sm:text-lg font-extrabold text-primary flex items-center gap-2">
+              <i className="las la-calculator text-emerald-600 dark:text-emerald-400 text-xl"></i>
+              <span>Interactive Application & Quota Calculator</span>
+            </h2>
+            <p className="text-xs text-muted mt-0.5">
+              Select your application category to calculate required UPI mandate amount, max lots, and eligibility
+            </p>
+          </div>
+
+          {/* Tier Selector Buttons */}
+          <div className="flex items-center gap-1 bg-elevated p-1 rounded-xl border border-default text-xs font-bold flex-wrap">
+            <button
+              onClick={() => setSelectedQuota("RETAIL")}
+              className={`px-3 py-1.5 rounded-lg transition-all ${
+                selectedQuota === "RETAIL"
+                  ? "bg-purple-600 text-white shadow-xs"
+                  : "text-muted hover:text-primary"
+              }`}
+            >
+              Retail (&lt; ₹2L)
+            </button>
+            {shareholderQuotaItem && (
+              <button
+                onClick={() => setSelectedQuota("SHAREHOLDER")}
+                className={`px-3 py-1.5 rounded-lg transition-all flex items-center gap-1 ${
+                  selectedQuota === "SHAREHOLDER"
+                    ? "bg-amber-600 text-white shadow-xs"
+                    : "text-amber-600 dark:text-amber-400 hover:text-amber-700"
+                }`}
+              >
+                <i className="las la-crown"></i>
+                <span>Shareholders</span>
+              </button>
+            )}
+            <button
+              onClick={() => setSelectedQuota("SNII")}
+              className={`px-3 py-1.5 rounded-lg transition-all ${
+                selectedQuota === "SNII"
+                  ? "bg-purple-600 text-white shadow-xs"
+                  : "text-muted hover:text-primary"
+              }`}
+            >
+              sHNI (₹2L - ₹10L)
+            </button>
+            <button
+              onClick={() => setSelectedQuota("BNII")}
+              className={`px-3 py-1.5 rounded-lg transition-all ${
+                selectedQuota === "BNII"
+                  ? "bg-purple-600 text-white shadow-xs"
+                  : "text-muted hover:text-primary"
+              }`}
+            >
+              bHNI (&gt; ₹10L)
+            </button>
+          </div>
+        </div>
+
+        {/* Calculator Display */}
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 p-4 rounded-2xl bg-elevated border border-default items-center">
+          <div>
+            <span className="text-[10px] text-muted uppercase font-bold block mb-1">
+              Select Lots to Apply
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() =>
+                  setSelectedLots((prev) =>
+                    Math.max(
+                      selectedQuota === "RETAIL" || selectedQuota === "SHAREHOLDER"
+                        ? 1
+                        : selectedQuota === "SNII"
+                        ? minSHNILots
+                        : minBHNILots,
+                      prev - 1
+                    )
+                  )
+                }
+                className="w-9 h-9 rounded-xl bg-surface border border-default hover:bg-elevated flex items-center justify-center font-bold text-base transition-colors"
+              >
+                -
+              </button>
+              <input
+                type="number"
+                min={
+                  selectedQuota === "RETAIL" || selectedQuota === "SHAREHOLDER"
+                    ? 1
+                    : selectedQuota === "SNII"
+                    ? minSHNILots
+                    : minBHNILots
+                }
+                max={
+                  selectedQuota === "RETAIL" || selectedQuota === "SHAREHOLDER"
+                    ? maxRetailLots
+                    : selectedQuota === "SNII"
+                    ? maxSHNILots
+                    : 100
+                }
+                value={selectedLots}
+                onChange={(e) => setSelectedLots(Number(e.target.value) || 1)}
+                className="w-20 text-center font-bold font-mono text-base py-1.5 bg-surface border border-default rounded-xl text-primary focus:outline-none"
+              />
+              <button
+                onClick={() =>
+                  setSelectedLots((prev) =>
+                    Math.min(
+                      selectedQuota === "RETAIL" || selectedQuota === "SHAREHOLDER"
+                        ? maxRetailLots
+                        : selectedQuota === "SNII"
+                        ? maxSHNILots
+                        : 100,
+                      prev + 1
+                    )
+                  )
+                }
+                className="w-9 h-9 rounded-xl bg-surface border border-default hover:bg-elevated flex items-center justify-center font-bold text-base transition-colors"
+              >
+                +
+              </button>
             </div>
-            <div className="grid grid-cols-4 divide-x divide-white/5">
-              <div className="p-5 flex flex-col justify-center items-center text-center">
-                <p className="text-[11px] text-slate-500 mb-1 font-bold">QIB</p>
-                <p className="text-xl font-bold text-white">{ipoData.subsQib !== '--' ? ipoData.subsQib : (deepData?.subsQib || "--")}</p>
+            <span className="text-[10px] text-muted mt-1 block">
+              {selectedQuota === "RETAIL" || selectedQuota === "SHAREHOLDER"
+                ? `1 to ${maxRetailLots} lots permitted`
+                : selectedQuota === "SNII"
+                ? `${minSHNILots} to ${maxSHNILots} lots permitted`
+                : `Min ${minBHNILots} lots`}
+            </span>
+          </div>
+
+          <div>
+            <span className="text-[10px] text-muted uppercase font-bold block mb-1">
+              Total Shares
+            </span>
+            <p className="text-xl sm:text-2xl font-bold font-mono text-primary">
+              {computedShares.toLocaleString()} Shares
+            </p>
+            <span className="text-[10px] text-muted mt-0.5 block">
+              {selectedLots} Lot(s) &times; {minLt} shares
+            </span>
+          </div>
+
+          <div>
+            <span className="text-[10px] text-muted uppercase font-bold block mb-1">
+              Required Cut-off Amount
+            </span>
+            <p className="text-xl sm:text-2xl font-extrabold font-mono text-purple-600 dark:text-purple-400">
+              ₹{computedAmount.toLocaleString()}
+            </p>
+            <span className="text-[10px] text-muted mt-0.5 block">
+              Blocked via UPI / ASBA
+            </span>
+          </div>
+
+          <div className="flex flex-col gap-2">
+            <Button
+              onClick={() =>
+                router.push(
+                  `/dashboard/ipos?log=true&symbol=${encodeURIComponent(
+                    ipoData.symbol || ipoData.name
+                  )}&lots=${selectedLots}&amount=${computedAmount}`
+                )
+              }
+              className="w-full py-2.5 bg-purple-600 hover:bg-purple-700 text-white font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 shadow-xs"
+            >
+              <i className="las la-plus-circle text-base"></i>
+              <span>
+                Apply as {selectedQuota === "SHAREHOLDER" ? "Shareholder" : selectedQuota}
+              </span>
+            </Button>
+            <button
+              onClick={() => setIsCheckerOpen(true)}
+              className="w-full py-1.5 text-xs text-secondary hover:text-primary font-semibold flex items-center justify-center gap-1"
+            >
+              <i className="las la-users"></i> Check Multi-PAN Allotment
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* 6. Live Subscription Telemetry & Timeline */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="space-y-6 lg:col-span-2">
+          {/* Subscription Demand */}
+          <div className="rounded-3xl border border-default bg-surface overflow-hidden shadow-xs">
+            <div className="p-4 border-b border-default bg-elevated flex justify-between items-center">
+              <h3 className="font-bold text-primary flex items-center gap-2 text-sm">
+                <i className="las la-fire text-orange-500 text-lg"></i> Live Subscription Demand
+              </h3>
+              <span className="text-[11px] text-muted font-medium">Bidding telemetry</span>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-default">
+              <div className="p-4 flex flex-col justify-center items-center text-center">
+                <p className="text-[10px] uppercase text-muted mb-1 font-bold">QIB Quota</p>
+                <p className="text-xl font-bold font-mono text-primary">
+                  {ipoData.subsQib !== "--" ? ipoData.subsQib : deepData?.subsQib || "--"}
+                </p>
               </div>
-              <div className="p-5 flex flex-col justify-center items-center text-center">
-                <p className="text-[11px] text-slate-500 mb-1 font-bold">NII</p>
-                <p className="text-xl font-bold text-white">{ipoData.subsNii !== '--' ? ipoData.subsNii : (deepData?.subsNii || "--")}</p>
+              <div className="p-4 flex flex-col justify-center items-center text-center">
+                <p className="text-[10px] uppercase text-muted mb-1 font-bold">NII / HNI Quota</p>
+                <p className="text-xl font-bold font-mono text-primary">
+                  {ipoData.subsNii !== "--" ? ipoData.subsNii : deepData?.subsNii || "--"}
+                </p>
               </div>
-              <div className="p-5 flex flex-col justify-center items-center text-center">
-                <p className="text-[11px] text-blue-500 mb-1 font-bold">Retail</p>
-                <p className="text-xl font-bold text-white">{ipoData.subsRetail !== '--' ? ipoData.subsRetail : (deepData?.subsRetail || "--")}</p>
+              <div className="p-4 flex flex-col justify-center items-center text-center">
+                <p className="text-[10px] uppercase text-purple-600 dark:text-purple-400 mb-1 font-bold">
+                  Retail Quota
+                </p>
+                <p className="text-xl font-bold font-mono text-primary">
+                  {ipoData.subsRetail !== "--" ? ipoData.subsRetail : deepData?.subsRetail || "--"}
+                </p>
               </div>
-              <div className="p-5 flex flex-col justify-center items-center text-center">
-                <p className="text-[11px] text-emerald-500 mb-1 font-bold">Total</p>
-                <p className="text-xl font-bold text-white">{ipoData.subs || "--"}</p>
+              <div className="p-4 flex flex-col justify-center items-center text-center">
+                <p className="text-[10px] uppercase text-emerald-600 dark:text-emerald-400 mb-1 font-bold">
+                  Total Oversubscribed
+                </p>
+                <p className="text-xl font-extrabold font-mono text-emerald-600 dark:text-emerald-400">
+                  {ipoData.subs || ipoData.subscription || "--"}
+                </p>
               </div>
             </div>
           </div>
 
-          {/* Timeline & Details */}
-          <Card className="p-6 bg-elevated border-default shadow-sm">
-            <h3 className="font-bold text-primary flex items-center gap-2 mb-8">
-              <i className="las la-project-diagram text-purple-500 text-xl"></i> IPO Timeline
+          {/* Timeline Schedule */}
+          <Card className="p-5 sm:p-6 bg-surface border-default shadow-xs rounded-3xl">
+            <h3 className="font-bold text-primary flex items-center gap-2 mb-6 text-sm sm:text-base">
+              <i className="las la-project-diagram text-purple-500 text-lg"></i> Complete IPO Schedule & Milestones
             </h3>
-            
-            <div className="relative px-4">
-              <div className="absolute top-3 left-6 w-[calc(100%-3rem)] h-1 bg-surface rounded-full overflow-hidden">
-                <div className="h-full bg-purple-500 shadow-[0_0_10px_rgba(168,85,247,0.5)] transition-all duration-1000 ease-in-out" style={{ width: `${timelineWidth}%` }}></div>
+
+            <div className="relative px-2 sm:px-4">
+              <div className="absolute top-3 left-6 w-[calc(100%-3rem)] h-1 bg-elevated rounded-full overflow-hidden">
+                <div
+                  className="h-full bg-purple-600 transition-all duration-700 ease-in-out"
+                  style={{ width: `${timelineWidth}%` }}
+                ></div>
               </div>
-              
-              <div className="flex justify-between relative z-10">
+
+              <div className="flex justify-between relative z-10 overflow-x-auto no-scrollbar gap-2">
                 {timelineSteps.map((step, idx) => {
                   const isCompleted = currentStepIndex >= idx;
-                  
+
                   return (
-                    <div key={idx} className="flex flex-col items-center w-24">
-                      <div className={`w-7 h-7 rounded-full flex items-center justify-center border-2 mb-3 shadow-lg transition-colors duration-500 ${
-                        isCompleted 
-                          ? "bg-purple-500 text-white border-elevated ring-2 ring-purple-500/30"
-                          : "bg-surface text-muted border-elevated ring-2 ring-default"
-                      }`}>
+                    <div key={idx} className="flex flex-col items-center min-w-[70px] sm:min-w-[85px]">
+                      <div
+                        className={`w-7 h-7 rounded-full flex items-center justify-center border-2 mb-2 text-xs shadow-xs transition-colors shrink-0 ${
+                          isCompleted
+                            ? "bg-purple-600 text-white border-purple-600"
+                            : "bg-surface text-muted border-default"
+                        }`}
+                      >
                         <i className={`las ${isCompleted ? "la-check" : step.icon}`}></i>
                       </div>
-                      <p className={`text-xs font-bold transition-colors ${isCompleted ? "text-primary" : "text-muted"}`}>{step.label}</p>
-                      <p className="text-[10px] text-muted">{step.date}</p>
+                      <p
+                        className={`text-[11px] sm:text-xs font-bold text-center leading-tight ${
+                          isCompleted ? "text-primary" : "text-muted"
+                        }`}
+                      >
+                        {step.label}
+                      </p>
+                      <p className="text-[10px] text-muted text-center mt-0.5 whitespace-nowrap">
+                        {step.date}
+                      </p>
                     </div>
                   );
                 })}
               </div>
             </div>
 
-            <div className="mt-10 grid grid-cols-2 sm:grid-cols-4 gap-4 p-4 bg-surface/50 rounded-2xl border border-default/50">
+            <div className="mt-8 grid grid-cols-2 sm:grid-cols-4 gap-3 p-3.5 bg-elevated rounded-2xl border border-default text-xs">
               <div>
-                <p className="text-[10px] text-muted uppercase">Issue Size</p>
-                <p className="text-sm font-bold mt-1">{ipoData.issueSize}</p>
+                <p className="text-[10px] text-muted uppercase font-bold">Issue Size</p>
+                <p className="text-xs sm:text-sm font-semibold text-primary mt-0.5">
+                  {ipoData.issueSize || deepData?.issueSize || "--"}
+                </p>
               </div>
               <div>
-                <p className="text-[10px] text-muted uppercase">Face Value</p>
-                <p className="text-sm font-bold mt-1">{deepData?.faceValue || "--"}</p>
+                <p className="text-[10px] text-muted uppercase font-bold">Face Value</p>
+                <p className="text-xs sm:text-sm font-semibold text-primary mt-0.5">
+                  {deepData?.faceValue || "₹10 per share"}
+                </p>
               </div>
               <div>
-                <p className="text-[10px] text-muted uppercase">Listed On</p>
-                <p className="text-sm font-bold mt-1">{ipoData.exchange}</p>
+                <p className="text-[10px] text-muted uppercase font-bold">Listing Exchanges</p>
+                <p className="text-xs sm:text-sm font-semibold text-primary mt-0.5">
+                  {ipoData.exchange || "NSE / BSE"}
+                </p>
               </div>
               <div>
-                <p className="text-[10px] text-muted uppercase">Registrar</p>
-                <p className="text-sm font-bold mt-1 truncate">{deepData?.registrar || "--"}</p>
+                <p className="text-[10px] text-muted uppercase font-bold">Registrar</p>
+                <p className="text-xs sm:text-sm font-semibold text-primary mt-0.5 truncate">
+                  {deepData?.registrar || "Link Intime / KFintech"}
+                </p>
               </div>
             </div>
           </Card>
+
+          {/* Company Financials (Dynamic Multi-Year Table) */}
+          {deepData?.financials && deepData.financials.length > 0 && (
+            <div className="rounded-3xl border border-default bg-surface p-5 sm:p-6 shadow-xs space-y-4">
+              <div className="flex items-center justify-between pb-3 border-b border-default">
+                <div>
+                  <h3 className="font-bold text-primary flex items-center gap-2 text-sm sm:text-base">
+                    <i className="las la-chart-bar text-emerald-500 text-lg"></i> Financial Performance Overview
+                  </h3>
+                  <p className="text-[11px] text-muted">Consolidated figures in ₹ Crore</p>
+                </div>
+                <span className="text-[10px] text-secondary bg-elevated px-2 py-1 rounded-md border border-default font-mono">
+                  Audited SEBI RHP
+                </span>
+              </div>
+
+              <div className="overflow-x-auto no-scrollbar">
+                <table className="w-full text-xs text-left">
+                  <thead>
+                    <tr className="border-b border-default text-[10px] text-muted uppercase">
+                      <th className="py-2.5 px-3">Metric</th>
+                      {deepData.financials.map((f: FinancialItem, idx: number) => (
+                        <th key={idx} className="py-2.5 px-3 text-right">
+                          {f.period}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-default">
+                    <tr>
+                      <td className="py-2.5 px-3 font-semibold text-primary">Total Revenue / Income</td>
+                      {deepData.financials.map((f: FinancialItem, idx: number) => (
+                        <td key={idx} className="py-2.5 px-3 text-right font-mono font-bold text-primary">
+                          ₹{f.revenue}
+                        </td>
+                      ))}
+                    </tr>
+                    <tr>
+                      <td className="py-2.5 px-3 font-semibold text-emerald-600 dark:text-emerald-400">
+                        Profit After Tax (PAT)
+                      </td>
+                      {deepData.financials.map((f: FinancialItem, idx: number) => (
+                        <td key={idx} className="py-2.5 px-3 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                          ₹{f.pat}
+                        </td>
+                      ))}
+                    </tr>
+                    <tr>
+                      <td className="py-2.5 px-3 font-semibold text-primary">Net Worth</td>
+                      {deepData.financials.map((f: FinancialItem, idx: number) => (
+                        <td key={idx} className="py-2.5 px-3 text-right font-mono text-primary">
+                          ₹{f.netWorth}
+                        </td>
+                      ))}
+                    </tr>
+                    <tr>
+                      <td className="py-2.5 px-3 font-semibold text-muted">Total Borrowings / Debt</td>
+                      {deepData.financials.map((f: FinancialItem, idx: number) => (
+                        <td key={idx} className="py-2.5 px-3 text-right font-mono text-muted">
+                          ₹{f.borrowings}
+                        </td>
+                      ))}
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
         </div>
 
-        {/* Right Column: Lots & Valuation */}
+        {/* Right Column: Key Valuation & Quick Actions */}
         <div className="space-y-6">
-          <Card className="p-0 bg-elevated border-default overflow-hidden shadow-sm">
-            <div className="p-4 border-b border-default bg-surface/30"><h3 className="font-bold text-primary">Investment Tiers</h3></div>
-            <div className="divide-y divide-default/50">
-              {lotSizeData.map((l, i) => (
-                <div key={i} className="p-4 hover:bg-surface/30 transition-colors flex justify-between items-center group">
-                  <div>
-                    <p className="text-sm font-bold text-primary">{l.cat}</p>
-                    <p className="text-xs text-muted mt-0.5">{l.lots} Lot(s) &bull; {l.shares} Shares</p>
+          {/* Key Valuation Metrics */}
+          {deepData?.valuation && Object.keys(deepData.valuation).length > 0 && (
+            <Card className="p-5 bg-surface border-default rounded-3xl shadow-xs space-y-3.5">
+              <h4 className="text-xs font-bold text-primary uppercase tracking-wider flex items-center gap-2">
+                <i className="las la-balance-scale text-purple-600"></i> Valuation & Shareholding
+              </h4>
+              <div className="divide-y divide-default text-xs">
+                {Object.entries(deepData.valuation).map(([metric, val]: [string, any], i) => (
+                  <div key={i} className="py-2.5 flex justify-between items-center">
+                    <span className="text-muted font-medium">{metric}</span>
+                    <div className="text-right">
+                      <span className="font-mono font-bold text-primary">{val.post || val.pre}</span>
+                      {val.pre && val.post && val.pre !== val.post && (
+                        <span className="text-[10px] text-muted block">Pre: {val.pre}</span>
+                      )}
+                    </div>
                   </div>
-                  <div className="text-right">
-                    <p className="text-base font-bold font-mono group-hover:text-purple-500 transition-colors">₹{l.amount.toLocaleString()}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </Card>
-
-          {ipoData.status === 'Listed' && (
-            <Card className="p-0 bg-elevated border-default overflow-hidden shadow-sm mt-6">
-              <div className="p-4 border-b border-default bg-surface/30"><h3 className="font-bold text-primary">Listing Performance</h3></div>
-              <div className="divide-y divide-default/50">
-                <div className="p-4 flex justify-between items-center group">
-                  <span className="text-xs text-muted">Final Subscription</span>
-                  <span className="font-bold font-mono">{ipoData.subscription || ipoData.subs}</span>
-                </div>
-                <div className="p-4 flex justify-between items-center group">
-                  <span className="text-xs text-muted">Listing Price</span>
-                  <span className="font-bold font-mono">{ipoData.actualListingPrice}</span>
-                </div>
-                <div className="p-4 flex justify-between items-center group">
-                  <span className="text-xs text-muted">Day 1 Close</span>
-                  <span className="font-bold font-mono">{ipoData.listingDayClose}</span>
-                </div>
-                <div className="p-4 flex justify-between items-center group">
-                  <span className="text-xs text-muted">Current LTP</span>
-                  <span className="font-bold font-mono text-emerald-500">{ipoData.currentLtp}</span>
-                </div>
+                ))}
               </div>
             </Card>
           )}
+
+          {/* Quick Actions Card */}
+          <Card className="p-5 bg-surface border-default rounded-3xl shadow-xs space-y-3">
+            <h4 className="text-xs font-bold text-secondary uppercase tracking-wider">
+              Actions
+            </h4>
+
+            <Button
+              onClick={() => setIsCheckerOpen(true)}
+              className="w-full py-2.5 bg-purple-600 hover:bg-purple-700 text-white font-bold rounded-xl text-xs flex items-center justify-center gap-1.5"
+            >
+              <i className="las la-poll-h text-base"></i>
+              <span>Multi-PAN Allotment Checker</span>
+            </Button>
+
+            <Button
+              variant="outline"
+              onClick={() =>
+                router.push(
+                  `/dashboard/ipos?log=true&symbol=${encodeURIComponent(
+                    ipoData.symbol || ipoData.name
+                  )}&lots=${selectedLots}&amount=${computedAmount}`
+                )
+              }
+              className="w-full py-2.5 bg-elevated border-default text-primary hover:bg-surface rounded-xl text-xs font-bold flex items-center justify-center gap-1.5"
+            >
+              <i className="las la-plus text-base"></i>
+              <span>Log Application in Portfolio</span>
+            </Button>
+          </Card>
         </div>
       </div>
 
-      {/* Floating Action Button for Application */}
-      <div className="fixed bottom-6 right-6 md:bottom-8 md:right-8 z-50 animate-bounce">
-        <Button 
-          size="lg" 
-          className="rounded-full shadow-2xl shadow-purple-500/30 px-8 h-14 bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-500 hover:to-blue-500 text-white font-bold text-lg border-0"
-          onClick={() => router.push('/dashboard/ipos?log=true&symbol=' + ipoData.symbol)}
-        >
-          <i className="las la-bolt text-2xl mr-2"></i> Log Application
-        </Button>
-      </div>
+      {/* Multi-PAN Allotment Checker Modal */}
+      <MultiPanAllotmentModal
+        isOpen={isCheckerOpen}
+        onClose={() => setIsCheckerOpen(false)}
+        initialIpoName={ipoData.name}
+      />
     </div>
   );
 }

@@ -1,16 +1,25 @@
 "use client";
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useAuth } from "@/lib/firebase/authContext";
 import { db } from "@/lib/firebase/config";
-import { collection, query, where, getDocs, getDoc, updateDoc, doc, setDoc, deleteDoc } from "firebase/firestore";
+import {
+  collection,
+  query,
+  where,
+  getDocs,
+  updateDoc,
+  doc,
+  setDoc,
+  deleteDoc,
+} from "firebase/firestore";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { IpoApplicationDoc, AccountDoc } from "@/lib/firebase/schema";
-import { Card } from "@/components/ui/Card";
-import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import LoadingSpinner from "@/components/ui/LoadingSpinner";
 import toast from "react-hot-toast";
+import MultiPanAllotmentModal from "@/components/dashboard/MultiPanAllotmentModal";
 
 async function fetchUpcomingIpos() {
   const res = await fetch("/api/ipos");
@@ -18,69 +27,72 @@ async function fetchUpcomingIpos() {
   return await res.json();
 }
 
+type MainTab = "APPLICATIONS" | "UPCOMING" | "LISTED" | "NEWS";
+type AppFilter = "ALL" | "APPLIED" | "ALLOTTED" | "SOLD";
+
 export default function IpoDashboard() {
   const { user } = useAuth();
+  const searchParams = useSearchParams();
   const [loading, setLoading] = useState(true);
+  const [activeTab, setActiveTab] = useState<MainTab>("APPLICATIONS");
+  const [appFilter, setAppFilter] = useState<AppFilter>("ALL");
+
+  // IPO Market Data
   const [upcomingIpos, setUpcomingIpos] = useState<any[]>([]);
   const [listedIpos, setListedIpos] = useState<any[]>([]);
   const [myApplications, setMyApplications] = useState<IpoApplicationDoc[]>([]);
   const [userAccounts, setUserAccounts] = useState<AccountDoc[]>([]);
+  const [savedPans, setSavedPans] = useState<
+    Array<{ id: string; name: string; pan: string; relation?: string }>
+  >([]);
   const [ipoNews, setIpoNews] = useState<any[]>([]);
-  const [ipoCategory, setIpoCategory] = useState<'MAINBOARD' | 'SME'>('MAINBOARD');
-  const [statusCategory, setStatusCategory] = useState<'UPCOMING' | 'LISTED'>('UPCOMING');
-  const [searchQuery, setSearchQuery] = useState("");
-  const hasFetched = React.useRef(false);
 
+  // Filter & Search states
+  const [ipoCategory, setIpoCategory] = useState<"MAINBOARD" | "SME">("MAINBOARD");
+  const [searchQuery, setSearchQuery] = useState("");
+  const hasFetched = useRef(false);
+
+  // Live Multi-PAN Allotment Modal State
+  const [isMultiAllotmentOpen, setIsMultiAllotmentOpen] = useState(false);
+  const [activeAllotmentTarget, setActiveAllotmentTarget] = useState<{
+    ipoName?: string;
+    pan?: string;
+  } | null>(null);
+
+  // Application Modal State (Add & Edit)
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editId, setEditId] = useState<string | null>(null);
-  const [modalMode, setModalMode] = useState<'UPCOMING' | 'LISTED'>('UPCOMING');
   const [formData, setFormData] = useState({
     ipo_name: "",
     symbol: "",
-    application_date: new Date().toISOString().split('T')[0],
+    application_date: new Date().toISOString().split("T")[0],
     application_number: "",
     pan_number: "",
     status: "Pending",
     lots_applied: 1,
     total_amount: 15000,
-
-    // Listed IPO tracking fields
     applied_account_id: "",
     applied_account_name: "",
     allotted_account_id: "",
     lots_allotted: 0,
     is_sold: false,
-    sell_date: new Date().toISOString().split('T')[0],
+    sell_date: new Date().toISOString().split("T")[0],
     sell_price: 0,
     offer_price: 0,
     lot_size: 1,
-    taxes_and_charges: 0
+    taxes_and_charges: 0,
   });
 
-  const [checkAllotmentApp, setCheckAllotmentApp] = useState<IpoApplicationDoc | null>(null);
-  const [allotmentDetails, setAllotmentDetails] = useState<{registrar?: string, url?: string} | null>(null);
-  const [loadingAllotment, setLoadingAllotment] = useState(false);
-
-  useEffect(() => {
-    if (checkAllotmentApp) {
-      // Find the IPO to get its detailUrl
-      const ipo = [...upcomingIpos, ...listedIpos].find(i => i.symbol === checkAllotmentApp.symbol || i.name === checkAllotmentApp.ipo_name);
-      if (ipo && ipo.detailUrl) {
-        setLoadingAllotment(true);
-        fetch(`/api/ipos/details?url=${encodeURIComponent(ipo.detailUrl)}`)
-          .then(res => res.json())
-          .then(data => {
-            setAllotmentDetails({ registrar: data.registrar !== 'TBA' ? data.registrar : undefined, url: data.allotmentUrl });
-          })
-          .catch(console.error)
-          .finally(() => setLoadingAllotment(false));
-      } else {
-        setAllotmentDetails(null);
-      }
-    } else {
-      setAllotmentDetails(null);
-    }
-  }, [checkAllotmentApp, upcomingIpos, listedIpos]);
+  // Dedicated Fast Exit / Sell Modal State
+  const [isSellModalOpen, setIsSellModalOpen] = useState(false);
+  const [sellTargetApp, setSellTargetApp] = useState<IpoApplicationDoc | null>(null);
+  const [sellFormData, setSellFormData] = useState({
+    sell_price: 0,
+    sell_date: new Date().toISOString().split("T")[0],
+    taxes_and_charges: 25,
+    account_id: "",
+  });
+  const [savingSell, setSavingSell] = useState(false);
 
   useEffect(() => {
     if (!user) return;
@@ -90,40 +102,87 @@ export default function IpoDashboard() {
       loadData();
     }
 
-    // Continuously check for allotment/status updates every 5 seconds in the background
     const interval = setInterval(() => {
       loadData(true);
-    }, 5 * 1000);
+    }, 15 * 1000);
 
     return () => clearInterval(interval);
   }, [user]);
 
+  // Handle URL query params (e.g. ?log=true&symbol=xyz&lots=2&amount=30000)
+  const hasHandledLogParam = useRef(false);
+  useEffect(() => {
+    const shouldLog = searchParams.get("log");
+    const sym = searchParams.get("symbol");
+    const lotsParam = Number(searchParams.get("lots")) || undefined;
+    const amountParam = Number(searchParams.get("amount")) || undefined;
+
+    if (shouldLog && !hasHandledLogParam.current && upcomingIpos.length > 0) {
+      hasHandledLogParam.current = true;
+      if (typeof window !== "undefined") {
+        window.history.replaceState(null, "", window.location.pathname);
+      }
+      const match = upcomingIpos.find(
+        (i) => i.symbol === sym || i.name?.toLowerCase().includes((sym || "").toLowerCase())
+      );
+      if (match) {
+        handleOpenAddModal(match, lotsParam, amountParam);
+      } else {
+        handleOpenAddModal(undefined, lotsParam, amountParam);
+      }
+    }
+  }, [searchParams, upcomingIpos]);
+
   const loadData = async (isBackground = false) => {
     if (!isBackground) setLoading(true);
     try {
-      // 1. Fetch All IPOs and separate by status
       const ipos = await fetchUpcomingIpos();
-      setUpcomingIpos(ipos.filter((i: any) => i.status !== 'Listed'));
-      setListedIpos(ipos.filter((i: any) => i.status === 'Listed'));
+      setUpcomingIpos(ipos.filter((i: any) => i.status !== "Listed"));
+      setListedIpos(ipos.filter((i: any) => i.status === "Listed"));
 
-      // 2. Fetch My Applications
-      const q = query(collection(db, "ipo_applications"), where("owner_uid", "==", user?.uid));
+      // 1. Applications from Firestore
+      const q = query(
+        collection(db, "ipo_applications"),
+        where("owner_uid", "==", user?.uid)
+      );
       const snap = await getDocs(q);
-      const apps = snap.docs.map(doc => doc.data() as IpoApplicationDoc);
-
-      // Sort by date descending
-      apps.sort((a, b) => new Date(b.application_date).getTime() - new Date(a.application_date).getTime());
+      const apps = snap.docs.map((docSnap) => docSnap.data() as IpoApplicationDoc);
+      apps.sort(
+        (a, b) =>
+          new Date(b.application_date).getTime() -
+          new Date(a.application_date).getTime()
+      );
       setMyApplications(apps);
 
-      // 3. Fetch User Accounts
-      const accQuery = query(collection(db, "accounts"), where("owner_uid", "==", user?.uid));
+      // 2. Saved PANs from Firestore
+      const panQuery = query(
+        collection(db, "user_saved_pans"),
+        where("owner_uid", "==", user?.uid)
+      );
+      const panSnap = await getDocs(panQuery);
+      const pans = panSnap.docs.map((d) => {
+        const data = d.data();
+        return {
+          id: d.id,
+          name: data.name || "Family Member",
+          pan: (data.pan || "").toUpperCase(),
+          relation: data.relation || "Self",
+        };
+      });
+      setSavedPans(pans);
+
+      // 3. User Accounts from Firestore
+      const accQuery = query(
+        collection(db, "accounts"),
+        where("owner_uid", "==", user?.uid)
+      );
       const accSnap = await getDocs(accQuery);
       const accounts = accSnap.docs
-        .map(doc => doc.data() as AccountDoc)
-        .filter(acc => acc.market_type === "DOMESTIC" || acc.currency === "INR");
+        .map((docSnap) => docSnap.data() as AccountDoc)
+        .filter((acc) => acc.market_type === "DOMESTIC" || acc.currency === "INR");
       setUserAccounts(accounts);
 
-      // 4. Fetch IPO News
+      // 4. Market News
       try {
         const newsRes = await fetch("/api/ipo-news");
         if (newsRes.ok) {
@@ -133,7 +192,6 @@ export default function IpoDashboard() {
       } catch (err) {
         console.error("Failed to fetch news", err);
       }
-
     } catch (error: any) {
       console.error(error);
       if (!isBackground) toast.error(error.message || "Failed to load IPO data");
@@ -142,43 +200,148 @@ export default function IpoDashboard() {
     }
   };
 
+  // Open Add Modal with optional prefill from IPO object
+  const handleOpenAddModal = (
+    prefillIpo?: any,
+    customLots?: number,
+    customAmount?: number
+  ) => {
+    setEditId(null);
+    const defaultPan = savedPans.length > 0 ? savedPans[0].pan : "";
+    const defaultName = savedPans.length > 0 ? savedPans[0].name : "Self";
+
+    if (prefillIpo) {
+      const minLt = prefillIpo.minLot || 1;
+      const minAmt = prefillIpo.minAmount || 15000;
+      let price = 0;
+      if (prefillIpo.priceRange) {
+        const parts = prefillIpo.priceRange.match(/\d+/g);
+        if (parts && parts.length > 0) {
+          price = Number(parts[parts.length - 1]);
+        }
+      }
+      const lots = customLots || 1;
+      const totalAmount = customAmount || (lots * minAmt);
+
+      setFormData({
+        ipo_name: prefillIpo.name || "",
+        symbol: prefillIpo.symbol || "",
+        application_date: new Date().toISOString().split("T")[0],
+        application_number: "",
+        pan_number: defaultPan,
+        status: "Pending",
+        lots_applied: lots,
+        total_amount: totalAmount,
+        applied_account_id: "",
+        applied_account_name: defaultName,
+        allotted_account_id: "",
+        lots_allotted: 0,
+        is_sold: false,
+        sell_date: new Date().toISOString().split("T")[0],
+        sell_price: 0,
+        offer_price: price || (minLt > 0 ? Math.round(minAmt / minLt) : 100),
+        lot_size: minLt,
+        taxes_and_charges: 0,
+      });
+    } else {
+      setFormData({
+        ipo_name: "",
+        symbol: "",
+        application_date: new Date().toISOString().split("T")[0],
+        application_number: "",
+        pan_number: defaultPan,
+        status: "Pending",
+        lots_applied: customLots || 1,
+        total_amount: customAmount || 15000,
+        applied_account_id: "",
+        applied_account_name: defaultName,
+        allotted_account_id: "",
+        lots_allotted: 0,
+        is_sold: false,
+        sell_date: new Date().toISOString().split("T")[0],
+        sell_price: 0,
+        offer_price: 0,
+        lot_size: 1,
+        taxes_and_charges: 0,
+      });
+    }
+    setIsModalOpen(true);
+  };
+
+  // Open Edit Modal with prefilled existing record
+  const handleOpenEditModal = (app: IpoApplicationDoc) => {
+    setEditId(app.id);
+    setFormData({
+      ipo_name: app.ipo_name || "",
+      symbol: app.symbol || "",
+      application_date: app.application_date || new Date().toISOString().split("T")[0],
+      application_number: app.application_number || "",
+      pan_number: app.pan_number || "",
+      status: app.status || "Pending",
+      lots_applied: app.lots_applied || 1,
+      total_amount: app.total_amount || 0,
+      applied_account_id: app.applied_account_id || "",
+      applied_account_name: app.applied_account_name || "",
+      allotted_account_id: app.allotted_account_id || "",
+      lots_allotted: app.lots_allotted || 0,
+      is_sold: app.is_sold || false,
+      sell_date: app.sell_date || new Date().toISOString().split("T")[0],
+      sell_price: app.sell_price || 0,
+      offer_price: app.offer_price || 0,
+      lot_size: app.lot_size || 1,
+      taxes_and_charges: app.taxes_and_charges || 0,
+    });
+    setIsModalOpen(true);
+  };
+
+  // Save Application (Add or Edit) to Firebase
   const handleSaveApplication = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user) return;
 
     try {
-      const newRef = editId ? doc(db, "ipo_applications", editId) : doc(collection(db, "ipo_applications"));
+      const newRef = editId
+        ? doc(db, "ipo_applications", editId)
+        : doc(collection(db, "ipo_applications"));
+
       let profit_loss = 0;
       let gross_profit = 0;
-      if (formData.is_sold) {
-        gross_profit = (Number(formData.sell_price) - Number(formData.offer_price)) * (Number(formData.lot_size) * Number(formData.lots_allotted));
-        profit_loss = gross_profit - Number(formData.taxes_and_charges);
+      const lotSize = Number(formData.lot_size) || 1;
+      const lotsAllotted = Number(formData.lots_allotted) || 1;
+      const offerPrice =
+        Number(formData.offer_price) ||
+        (formData.total_amount && formData.lots_applied
+          ? Math.round(Number(formData.total_amount) / (Number(formData.lots_applied) * lotSize))
+          : 0);
+
+      if (formData.is_sold && formData.status === "Allotted") {
+        const shares = lotSize * lotsAllotted;
+        gross_profit = (Number(formData.sell_price) - offerPrice) * shares;
+        profit_loss = gross_profit - Number(formData.taxes_and_charges || 0);
       }
 
       const payload: any = {
         id: editId || newRef.id,
         owner_uid: user.uid,
-        ipo_name: formData.ipo_name,
-        symbol: formData.symbol,
+        ipo_name: formData.ipo_name.trim(),
+        symbol: (formData.symbol || formData.ipo_name.replace(/[^a-zA-Z0-9]/g, "").slice(0, 10)).toUpperCase(),
         application_date: formData.application_date,
-        application_number: formData.application_number,
-        pan_number: formData.pan_number,
+        application_number: formData.application_number.trim(),
+        pan_number: formData.pan_number.trim().toUpperCase(),
         status: formData.status as any,
-        lots_applied: Number(formData.lots_applied),
-        total_amount: Number(formData.total_amount),
-
+        lots_applied: Number(formData.lots_applied) || 1,
+        total_amount: Number(formData.total_amount) || 0,
         applied_account_id: formData.applied_account_id,
-        applied_account_name: formData.applied_account_name,
+        applied_account_name: formData.applied_account_name.trim() || "Self",
         allotted_account_id: formData.allotted_account_id,
-        lots_allotted: Number(formData.lots_allotted),
-        is_sold: formData.is_sold,
+        lots_allotted: formData.status === "Allotted" ? lotsAllotted : 0,
+        is_sold: formData.status === "Allotted" ? formData.is_sold : false,
         sell_date: formData.sell_date,
-        sell_price: Number(formData.sell_price),
-        offer_price: Number(formData.offer_price),
-        lot_size: Number(formData.lot_size),
-        taxes_and_charges: Number(formData.taxes_and_charges),
+        sell_price: Number(formData.sell_price) || 0,
+        offer_price: offerPrice,
+        lot_size: lotSize,
+        taxes_and_charges: Number(formData.taxes_and_charges) || 0,
         profit_loss: profit_loss,
-
         updated_at: new Date().toISOString(),
       };
 
@@ -188,48 +351,154 @@ export default function IpoDashboard() {
 
       await setDoc(newRef, payload, { merge: true });
 
-      // Update Account Balance & Create Trade Record if Sold
-      if (formData.is_sold && formData.allotted_account_id) {
-        
-        // 1. Update Account Balance
-        if (profit_loss !== 0) {
-          const accRef = doc(db, "accounts", formData.allotted_account_id);
-          const accSnap = await getDoc(accRef);
-          if (accSnap.exists()) {
-            const accData = accSnap.data();
-            await updateDoc(accRef, {
-              current_balance: (accData.current_balance ?? accData.initial_balance ?? 0) + profit_loss
-            });
+      // Auto-save PAN to user_saved_pans if not already saved so it persists across all IPOs
+      if (formData.pan_number && formData.pan_number.length === 10) {
+        const cleanPan = formData.pan_number.trim().toUpperCase();
+        if (!savedPans.some((p) => p.pan === cleanPan)) {
+          try {
+            const panDoc = doc(collection(db, "user_saved_pans"));
+            const newPanData = {
+              id: panDoc.id,
+              owner_uid: user.uid,
+              name: formData.applied_account_name.trim() || "Family Account",
+              pan: cleanPan,
+              relation: "Self",
+              created_at: new Date().toISOString(),
+            };
+            await setDoc(panDoc, newPanData);
+            setSavedPans((prev) => [...prev, newPanData]);
+          } catch (e) {
+            console.error("Auto-save PAN to user_saved_pans failed:", e);
           }
         }
-
-        // 2. Create Trade Record
-        const tradeRef = doc(db, "trades", `ipo-${newRef.id}`);
-        await setDoc(tradeRef, {
-          id: tradeRef.id,
-          account_id: formData.allotted_account_id,
-          symbol: `${formData.ipo_name} (IPO)`,
-          direction: "BUY",
-          open_price: Number(formData.offer_price),
-          close_price: Number(formData.sell_price),
-          open_time: new Date(formData.application_date).toISOString(),
-          close_time: new Date(formData.sell_date).toISOString(),
-          profit_loss: profit_loss,
-          gross_pnl: (Number(formData.sell_price) - Number(formData.offer_price)) * (Number(formData.lot_size) * Number(formData.lots_allotted)),
-          net_pnl: profit_loss,
-          total_taxes: Number(formData.taxes_and_charges),
-          commission: Number(formData.taxes_and_charges),
-          domestic_segment: "IPO",
-          quantity: Number(formData.lot_size) * Number(formData.lots_allotted),
-          comment: "Auto-logged from IPO Suite"
-        }, { merge: true });
       }
 
-      toast.success("IPO Application Logged!");
+      // If marked as sold, update linked account balance & trades collection
+      if (formData.is_sold && formData.allotted_account_id && profit_loss !== 0) {
+        const accRef = doc(db, "accounts", formData.allotted_account_id);
+        const accSnap = await getDocs(
+          query(collection(db, "accounts"), where("id", "==", formData.allotted_account_id))
+        );
+        if (!accSnap.empty) {
+          const accData = accSnap.docs[0].data();
+          await updateDoc(accRef, {
+            current_balance:
+              (accData.current_balance ?? accData.initial_balance ?? 0) + profit_loss,
+          });
+        }
+
+        const tradeRef = doc(db, "trades", `ipo-${newRef.id}`);
+        await setDoc(
+          tradeRef,
+          {
+            id: tradeRef.id,
+            account_id: formData.allotted_account_id,
+            symbol: `${formData.ipo_name} (IPO)`,
+            direction: "BUY",
+            open_price: Number(formData.offer_price),
+            close_price: Number(formData.sell_price),
+            open_time: new Date(formData.application_date).toISOString(),
+            close_time: new Date(formData.sell_date).toISOString(),
+            profit_loss: profit_loss,
+            gross_pnl: gross_profit,
+            net_pnl: profit_loss,
+            total_taxes: Number(formData.taxes_and_charges),
+            commission: Number(formData.taxes_and_charges),
+            domestic_segment: "IPO",
+            quantity: Number(formData.lot_size) * Number(formData.lots_allotted || 1),
+            comment: "Auto-logged from IPO Suite",
+          },
+          { merge: true }
+        );
+      }
+
+      toast.success(editId ? "Application updated successfully!" : "IPO Application Logged in Firebase!");
       setIsModalOpen(false);
-      loadData();
-    } catch (error) {
-      toast.error("Failed to save application");
+      if (typeof window !== "undefined") {
+        window.history.replaceState(null, "", window.location.pathname);
+      }
+      loadData(true);
+    } catch (error: any) {
+      console.error("Save error:", error);
+      toast.error(error.message || "Failed to save application");
+    }
+  };
+
+  // Fast Log Exit / Record P&L from card
+  const handleRecordExit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user || !sellTargetApp) return;
+
+    setSavingSell(true);
+    try {
+      const shares = (sellTargetApp.lot_size || 1) * (sellTargetApp.lots_allotted || 1);
+      const offerPrice = sellTargetApp.offer_price || 0;
+      const sellPrice = Number(sellFormData.sell_price);
+      const taxes = Number(sellFormData.taxes_and_charges) || 0;
+      const grossProfit = (sellPrice - offerPrice) * shares;
+      const netProfit = grossProfit - taxes;
+
+      const appRef = doc(db, "ipo_applications", sellTargetApp.id);
+      await updateDoc(appRef, {
+        is_sold: true,
+        sell_price: sellPrice,
+        sell_date: sellFormData.sell_date,
+        taxes_and_charges: taxes,
+        profit_loss: netProfit,
+        allotted_account_id: sellFormData.account_id || sellTargetApp.allotted_account_id || "",
+        updated_at: new Date().toISOString(),
+      });
+
+      // Credit account balance if selected
+      if (sellFormData.account_id) {
+        const accRef = doc(db, "accounts", sellFormData.account_id);
+        const accSnap = await getDocs(
+          query(collection(db, "accounts"), where("id", "==", sellFormData.account_id))
+        );
+        if (!accSnap.empty) {
+          const accData = accSnap.docs[0].data();
+          await updateDoc(accRef, {
+            current_balance:
+              (accData.current_balance ?? accData.initial_balance ?? 0) + netProfit,
+          });
+        }
+
+        const tradeRef = doc(db, "trades", `ipo-${sellTargetApp.id}`);
+        await setDoc(
+          tradeRef,
+          {
+            id: tradeRef.id,
+            account_id: sellFormData.account_id,
+            symbol: `${sellTargetApp.ipo_name} (IPO)`,
+            direction: "BUY",
+            open_price: offerPrice,
+            close_price: sellPrice,
+            open_time: new Date(sellTargetApp.application_date).toISOString(),
+            close_time: new Date(sellFormData.sell_date).toISOString(),
+            profit_loss: netProfit,
+            gross_pnl: grossProfit,
+            net_pnl: netProfit,
+            total_taxes: taxes,
+            commission: taxes,
+            domestic_segment: "IPO",
+            quantity: shares,
+            comment: "Realized P&L from IPO Allotment Exit",
+          },
+          { merge: true }
+        );
+      }
+
+      toast.success(
+        `Recorded Realized P&L: ${netProfit >= 0 ? "+" : ""}₹${netProfit.toLocaleString()}!`
+      );
+      setIsSellModalOpen(false);
+      setSellTargetApp(null);
+      loadData(true);
+    } catch (err: any) {
+      console.error("Failed to record exit:", err);
+      toast.error(err.message || "Failed to record exit");
+    } finally {
+      setSavingSell(false);
     }
   };
 
@@ -237,825 +506,1387 @@ export default function IpoDashboard() {
     if (confirm("Are you sure you want to delete this application?")) {
       await deleteDoc(doc(db, "ipo_applications", id));
       toast.success("Application deleted");
-      loadData();
+      loadData(true);
     }
   };
 
+  // Executive Stats
+  const stats = useMemo(() => {
+    const totalApplied = myApplications.length;
+    const allotted = myApplications.filter((a) => a.status === "Allotted").length;
+    const pending = myApplications.filter(
+      (a) => a.status === "Pending" || a.status !== "Allotted"
+    ).length;
+    const totalCapital = myApplications.reduce(
+      (acc, a) => acc + (a.total_amount || 0),
+      0
+    );
+    const realizedPnL = myApplications.reduce(
+      (acc, a) => acc + (a.profit_loss || 0),
+      0
+    );
+    const hitRate =
+      totalApplied > 0 ? Math.round((allotted / totalApplied) * 100) : 0;
+
+    return {
+      totalApplied,
+      allotted,
+      pending,
+      totalCapital,
+      realizedPnL,
+      hitRate,
+    };
+  }, [myApplications]);
+
+  // Filtered Applications
+  const filteredApplications = useMemo(() => {
+    return myApplications.filter((app) => {
+      const matchFilter =
+        appFilter === "ALL" ||
+        (appFilter === "APPLIED" && app.status !== "Allotted") ||
+        (appFilter === "ALLOTTED" && app.status === "Allotted" && !app.is_sold) ||
+        (appFilter === "SOLD" && app.status === "Allotted" && app.is_sold);
+
+      const matchSearch =
+        !searchQuery.trim() ||
+        app.ipo_name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        app.symbol?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        app.pan_number?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        app.applied_account_name?.toLowerCase().includes(searchQuery.toLowerCase());
+
+      return matchFilter && matchSearch;
+    });
+  }, [myApplications, appFilter, searchQuery]);
+
+  // Filtered Market IPOs
+  const marketIpos = useMemo(() => {
+    const pool = activeTab === "LISTED" ? listedIpos : upcomingIpos;
+    return pool.filter((ipo) => {
+      const isSme =
+        ipo.exchange === "SME" || (ipo.name && ipo.name.includes("SME"));
+      const matchCategory = ipoCategory === "MAINBOARD" ? !isSme : isSme;
+      const matchSearch =
+        !searchQuery.trim() ||
+        ipo.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        ipo.symbol?.toLowerCase().includes(searchQuery.toLowerCase());
+      return matchCategory && matchSearch;
+    });
+  }, [activeTab, listedIpos, upcomingIpos, ipoCategory, searchQuery]);
+
   if (loading) {
-    return <div className="flex justify-center p-20"><LoadingSpinner className="w-8 h-8" /></div>;
+    return (
+      <div className="flex flex-col items-center justify-center min-h-[60vh] gap-3">
+        <LoadingSpinner className="w-8 h-8 text-purple-600" />
+        <p className="text-xs text-slate-500 dark:text-zinc-400 font-medium">
+          Loading IPO Suite & Firebase data...
+        </p>
+      </div>
+    );
   }
 
   return (
-    <div className="p-6 md:p-8 space-y-8 animate-fade-in max-w-7xl mx-auto">
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+    <div className="p-3.5 sm:p-6 md:p-8 space-y-6 max-w-7xl mx-auto animate-fade-in text-slate-900 dark:text-zinc-100 pb-24 sm:pb-8">
+      {/* 1. HERO & ACTION BAR */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-zinc-800">
         <div>
-          <h1 className="text-3xl font-bold text-primary tracking-tight">IPO Suite</h1>
-          <p className="text-muted mt-2">Track upcoming IPOs and log your applications.</p>
+          <div className="flex items-center gap-2.5">
+            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+              IPO Suite & Intelligence
+            </h1>
+            <span className="hidden xs:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 mr-1.5 animate-pulse"></span>{" "}
+              Live Registrar Sync
+            </span>
+          </div>
+          <p className="text-xs sm:text-sm text-slate-600 dark:text-zinc-400 mt-1 max-w-2xl">
+            Track multi-PAN applications, check live allotments across Link Intime,
+            KFintech & Bigshare, and store P&L records in Firebase.
+          </p>
         </div>
-        <div className="flex gap-2">
-          <Button 
-            variant="outline"
-            className="border-dashed border-emerald-500/50 text-emerald-500 hover:bg-emerald-500/10"
-            onClick={async () => {
-              if (!user) return;
-              try {
-                const accQuery = query(collection(db, "accounts"), where("owner_uid", "==", user.uid), where("market_type", "==", "DOMESTIC"));
-                const accSnap = await getDocs(accQuery);
-                if (accSnap.empty) {
-                  toast.error("No domestic account found to attach profit");
-                  return;
-                }
-                const accountId = accSnap.docs[0].id;
-                const accountName = accSnap.docs[0].data().label || "Axis Account";
 
-                const ipoRef = doc(db, "ipo_applications", "legacy-axis-11k");
-                await setDoc(ipoRef, {
-                  id: "legacy-axis-11k",
-                  owner_uid: user.uid,
-                  ipo_name: "Legacy Axis Profit",
-                  symbol: "LEGACY_IPO",
-                  application_date: "2026-08-28",
-                  status: "Allotted",
-                  lots_applied: 1,
-                  total_amount: 0,
-                  applied_account_id: accountId,
-                  applied_account_name: accountName,
-                  allotted_account_id: accountId,
-                  lots_allotted: 1,
-                  is_sold: true,
-                  sell_date: "2026-09-07",
-                  sell_price: 11000,
-                  offer_price: 0,
-                  lot_size: 1,
-                  taxes_and_charges: 0,
-                  profit_loss: 11000,
-                  created_at: new Date().toISOString(),
-                  updated_at: new Date().toISOString()
-                });
-
-                const tradeRef = doc(db, "trades", "ipo-legacy-axis-11k");
-                await setDoc(tradeRef, {
-                  id: "ipo-legacy-axis-11k",
-                  account_id: accountId,
-                  symbol: "Legacy Axis Profit (IPO)",
-                  direction: "BUY",
-                  open_price: 0,
-                  close_price: 11000,
-                  open_time: new Date("2026-08-28T10:00:00Z").toISOString(),
-                  close_time: new Date("2026-09-07T10:00:00Z").toISOString(),
-                  profit_loss: 11000,
-                  gross_pnl: 11000,
-                  net_pnl: 11000,
-                  total_taxes: 0,
-                  commission: 0,
-                  domestic_segment: "IPO",
-                  quantity: 1,
-                  comment: "Legacy Axis account profit"
-                });
-
-                toast.success("Legacy Axis profit added! Please refresh.");
-                loadData();
-              } catch(e) {
-                toast.error("Error adding legacy profit");
-              }
+        <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap sm:flex-nowrap">
+          <Button
+            onClick={() => {
+              setActiveAllotmentTarget(null);
+              setIsMultiAllotmentOpen(true);
             }}
+            className="flex-1 sm:flex-initial py-2.5 px-4 bg-purple-600 hover:bg-purple-700 active:bg-purple-800 text-white font-bold rounded-xl shadow-md shadow-purple-600/20 text-xs sm:text-sm flex items-center justify-center gap-2 transition-all min-h-[44px]"
           >
-            <i className="las la-history"></i> Add 11k Legacy Axis Profit
+            <i className="las la-poll-h text-base"></i>
+            <span>Multi-PAN Allotment Checker</span>
           </Button>
-          <Button onClick={() => {
-          setEditId(null);
-          setModalMode('UPCOMING');
-          setFormData({
-            ipo_name: "",
-            symbol: "",
-            application_date: new Date().toISOString().split('T')[0],
-            application_number: "",
-            pan_number: "",
-            status: "Pending",
-            lots_applied: 1,
-            total_amount: 15000,
-            applied_account_id: "",
-            applied_account_name: "",
-            allotted_account_id: "",
-            lots_allotted: 0,
-            is_sold: false,
-            sell_date: new Date().toISOString().split('T')[0],
-            sell_price: 0,
-            offer_price: 0,
-            lot_size: 1,
-            taxes_and_charges: 0
-          });
-          setIsModalOpen(true);
-        }} className="flex items-center gap-2">
-          <i className="las la-plus"></i> Log Application
-        </Button>
+
+          <Button
+            onClick={() => handleOpenAddModal()}
+            variant="outline"
+            className="flex-1 sm:flex-initial py-2.5 px-4 text-xs sm:text-sm flex items-center justify-center gap-2 rounded-xl bg-white dark:bg-zinc-900 border-slate-200 dark:border-zinc-800 text-slate-900 dark:text-white hover:bg-slate-50 dark:hover:bg-zinc-800 min-h-[44px]"
+          >
+            <i className="las la-plus text-base"></i>
+            <span>Log Application</span>
+          </Button>
+        </div>
       </div>
-    </div>
 
-      {/* Two Column Layout */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+      {/* 2. EXECUTIVE STATS STRIP */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div className="p-4 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 shadow-xs flex flex-col justify-between">
+          <div className="flex items-center justify-between text-slate-500 dark:text-zinc-400 text-xs font-bold mb-2">
+            <span>Realized P&L</span>
+            <i className="las la-wallet text-base text-purple-600 dark:text-purple-400"></i>
+          </div>
+          <div>
+            <p
+              className={`text-xl sm:text-2xl font-mono font-extrabold ${stats.realizedPnL >= 0
+                  ? "text-emerald-600 dark:text-emerald-400"
+                  : "text-rose-600 dark:text-rose-400"
+                }`}
+            >
+              {stats.realizedPnL >= 0 ? "+" : ""}₹
+              {stats.realizedPnL.toLocaleString()}
+            </p>
+            <p className="text-[10px] text-slate-400 dark:text-zinc-500 mt-0.5">
+              From sold allotments
+            </p>
+          </div>
+        </div>
 
-        {/* Left Column: My Applications */}
-        <div className="lg:col-span-2 space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <h2 className="text-xl font-bold text-primary flex items-center gap-2">
-              <i className="las la-list-alt text-blue-500"></i> My Applications
-            </h2>
+        <div className="p-4 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 shadow-xs flex flex-col justify-between">
+          <div className="flex items-center justify-between text-slate-500 dark:text-zinc-400 text-xs font-bold mb-2">
+            <span>Capital Applied</span>
+            <i className="las la-coins text-base text-blue-600 dark:text-blue-400"></i>
+          </div>
+          <div>
+            <p className="text-xl sm:text-2xl font-mono font-extrabold text-slate-900 dark:text-white">
+              ₹{stats.totalCapital.toLocaleString()}
+            </p>
+            <p className="text-[10px] text-slate-400 dark:text-zinc-500 mt-0.5">
+              Across {stats.totalApplied} application
+              {stats.totalApplied !== 1 ? "s" : ""}
+            </p>
+          </div>
+        </div>
 
-            {myApplications.some(app => app.profit_loss !== undefined && app.profit_loss !== 0) && (
-              <div className="flex items-center gap-2 bg-elevated border border-default px-4 py-2 rounded-xl">
-                <span className="text-xs font-bold text-muted uppercase tracking-widest">Total Realized P&L:</span>
-                <span className={`text-sm font-bold ${myApplications.reduce((acc, app) => acc + (app.profit_loss || 0), 0) >= 0 ? 'text-emerald-500' : 'text-rose-500'}`}>
-                  {myApplications.reduce((acc, app) => acc + (app.profit_loss || 0), 0) >= 0 ? '+' : ''}
-                  ₹{myApplications.reduce((acc, app) => acc + (app.profit_loss || 0), 0).toLocaleString()}
-                </span>
-              </div>
+        <div className="p-4 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 shadow-xs flex flex-col justify-between">
+          <div className="flex items-center justify-between text-slate-500 dark:text-zinc-400 text-xs font-bold mb-2">
+            <span>Allotment Rate</span>
+            <i className="las la-bullseye text-base text-emerald-600 dark:text-emerald-400"></i>
+          </div>
+          <div>
+            <div className="flex items-baseline gap-2">
+              <p className="text-xl sm:text-2xl font-mono font-extrabold text-emerald-600 dark:text-emerald-400">
+                {stats.hitRate}%
+              </p>
+              <span className="text-xs text-slate-400 dark:text-zinc-500 font-medium">
+                ({stats.allotted}/{stats.totalApplied})
+              </span>
+            </div>
+            <p className="text-[10px] text-slate-400 dark:text-zinc-500 mt-0.5">
+              Success ratio
+            </p>
+          </div>
+        </div>
+
+        <div className="p-4 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 shadow-xs flex flex-col justify-between">
+          <div className="flex items-center justify-between text-slate-500 dark:text-zinc-400 text-xs font-bold mb-2">
+            <span>Saved PAN Accounts</span>
+            <i className="las la-id-card text-base text-amber-600 dark:text-amber-400"></i>
+          </div>
+          <div>
+            <div className="flex items-baseline gap-2">
+              <p className="text-xl sm:text-2xl font-mono font-extrabold text-slate-900 dark:text-white">
+                {savedPans.length}
+              </p>
+              <span className="text-xs text-slate-400 dark:text-zinc-500 font-medium">
+                in Firebase
+              </span>
+            </div>
+            <p className="text-[10px] text-slate-400 dark:text-zinc-500 mt-0.5">
+              Family & personal accounts
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* 3. TABS & SEARCH BAR */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pt-1">
+        {/* Navigation Tabs - Horizontally Scrollable on Mobile */}
+        <div className="flex items-center gap-1 bg-slate-100 dark:bg-zinc-800/80 p-1 rounded-xl border border-slate-200 dark:border-zinc-700/80 overflow-x-auto no-scrollbar">
+          <button
+            type="button"
+            onClick={() => setActiveTab("APPLICATIONS")}
+            className={`py-1.5 px-3 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 whitespace-nowrap ${activeTab === "APPLICATIONS"
+                ? "bg-white dark:bg-zinc-900 text-purple-600 dark:text-purple-400 shadow-xs"
+                : "text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white"
+              }`}
+          >
+            <i className="las la-file-alt text-sm"></i>
+            <span>My Applications</span>
+            <span className="text-[10px] px-1.5 rounded-full bg-purple-500/10 text-purple-600 dark:text-purple-400 font-bold border border-purple-500/20">
+              {myApplications.length}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab("UPCOMING")}
+            className={`py-1.5 px-3 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 whitespace-nowrap ${activeTab === "UPCOMING"
+                ? "bg-white dark:bg-zinc-900 text-purple-600 dark:text-purple-400 shadow-xs"
+                : "text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white"
+              }`}
+          >
+            <i className="las la-fire text-sm text-orange-500"></i>
+            <span>Live & Upcoming</span>
+            {upcomingIpos.length > 0 && (
+              <span className="text-[10px] px-1.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-bold border border-emerald-500/20">
+                {upcomingIpos.length}
+              </span>
             )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab("LISTED")}
+            className={`py-1.5 px-3 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 whitespace-nowrap ${activeTab === "LISTED"
+                ? "bg-white dark:bg-zinc-900 text-purple-600 dark:text-purple-400 shadow-xs"
+                : "text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white"
+              }`}
+          >
+            <i className="las la-chart-bar text-sm text-blue-500"></i>
+            <span>Listed Tracker</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab("NEWS")}
+            className={`py-1.5 px-3 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 whitespace-nowrap ${activeTab === "NEWS"
+                ? "bg-white dark:bg-zinc-900 text-purple-600 dark:text-purple-400 shadow-xs"
+                : "text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white"
+              }`}
+          >
+            <i className="las la-newspaper text-sm text-purple-500"></i>
+            <span>News</span>
+            {ipoNews.length > 0 && (
+              <span className="text-[10px] px-1.5 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 font-bold border border-blue-500/20">
+                {ipoNews.length}
+              </span>
+            )}
+          </button>
+        </div>
+
+        {/* Search Bar & Market Filter */}
+        <div className="flex items-center gap-2">
+          <div className="relative flex-1 md:w-64">
+            <i className="las la-search absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+            <input
+              type="text"
+              placeholder="Search company or PAN..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-xl pl-9 pr-3 py-1.5 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:outline-none focus:border-purple-500 transition-colors"
+            />
           </div>
 
-          {myApplications.length === 0 ? (
-            <Card className="p-12 text-center border-dashed border-2">
-              <i className="las la-rocket text-6xl text-muted mb-4 opacity-50"></i>
-              <h3 className="text-lg font-bold text-primary">No Applications Logged</h3>
-              <p className="text-muted mt-2">You haven't logged any IPO applications yet.</p>
-            </Card>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {myApplications.map(app => (
-                <Card key={app.id} className="p-5 flex flex-col justify-between hover:border-strong transition-all">
-                  <div>
-                    <div className="flex justify-between items-start mb-4">
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 bg-white rounded-lg flex items-center justify-center overflow-hidden shrink-0 border border-default shadow-sm">
-                          <img src={`https://ui-avatars.com/api/?name=${encodeURIComponent(app.ipo_name)}&background=random&color=fff&bold=true`} alt={app.ipo_name} className="w-full h-full object-cover" />
-                        </div>
-                        <div>
-                          <h3 className="font-bold text-primary text-lg leading-tight">{app.ipo_name}</h3>
-                          <p className="text-xs font-mono text-muted mt-0.5">
-                            {app.applied_account_name ? `${app.applied_account_name} ` : ''}
-                            {app.application_number ? `(#${app.application_number})` : "No App #"}
-                          </p>
-                        </div>
-                      </div>
-                      <Badge variant={app.status === "Allotted" ? "success" : app.status === "Rejected" ? "danger" : "warning"}>
-                        {app.status}
-                      </Badge>
-                    </div>
+          {(activeTab === "UPCOMING" || activeTab === "LISTED") && (
+            <div className="flex bg-slate-100 dark:bg-zinc-800/80 p-0.5 rounded-lg border border-slate-200 dark:border-zinc-700/80 text-xs font-semibold shrink-0">
+              <button
+                type="button"
+                onClick={() => setIpoCategory("MAINBOARD")}
+                className={`px-2.5 py-1 rounded-md transition-all ${ipoCategory === "MAINBOARD"
+                    ? "bg-white dark:bg-zinc-900 text-purple-600 dark:text-purple-400 shadow-xs"
+                    : "text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white"
+                  }`}
+              >
+                Mainboard
+              </button>
+              <button
+                type="button"
+                onClick={() => setIpoCategory("SME")}
+                className={`px-2.5 py-1 rounded-md transition-all ${ipoCategory === "SME"
+                    ? "bg-white dark:bg-zinc-900 text-purple-600 dark:text-purple-400 shadow-xs"
+                    : "text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white"
+                  }`}
+              >
+                SME
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
 
-                    <div className="space-y-2 mb-4">
-                      <div className="flex justify-between text-sm">
-                        <span className="text-muted">Applied On</span>
-                        <span className="text-primary font-medium">{new Date(app.application_date).toLocaleDateString()}</span>
-                      </div>
-                      <div className="flex justify-between text-sm">
-                        <span className="text-muted">Lots</span>
-                        <span className="text-primary font-medium">{app.lots_applied}</span>
-                      </div>
-                      <div className="flex justify-between text-sm">
-                        <span className="text-muted">Investment</span>
-                        <span className="text-primary font-mono">₹{app.total_amount.toLocaleString()}</span>
-                      </div>
-                    </div>
-                  </div>
+      {/* 4. TAB CONTENTS */}
 
-                  <div className="flex gap-4 mt-4 pt-4 border-t border-default">
-                    <button
-                      onClick={() => setCheckAllotmentApp(app)}
-                      className="text-xs text-purple-400 hover:text-purple-300 transition-colors mr-auto flex items-center gap-1"
-                    >
-                      <i className="las la-external-link-alt"></i> Check Allotment
-                    </button>
-                    <button
-                      onClick={() => {
-                        setEditId(app.id);
-                        setFormData({
-                          ipo_name: app.ipo_name || "",
-                          symbol: app.symbol || "",
-                          application_date: app.application_date || new Date().toISOString().split('T')[0],
-                          application_number: app.application_number || "",
-                          pan_number: app.pan_number || "",
-                          status: app.status || "Pending",
-                          lots_applied: app.lots_applied || 1,
-                          total_amount: app.total_amount || 0,
-                          applied_account_id: app.applied_account_id || "",
-                          applied_account_name: app.applied_account_name || "",
-                          allotted_account_id: app.allotted_account_id || "",
-                          lots_allotted: app.lots_allotted || 0,
-                          is_sold: app.is_sold || false,
-                          sell_date: app.sell_date || new Date().toISOString().split('T')[0],
-                          sell_price: app.sell_price || 0,
-                          offer_price: app.offer_price || 0,
-                          lot_size: app.lot_size || 1,
-                          taxes_and_charges: app.taxes_and_charges || 0
-                        });
-                        setIsModalOpen(true);
-                      }}
-                      className="text-xs text-blue-400 hover:text-blue-300 transition-colors"
-                    >
-                      <i className="las la-edit"></i> Edit
-                    </button>
-                    <button
-                      onClick={() => handleDelete(app.id)}
-                      className="text-xs text-red-400 hover:text-red-300 transition-colors"
-                    >
-                      <i className="las la-trash"></i> Delete
-                    </button>
-                  </div>
-                </Card>
+      {/* === TAB 1: MY APPLICATIONS === */}
+      {activeTab === "APPLICATIONS" && (
+        <div className="space-y-4">
+          {/* Sub-filter pills */}
+          <div className="flex items-center justify-between flex-wrap gap-2">
+            <div className="flex items-center gap-1.5 text-xs">
+              {(
+                [
+                  { key: "ALL", label: "All" },
+                  { key: "APPLIED", label: "Applied (Pending)" },
+                  { key: "ALLOTTED", label: "Allotted" },
+                  { key: "SOLD", label: "Sold (P&L Logged)" },
+                ] as const
+              ).map((f) => (
+                <button
+                  key={f.key}
+                  onClick={() => setAppFilter(f.key)}
+                  className={`px-3 py-1 rounded-lg font-semibold transition-all border ${appFilter === f.key
+                      ? "bg-purple-600 text-white border-purple-600 shadow-xs"
+                      : "bg-white dark:bg-zinc-900 text-slate-600 dark:text-zinc-400 border-slate-200 dark:border-zinc-800 hover:border-slate-300 dark:hover:border-zinc-700"
+                    }`}
+                >
+                  {f.label}
+                </button>
               ))}
             </div>
-          )}
 
-          {/* IPO News Widget (Moved to Left Column) */}
-          {ipoNews.length > 0 && (
-            <div className="flex flex-col gap-4 mt-8">
-              <h2 className="text-xl font-bold text-primary flex items-center gap-2">
-                <i className="las la-newspaper text-blue-500"></i> Latest IPO News
-              </h2>
-              <div className="bg-elevated border border-default rounded-xl p-4 max-h-[350px] overflow-y-auto custom-scrollbar space-y-3">
-                {ipoNews.map((news, idx) => (
-                  <a key={idx} href={news.link} target="_blank" rel="noreferrer" className="block p-3 rounded-lg bg-surface hover:bg-black/10 transition-colors border border-default/50 hover:border-blue-500/30">
-                    <h4 className="text-sm font-bold text-primary line-clamp-2 leading-snug">{news.title}</h4>
-                    <div className="flex justify-between items-center mt-2">
-                      <span className="text-[10px] font-bold text-muted uppercase tracking-wider bg-black/20 px-2 py-0.5 rounded">{news.source}</span>
-                      <span className="text-xs text-muted font-mono">{new Date(news.pubDate).toLocaleDateString()}</span>
-                    </div>
-                  </a>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* Right Column: IPO Listings */}
-        <div className="space-y-6">
-
-          <div className="flex flex-col gap-4">
-            <h2 className="text-xl font-bold text-primary flex items-center gap-2">
-              <i className="las la-rocket text-purple-500"></i> Market Overview
-            </h2>
-
-            <div className="flex flex-col gap-3">
-              {/* Search Input */}
-              <div className="relative">
-                <i className="las la-search absolute left-3 top-1/2 -translate-y-1/2 text-muted"></i>
-                <input
-                  type="text"
-                  placeholder="Search IPOs..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full bg-surface border border-default rounded-xl pl-10 pr-4 py-2 text-sm text-primary focus:outline-none focus:border-blue-500 transition-all"
-                />
-              </div>
-
-              {/* Upcoming vs Listed */}
-              <div className="flex items-center justify-between p-1 bg-surface border border-default rounded-xl cursor-pointer w-full mb-1">
-                <div
-                  onClick={() => setStatusCategory('UPCOMING')}
-                  className={`flex-1 text-center py-2 rounded-lg text-xs font-bold transition-all ${statusCategory === 'UPCOMING' ? 'bg-slate-800 dark:bg-slate-100 text-white dark:text-slate-900 shadow-md' : 'text-muted hover:text-primary'}`}
-                >
-                  Upcoming / Live
-                </div>
-                <div
-                  onClick={() => setStatusCategory('LISTED')}
-                  className={`flex-1 text-center py-2 rounded-lg text-xs font-bold transition-all ${statusCategory === 'LISTED' ? 'bg-slate-800 dark:bg-slate-100 text-white dark:text-slate-900 shadow-md' : 'text-muted hover:text-primary'}`}
-                >
-                  Listed
-                </div>
-              </div>
-
-              {/* Mainboard vs SME */}
-              <div className="flex items-center justify-between p-1 bg-surface border border-default rounded-xl cursor-pointer w-full">
-                <div
-                  onClick={() => setIpoCategory('MAINBOARD')}
-                  className={`flex-1 text-center py-2 rounded-lg text-xs font-bold transition-all ${ipoCategory === 'MAINBOARD' ? 'bg-slate-800 dark:bg-slate-100 text-white dark:text-slate-900 shadow-md' : 'text-muted hover:text-primary'}`}
-                >
-                  Mainboard
-                </div>
-                <div
-                  onClick={() => setIpoCategory('SME')}
-                  className={`flex-1 text-center py-2 rounded-lg text-xs font-bold transition-all ${ipoCategory === 'SME' ? 'bg-slate-800 dark:bg-slate-100 text-white dark:text-slate-900 shadow-md' : 'text-muted hover:text-primary'}`}
-                >
-                  SME
-                </div>
-              </div>
-
-            </div>
+            <span className="text-xs text-slate-500 dark:text-zinc-400">
+              Showing {filteredApplications.length} of {myApplications.length}
+            </span>
           </div>
 
-          <div className="space-y-4">
-            {(statusCategory === 'UPCOMING' ? upcomingIpos : listedIpos)
-                .filter(ipo => ipoCategory === 'MAINBOARD' ? ipo.exchange !== 'SME' : ipo.exchange === 'SME')
-                .filter(ipo => ipo.name?.toLowerCase().includes(searchQuery.toLowerCase()) || ipo.symbol?.toLowerCase().includes(searchQuery.toLowerCase()))
-                .map((ipo, idx) => (
-                  <Link href={`/dashboard/ipos/${ipo.symbol}`} key={idx} className="block group">
-                    <Card className="p-4 bg-elevated border border-default hover:border-blue-500/50 transition-all duration-300">
-                      <div className="flex justify-between items-start mb-4">
-                        <div className="flex items-center gap-3">
-                          <div className="w-12 h-12 bg-white rounded-lg flex items-center justify-center overflow-hidden shrink-0 border border-default shadow-sm">
-                            {/* Generated Logo */}
-                            <img src={`https://ui-avatars.com/api/?name=${encodeURIComponent(ipo.name)}&background=random&color=fff&bold=true`} alt={ipo.name} className="w-full h-full object-cover" />
+          {filteredApplications.length === 0 ? (
+            <div className="p-8 sm:p-12 text-center rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 border-dashed space-y-3">
+              <div className="w-12 h-12 rounded-2xl bg-purple-500/10 text-purple-600 dark:text-purple-400 flex items-center justify-center text-2xl mx-auto border border-purple-500/20">
+                <i className="las la-rocket"></i>
+              </div>
+              <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                No Applications Found
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-zinc-400 max-w-sm mx-auto">
+                {myApplications.length === 0
+                  ? "You haven't logged any IPO applications yet. Use the Live Allotment Checker to scan and sync your applications with 1 click."
+                  : "No applications match your active filter."}
+              </p>
+              <div className="flex items-center justify-center gap-2 pt-1">
+                <Button
+                  onClick={() => {
+                    setActiveAllotmentTarget(null);
+                    setIsMultiAllotmentOpen(true);
+                  }}
+                  className="text-xs py-2 px-4 bg-purple-600 hover:bg-purple-700 text-white rounded-xl font-bold"
+                >
+                  <i className="las la-poll-h mr-1.5"></i> Open Allotment Checker
+                </Button>
+                <Button
+                  onClick={() => handleOpenAddModal()}
+                  variant="outline"
+                  className="text-xs py-2 px-4 rounded-xl font-bold"
+                >
+                  <i className="las la-plus mr-1.5"></i> Log Application
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-4">
+              {filteredApplications.map((app) => {
+                const isAllotted = app.status === "Allotted";
+                const isRejected = app.status === "Rejected";
+
+                return (
+                  <div
+                    key={app.id}
+                    className={`p-4 rounded-2xl bg-white dark:bg-zinc-900 border transition-all flex flex-col justify-between shadow-xs hover:shadow-md ${isAllotted
+                        ? "border-emerald-500/50 dark:border-emerald-500/40"
+                        : "border-slate-200 dark:border-zinc-800 hover:border-purple-500/50"
+                      }`}
+                  >
+                    <div>
+                      {/* Card Header */}
+                      <div className="flex items-start justify-between gap-3 mb-3">
+                        <div className="flex items-center gap-2.5">
+                          <div
+                            className={`w-10 h-10 rounded-xl flex items-center justify-center font-bold text-sm shrink-0 border ${isAllotted
+                                ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-600 dark:text-emerald-400"
+                                : "bg-slate-100 dark:bg-zinc-800 border-slate-200 dark:border-zinc-700 text-purple-600 dark:text-purple-400"
+                              }`}
+                          >
+                            {app.ipo_name.charAt(0).toUpperCase()}
                           </div>
                           <div>
-                            <h3 className="font-bold text-primary group-hover:text-blue-400 transition-colors text-lg leading-tight">{ipo.name}</h3>
-                            <p className="text-xs text-muted mt-1 flex items-center gap-1">
-                              <i className="las la-calendar"></i> Offer Date: {ipo.date === 'TBA' ? 'TBA' : new Date(ipo.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })} - {ipo.closeDate === 'TBA' ? 'TBA' : new Date(ipo.closeDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+                            {/* Company Name with 100% Guaranteed High-Contrast Colors */}
+                            <Link
+                              href={`/dashboard/ipos/${encodeURIComponent(app.symbol || app.ipo_name)}`}
+                              className="font-bold text-sm sm:text-base leading-tight text-slate-900 dark:text-white hover:text-purple-600 dark:hover:text-purple-400 transition-colors line-clamp-1"
+                            >
+                              {app.ipo_name}
+                            </Link>
+                            <p className="text-[11px] font-mono text-slate-600 dark:text-zinc-400 mt-0.5 flex items-center gap-1.5 flex-wrap">
+                              <span className="font-medium text-slate-800 dark:text-zinc-200">
+                                {app.applied_account_name || "Self"}
+                              </span>
+                              {app.pan_number && (
+                                <span className="text-[10px] bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300 px-1.5 py-0.2 rounded border border-slate-200 dark:border-zinc-700 font-bold">
+                                  {app.pan_number}
+                                </span>
+                              )}
                             </p>
                           </div>
                         </div>
-                        <span className={`inline-flex items-center rounded-md px-2 py-1 text-[10px] font-bold uppercase tracking-wider whitespace-nowrap border ${
-                          ipo.status === 'Live' ? 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20' : 
-                          ipo.status === 'Closing Today' ? 'bg-orange-500/10 text-orange-500 border-orange-500/20 animate-pulse' :
-                          ipo.status === 'Upcoming' ? 'bg-blue-500/10 text-blue-500 border-blue-500/20' :
-                          ipo.status === 'Allotment Awaited' || ipo.status === 'Closed' ? 'bg-amber-500/10 text-amber-500 border-amber-500/20' :
-                          ipo.status === 'Allotment Out' ? 'bg-cyan-500/10 text-cyan-500 border-cyan-500/20' :
-                          ipo.status === 'Listed' ? 'bg-purple-500/10 text-purple-500 border-purple-500/20' :
-                          'bg-surface border-default/50 text-muted'
-                        }`}>
-                          {ipo.status === 'Live' ? <span className="flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span> {ipo.status}</span> : ipo.status}
+
+                        <span
+                          className={`px-2 py-0.5 rounded text-[10px] font-extrabold uppercase tracking-wider border shrink-0 ${isAllotted
+                              ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
+                              : isRejected
+                                ? "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20"
+                                : "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20"
+                            }`}
+                        >
+                          {app.status === "Rejected"
+                            ? "NOT ALLOTTED"
+                            : app.status}
                         </span>
                       </div>
 
-                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-y-4 gap-x-2 text-xs mb-4">
+                      {/* Application Metrics */}
+                      <div className="grid grid-cols-3 gap-2 py-2.5 px-3 rounded-xl bg-slate-100 dark:bg-zinc-800/80 border border-slate-200 dark:border-zinc-700/80 text-xs mb-3">
                         <div>
-                          <p className="text-muted flex items-center gap-1"><i className="las la-tag"></i> {statusCategory === 'LISTED' ? 'Issue Price' : 'Offer Price'}</p>
-                          <p className="text-primary font-bold mt-0.5">{statusCategory === 'LISTED' ? ipo.issuePrice || ipo.priceRange : ipo.priceRange}</p>
+                          <span className="text-[10px] text-slate-500 dark:text-zinc-400 uppercase font-bold block">
+                            Applied Date
+                          </span>
+                          <span className="font-semibold text-slate-900 dark:text-zinc-100">
+                            {new Date(app.application_date).toLocaleDateString(
+                              "en-US",
+                              { month: "short", day: "numeric" }
+                            )}
+                          </span>
                         </div>
                         <div>
-                          <p className="text-muted flex items-center gap-1"><i className="las la-users"></i> Final Subs</p>
-                          <p className="text-primary font-bold mt-0.5">{ipo.subscription || ipo.subs}</p>
+                          <span className="text-[10px] text-slate-500 dark:text-zinc-400 uppercase font-bold block">
+                            Lots Applied
+                          </span>
+                          <span className="font-semibold text-slate-900 dark:text-zinc-100">
+                            {app.lots_applied || 1} Lot
+                          </span>
                         </div>
                         <div>
-                          <p className="text-muted flex items-center gap-1"><i className="las la-building"></i> Issue Size</p>
-                          <p className="text-primary font-bold mt-0.5">{ipo.issueSize}</p>
+                          <span className="text-[10px] text-slate-500 dark:text-zinc-400 uppercase font-bold block">
+                            Investment
+                          </span>
+                          <span className="font-mono font-bold text-slate-900 dark:text-zinc-100">
+                            ₹{app.total_amount?.toLocaleString() || "--"}
+                          </span>
                         </div>
-
-                        {statusCategory === 'LISTED' ? (
-                          <>
-                            <div>
-                              <p className="text-muted flex items-center gap-1"><i className="las la-chart-bar"></i> Listing Price</p>
-                              <p className="text-primary font-bold mt-0.5">{ipo.actualListingPrice}</p>
-                            </div>
-                            <div>
-                              <p className="text-muted flex items-center gap-1"><i className="las la-chart-pie"></i> Day 1 Close</p>
-                              <p className="text-primary font-bold mt-0.5">{ipo.listingDayClose}</p>
-                            </div>
-                            <div>
-                              <p className="text-muted flex items-center gap-1"><i className="las la-bolt"></i> Current LTP</p>
-                              <p className="text-emerald-500 font-bold mt-0.5">{ipo.currentLtp}</p>
-                            </div>
-                          </>
-                        ) : (
-                          <>
-                            <div>
-                              <p className="text-muted flex items-center gap-1"><i className="las la-box"></i> Lot Size</p>
-                              <p className="text-primary font-bold mt-0.5">{ipo.minLot}</p>
-                            </div>
-                            <div>
-                              <p className="text-muted flex items-center gap-1"><i className="las la-chart-line"></i> Exp. Premium</p>
-                              <p className={`font-bold mt-0.5 ${ipo.gmp && !ipo.gmp.startsWith('₹0') ? 'text-green-500' : 'text-red-500'}`}>
-                                {ipo.gmp && !ipo.gmp.startsWith('₹0') ? <i className="las la-arrow-up text-[10px]"></i> : <i className="las la-arrow-down text-[10px]"></i>}
-                                {ipo.gmp}
-                              </p>
-                            </div>
-                            <div>
-                              <p className="text-muted flex items-center gap-1"><i className="las la-wallet"></i> Min. Amount</p>
-                              <p className="text-primary font-bold mt-0.5">₹{ipo.minAmount?.toLocaleString()}/-</p>
-                            </div>
-                          </>
-                        )}
                       </div>
 
-                      <div className="flex items-center gap-2 mt-4 opacity-0 group-hover:opacity-100 transition-all">
-                        {ipo.status === 'Allotment Out' ? (
-                          <Button
-                            variant="outline"
-                            className="flex-1 text-[11px] h-8 bg-cyan-500/10 text-cyan-500 border-cyan-500/20 hover:bg-cyan-500 hover:text-white transition-all px-0"
-                            onClick={(e) => {
-                              e.preventDefault();
-                              setCheckAllotmentApp({
-                                symbol: ipo.symbol,
-                                ipo_name: ipo.name,
-                                pan_number: "", 
-                                application_number: ""
-                              } as any);
-                            }}
-                          >
-                            <i className="las la-external-link-alt mr-1"></i> Check Allotment
-                          </Button>
-                        ) : (
-                          <Button
-                            variant="outline" 
-                            disabled
-                            className="flex-1 text-[11px] h-8 bg-surface text-muted border-default/50 opacity-50 cursor-not-allowed px-0"
-                            onClick={(e) => e.preventDefault()}
-                          >
-                            <i className="las la-lock mr-1"></i> Allotment Locked
-                          </Button>
-                        )}
+                      {/* Allotment & P&L Info (If Allotted) */}
+                      {isAllotted && (
+                        <div className="p-3 rounded-xl bg-emerald-500/5 dark:bg-emerald-950/20 border border-emerald-500/20 text-xs space-y-2 mb-3">
+                          <div className="flex justify-between items-center">
+                            <span className="text-slate-600 dark:text-zinc-300 font-medium">
+                              Allotted Shares:
+                            </span>
+                            <span className="font-bold text-emerald-600 dark:text-emerald-400 font-mono">
+                              {(app.lot_size || 1) * (app.lots_allotted || 1)} Shares
+                              {app.offer_price ? ` @ ₹${app.offer_price}` : ""}
+                            </span>
+                          </div>
 
-                        <Button
-                          variant="outline"
-                          className="flex-1 text-[11px] h-8 bg-blue-500/10 text-blue-500 border-blue-500/20 hover:bg-blue-500 hover:text-white transition-all px-0"
-                          onClick={(e) => {
-                            e.preventDefault(); // Prevent navigating to detail page when clicking the button
-                            setEditId(null);
-                            setFormData({
-                              ...formData,
-                              ipo_name: ipo.name,
-                              symbol: ipo.symbol,
-                              application_date: new Date().toISOString().split('T')[0],
-                              application_number: "",
-                              status: "Pending",
-                              lots_applied: 1,
-                              total_amount: ipo.minAmount || 15000,
-                              applied_account_id: "",
-                              applied_account_name: "",
-                              allotted_account_id: "",
-                              lots_allotted: 0,
-                              is_sold: false,
-                              sell_date: new Date().toISOString().split('T')[0],
-                              sell_price: 0,
-                              offer_price: 0,
-                              lot_size: 1,
-                              taxes_and_charges: 0
-                            });
-                            setModalMode('UPCOMING');
-                            setIsModalOpen(true);
-                          }}
-                        >
-                          Quick Log
-                        </Button>
-                      </div>
-                    </Card>
-                  </Link>
-                ))}
-          </div>
-        </div>
-      </div>
-
-      {/* Add/Edit Modal */}
-      {isModalOpen && typeof document !== 'undefined' && createPortal(
-        <div className="fixed inset-0 z-[999] bg-black/80 backdrop-blur-sm">
-          <div className="absolute inset-0 md:left-72 flex items-center justify-center p-4">
-            <Card className="w-full max-w-md p-6 relative shadow-2xl border border-default/20 max-h-[90vh] flex flex-col">
-            <button
-              onClick={() => setIsModalOpen(false)}
-              className="absolute top-4 right-4 text-muted hover:text-primary"
-            >
-              <i className="las la-times text-xl"></i>
-            </button>
-
-            <h2 className="text-xl font-bold text-primary mb-6">Log IPO Application</h2>
-
-            <form onSubmit={handleSaveApplication} className="space-y-4 max-h-[70vh] overflow-y-auto pr-2 custom-scrollbar">
-              <div>
-                <label className="block text-xs font-bold text-muted uppercase tracking-wider mb-1">IPO Name</label>
-                <input
-                  type="text"
-                  required
-                  className="w-full bg-elevated border border-default rounded-lg px-4 py-2 text-primary focus:outline-none focus:border-blue-500"
-                  value={formData.ipo_name}
-                  onChange={e => setFormData({ ...formData, ipo_name: e.target.value })}
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-bold text-muted uppercase tracking-wider mb-1">Application Date</label>
-                  <input
-                    type="date"
-                    required
-                    className="w-full bg-elevated border border-default rounded-lg px-4 py-2 text-primary focus:outline-none focus:border-blue-500"
-                    value={formData.application_date}
-                    onChange={e => setFormData({ ...formData, application_date: e.target.value })}
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-muted uppercase tracking-wider mb-1">Status</label>
-                  <select
-                    className="w-full bg-elevated border border-default rounded-lg px-4 py-2 text-primary focus:outline-none focus:border-blue-500"
-                    value={formData.status}
-                    onChange={e => setFormData({ ...formData, status: e.target.value })}
-                  >
-                    <option value="Pending">Pending</option>
-                    <option value="Allotted">Allotted</option>
-                    <option value="Rejected">Rejected</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-bold text-muted uppercase tracking-wider mb-1">Application Number</label>
-                  <input
-                    type="text"
-                    className="w-full bg-elevated border border-default rounded-lg px-4 py-2 text-primary focus:outline-none focus:border-blue-500"
-                    value={formData.application_number}
-                    onChange={e => setFormData({ ...formData, application_number: e.target.value })}
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-muted uppercase tracking-wider mb-1">PAN Number</label>
-                  <input
-                    type="text"
-                    className="w-full bg-elevated border border-default rounded-lg px-4 py-2 text-primary focus:outline-none focus:border-blue-500 uppercase"
-                    value={formData.pan_number}
-                    onChange={e => setFormData({ ...formData, pan_number: e.target.value.toUpperCase() })}
-                  />
-                </div>
-              </div>
-
-              {/* Standard Fields */}
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-bold text-muted uppercase tracking-wider mb-1">Lots Applied</label>
-                  <input
-                    type="number"
-                    required min="1"
-                    className="w-full bg-elevated border border-default rounded-lg px-4 py-2 text-primary focus:outline-none focus:border-blue-500"
-                    value={formData.lots_applied}
-                    onChange={e => setFormData({ ...formData, lots_applied: Number(e.target.value) })}
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-muted uppercase tracking-wider mb-1">Total Amount (₹)</label>
-                  <input
-                    type="number"
-                    required min="0"
-                    className="w-full bg-elevated border border-default rounded-lg px-4 py-2 text-primary focus:outline-none focus:border-blue-500"
-                    value={formData.total_amount}
-                    onChange={e => setFormData({ ...formData, total_amount: Number(e.target.value) })}
-                  />
-                </div>
-              </div>
-
-              {/* Extended Fields for Allotted */}
-              {formData.status === 'Allotted' && (
-                <div className="space-y-4 pt-2 border-t border-default/50">
-                  <div className="grid grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-xs font-bold text-muted uppercase tracking-wider mb-1">Lots Allotted</label>
-                      <input
-                        type="number"
-                        required min="0"
-                        className="w-full bg-elevated border border-default rounded-lg px-4 py-2 text-primary focus:outline-none focus:border-blue-500"
-                        value={formData.lots_allotted}
-                        onChange={e => setFormData({ ...formData, lots_allotted: Number(e.target.value) })}
-                      />
+                          {app.is_sold && app.profit_loss !== undefined ? (
+                            <div className="pt-2 border-t border-emerald-500/20 flex justify-between items-center">
+                              <div>
+                                <span className="text-[10px] uppercase font-bold text-slate-400 dark:text-zinc-500 block">
+                                  Realized P&L
+                                </span>
+                                <span className="text-[11px] text-slate-600 dark:text-zinc-400">
+                                  Sold @ ₹{app.sell_price}
+                                </span>
+                              </div>
+                              <span
+                                className={`font-mono font-extrabold text-sm ${app.profit_loss >= 0
+                                    ? "text-emerald-600 dark:text-emerald-400"
+                                    : "text-rose-600"
+                                  }`}
+                              >
+                                {app.profit_loss >= 0 ? "+" : ""}₹
+                                {app.profit_loss.toLocaleString()}
+                              </span>
+                            </div>
+                          ) : (
+                            <div className="pt-1.5 flex justify-end">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setSellTargetApp(app);
+                                  setSellFormData({
+                                    sell_price: (app.offer_price || 100) * 1.3,
+                                    sell_date: new Date().toISOString().split("T")[0],
+                                    taxes_and_charges: 25,
+                                    account_id: app.allotted_account_id || (userAccounts[0]?.id || ""),
+                                  });
+                                  setIsSellModalOpen(true);
+                                }}
+                                className="w-full py-2 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-xs transition-colors"
+                              >
+                                <i className="las la-hand-holding-usd text-sm"></i>
+                                <span>Record Exit / Sell P&L</span>
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      )}
                     </div>
-                    <div>
-                      <label className="block text-xs font-bold text-muted uppercase tracking-wider mb-1">Allotted To Account</label>
-                      <select
-                        className="w-full bg-elevated border border-default rounded-lg px-4 py-2 text-primary focus:outline-none focus:border-blue-500"
-                        value={formData.allotted_account_id}
-                        onChange={e => setFormData({ ...formData, allotted_account_id: e.target.value })}
+
+                    {/* Card Actions */}
+                    <div className="pt-3 border-t border-slate-200 dark:border-zinc-800 flex items-center justify-between gap-2 text-xs">
+                      <button
+                        onClick={() => {
+                          setActiveAllotmentTarget({
+                            ipoName: app.ipo_name,
+                            pan: app.pan_number,
+                          });
+                          setIsMultiAllotmentOpen(true);
+                        }}
+                        className="text-purple-600 dark:text-purple-400 hover:text-purple-700 dark:hover:text-purple-300 font-bold flex items-center gap-1 transition-colors min-h-[36px]"
                       >
-                        <option value="">Select Account</option>
-                        {userAccounts.map(acc => (
-                          <option key={acc.id} value={acc.id}>{acc.label}</option>
-                        ))}
-                      </select>
+                        <i className="las la-poll-h text-sm"></i> Check Registrar
+                      </button>
+
+                      <div className="flex items-center gap-3 text-slate-500 dark:text-zinc-400">
+                        <button
+                          onClick={() => handleOpenEditModal(app)}
+                          className="hover:text-slate-900 dark:hover:text-white transition-colors flex items-center gap-1 p-1 font-semibold"
+                        >
+                          <i className="las la-edit"></i> Edit
+                        </button>
+
+                        <button
+                          onClick={() => handleDelete(app.id)}
+                          className="hover:text-rose-600 p-1 transition-colors flex items-center gap-1 font-semibold"
+                        >
+                          <i className="las la-trash"></i> Delete
+                        </button>
+                      </div>
                     </div>
                   </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
 
-                  <div className="bg-surface/50 p-3 rounded-lg border border-default">
-                    <div className="flex items-center gap-2 mb-3">
+      {/* === TAB 2 & 3: MARKET OVERVIEW (LIVE / UPCOMING & LISTED) === */}
+      {(activeTab === "UPCOMING" || activeTab === "LISTED") && (
+        <div className="space-y-4">
+          <div className="flex items-center justify-between text-xs text-slate-500 dark:text-zinc-400 px-1">
+            <span>
+              Showing {marketIpos.length} {ipoCategory}{" "}
+              {activeTab === "UPCOMING" ? "Live & Upcoming" : "Listed"} issues
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-4">
+            {marketIpos.map((ipo, idx) => {
+              const isLive = ipo.status === "Live";
+              const isClosing = ipo.status === "Closing Today";
+              const isAllotmentOut = ipo.status === "Allotment Out";
+              const hasGmp =
+                ipo.gmp && !ipo.gmp.startsWith("₹0") && !ipo.gmp.includes("--");
+
+              return (
+                <div
+                  key={idx}
+                  className="p-4 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 hover:border-purple-500/50 shadow-xs hover:shadow-md transition-all flex flex-col justify-between group"
+                >
+                  <div>
+                    {/* Header */}
+                    <div className="flex items-start justify-between gap-2.5 mb-3">
+                      <div className="flex items-center gap-2.5">
+                        <div className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 flex items-center justify-center font-bold text-sm text-purple-600 dark:text-purple-400 shrink-0">
+                          {ipo.name.charAt(0).toUpperCase()}
+                        </div>
+                        <div>
+                          <Link
+                            href={`/dashboard/ipos/${encodeURIComponent(ipo.symbol || ipo.name)}`}
+                            className="font-bold text-sm sm:text-base leading-tight text-slate-900 dark:text-white group-hover:text-purple-600 dark:group-hover:text-purple-400 transition-colors line-clamp-1"
+                          >
+                            {ipo.name}
+                          </Link>
+                          <p className="text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5 flex items-center gap-1.5">
+                            <i className="las la-calendar text-xs"></i>
+                            <span>
+                              {ipo.date !== "TBA" ? ipo.date : "Dates TBA"}
+                              {ipo.closeDate && ipo.closeDate !== "TBA"
+                                ? ` - ${ipo.closeDate}`
+                                : ""}
+                            </span>
+                          </p>
+                        </div>
+                      </div>
+
+                      <span
+                        className={`inline-flex items-center rounded-lg px-2 py-1 text-[10px] font-bold uppercase tracking-wider whitespace-nowrap border shrink-0 ${isLive
+                            ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
+                            : isClosing
+                              ? "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20 animate-pulse"
+                              : isAllotmentOut
+                                ? "bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/20"
+                                : "bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300 border-slate-200 dark:border-zinc-700"
+                          }`}
+                      >
+                        {isLive ? (
+                          <span className="flex items-center gap-1">
+                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>{" "}
+                            Live
+                          </span>
+                        ) : (
+                          ipo.status || "Upcoming"
+                        )}
+                      </span>
+                    </div>
+
+                    {/* Metrics Grid */}
+                    <div className="grid grid-cols-3 gap-2 py-2.5 px-3 rounded-xl bg-slate-100 dark:bg-zinc-800/80 border border-slate-200 dark:border-zinc-700/80 text-xs mb-3">
+                      <div>
+                        <span className="text-[10px] text-slate-500 dark:text-zinc-400 uppercase font-bold block">
+                          {activeTab === "LISTED" ? "Issue Price" : "Price Band"}
+                        </span>
+                        <span className="font-semibold text-slate-900 dark:text-zinc-100 truncate block">
+                          {ipo.priceRange || ipo.issuePrice || "TBA"}
+                        </span>
+                      </div>
+
+                      <div>
+                        <span className="text-[10px] text-slate-500 dark:text-zinc-400 uppercase font-bold block">
+                          {activeTab === "LISTED" ? "Listing Gain" : "GMP (Est.)"}
+                        </span>
+                        <span
+                          className={`font-bold font-mono truncate block ${hasGmp
+                              ? "text-emerald-600 dark:text-emerald-400"
+                              : "text-slate-500 dark:text-zinc-400"
+                            }`}
+                        >
+                          {ipo.gmp || ipo.listingGain || "--"}
+                        </span>
+                      </div>
+
+                      <div>
+                        <span className="text-[10px] text-slate-500 dark:text-zinc-400 uppercase font-bold block">
+                          {activeTab === "LISTED" ? "Current LTP" : "Total Subs"}
+                        </span>
+                        <span className="font-semibold text-slate-900 dark:text-zinc-100 truncate block">
+                          {ipo.subscription || ipo.subs || ipo.currentLtp || "--"}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Secondary Details */}
+                    {activeTab === "UPCOMING" && ipo.minAmount && (
+                      <div className="flex items-center justify-between text-[11px] text-slate-600 dark:text-zinc-400 mb-3 px-1">
+                        <span>
+                          Min Invest:{" "}
+                          <strong className="text-slate-900 dark:text-white font-mono">
+                            ₹{ipo.minAmount.toLocaleString()}
+                          </strong>
+                        </span>
+                        <span>
+                          Lot:{" "}
+                          <strong className="text-slate-900 dark:text-white">
+                            {ipo.minLot || 1} shares
+                          </strong>
+                        </span>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Card Action Controls */}
+                  <div className="pt-3 border-t border-slate-200 dark:border-zinc-800 flex items-center gap-2">
+                    <Button
+                      variant="outline"
+                      onClick={() => {
+                        setActiveAllotmentTarget({ ipoName: ipo.name });
+                        setIsMultiAllotmentOpen(true);
+                      }}
+                      className="flex-1 py-1.5 text-xs rounded-xl flex items-center justify-center gap-1 bg-white dark:bg-zinc-900 border-slate-200 dark:border-zinc-800 text-slate-900 dark:text-white hover:border-purple-500 min-h-[38px]"
+                    >
+                      <i className="las la-poll-h text-sm"></i>
+                      <span>Check Allotment</span>
+                    </Button>
+
+                    <Button
+                      onClick={() => handleOpenAddModal(ipo)}
+                      className="flex-1 py-1.5 text-xs bg-purple-600 hover:bg-purple-700 text-white font-semibold rounded-xl flex items-center justify-center gap-1 min-h-[38px]"
+                    >
+                      <i className="las la-plus text-sm"></i>
+                      <span>Log Bid</span>
+                    </Button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* === TAB 4: IPO NEWS & BUZZ === */}
+      {activeTab === "NEWS" && (
+        <div className="space-y-4">
+          <div className="flex items-center justify-between text-xs text-slate-500 dark:text-zinc-400 px-1">
+            <span>Latest IPO News & Market Updates ({ipoNews.length})</span>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
+            {ipoNews.map((news, idx) => (
+              <a
+                key={idx}
+                href={news.link}
+                target="_blank"
+                rel="noreferrer"
+                className="p-4 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 hover:border-purple-500/50 shadow-xs hover:shadow-md transition-all flex flex-col justify-between group"
+              >
+                <div>
+                  <h4 className="text-sm font-bold text-slate-900 dark:text-white group-hover:text-purple-600 dark:group-hover:text-purple-400 transition-colors line-clamp-2 leading-snug">
+                    {news.title}
+                  </h4>
+                  {news.snippet && (
+                    <p className="text-xs text-slate-600 dark:text-zinc-400 mt-1.5 line-clamp-2 leading-relaxed">
+                      {news.snippet}
+                    </p>
+                  )}
+                </div>
+
+                <div className="flex items-center justify-between mt-4 pt-3 border-t border-slate-200 dark:border-zinc-800 text-[11px] text-slate-400 dark:text-zinc-500">
+                  <span className="font-semibold text-purple-600 dark:text-purple-400 bg-purple-500/10 px-2 py-0.5 rounded-md border border-purple-500/20">
+                    {news.source || "Market News"}
+                  </span>
+                  <span>
+                    {new Date(news.pubDate || Date.now()).toLocaleDateString(
+                      "en-US",
+                      { month: "short", day: "numeric", year: "numeric" }
+                    )}
+                  </span>
+                </div>
+              </a>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* 5. ADD & EDIT APPLICATION MODAL */}
+      {isModalOpen &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div className="fixed inset-0 z-[999] bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto animate-fade-in">
+            <div className="w-full max-w-lg bg-white dark:bg-zinc-900 border-t sm:border border-slate-200 dark:border-zinc-800 shadow-2xl rounded-t-3xl sm:rounded-2xl flex flex-col max-h-[92vh] sm:max-h-[88vh] overflow-hidden text-slate-900 dark:text-zinc-100">
+              {/* Mobile Swipe Handle */}
+              <div className="w-12 h-1 bg-slate-300 dark:bg-zinc-700 rounded-full mx-auto sm:hidden mt-2 mb-1 shrink-0"></div>
+
+              <div className="p-4 sm:p-5 border-b border-slate-200 dark:border-zinc-800 flex items-center justify-between bg-slate-50 dark:bg-zinc-900/90 shrink-0">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-9 h-9 rounded-xl bg-purple-500/10 border border-purple-500/20 flex items-center justify-center text-purple-600 dark:text-purple-400 text-lg">
+                    <i className={editId ? "las la-edit" : "las la-plus-circle"}></i>
+                  </div>
+                  <div>
+                    <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                      {editId ? "Edit Application" : "Log IPO Application"}
+                    </h3>
+                    <p className="text-xs text-slate-500 dark:text-zinc-400">
+                      {editId ? "Update bid, status, or exit P&L" : "Record new IPO bid in your Firebase portfolio"}
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  onClick={() => {
+                    setIsModalOpen(false);
+                    if (typeof window !== "undefined") {
+                      window.history.replaceState(null, "", window.location.pathname);
+                    }
+                  }}
+                  className="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-zinc-800 flex items-center justify-center transition-colors"
+                >
+                  <i className="las la-times text-lg"></i>
+                </button>
+              </div>
+
+              <form
+                onSubmit={handleSaveApplication}
+                className="p-4 sm:p-5 space-y-4 overflow-y-auto flex-1 text-slate-900 dark:text-zinc-100"
+              >
+                {/* 1. Quick Select From Live IPOs (when Adding new) */}
+                {!editId && upcomingIpos.length > 0 && (
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 dark:text-zinc-400 uppercase tracking-wider mb-1.5 flex items-center gap-1">
+                      <i className="las la-fire text-orange-500"></i>
+                      <span>Quick Select Active IPO:</span>
+                    </label>
+                    <select
+                      className="w-full bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-purple-500 cursor-pointer"
+                      onChange={(e) => {
+                        const target = upcomingIpos.find((i) => i.name === e.target.value);
+                        if (target) handleOpenAddModal(target);
+                      }}
+                      value={formData.ipo_name}
+                    >
+                      <option value="">-- Choose from {upcomingIpos.length} live/upcoming IPOs --</option>
+                      {upcomingIpos.map((ipo, idx) => (
+                        <option key={idx} value={ipo.name}>
+                          {ipo.name} ({ipo.priceRange || "TBA"})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+
+                {/* Company Name */}
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300 uppercase tracking-wider mb-1">
+                    Company / IPO Name <span className="text-rose-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. Swiggy Limited"
+                    className="w-full bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:outline-none focus:border-purple-500 transition-colors"
+                    value={formData.ipo_name}
+                    onChange={(e) =>
+                      setFormData({ ...formData, ipo_name: e.target.value })
+                    }
+                  />
+                </div>
+
+                {/* 2. Quick Select from Saved Family PANs */}
+                {savedPans.length > 0 && (
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 dark:text-zinc-400 uppercase tracking-wider mb-1.5 flex items-center gap-1">
+                      <i className="las la-id-card text-purple-600"></i>
+                      <span>Select Saved Family PAN:</span>
+                    </label>
+                    <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+                      {savedPans.map((p) => (
+                        <button
+                          key={p.id}
+                          type="button"
+                          onClick={() => {
+                            setFormData({
+                              ...formData,
+                              pan_number: p.pan,
+                              applied_account_name: p.name,
+                            });
+                          }}
+                          className={`px-2.5 py-1 rounded-lg text-xs font-semibold whitespace-nowrap transition-all border ${formData.pan_number === p.pan
+                              ? "bg-purple-600 text-white border-purple-600 shadow-xs"
+                              : "bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300 border-slate-200 dark:border-zinc-700 hover:border-slate-300"
+                            }`}
+                        >
+                          {p.name} ({p.pan})
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* PAN Number & Holder / Broker Account */}
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300 uppercase tracking-wider mb-1">
+                      PAN Number <span className="text-rose-500">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      maxLength={10}
+                      required
+                      placeholder="e.g. ABCDE1234F"
+                      className="w-full bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl px-3 py-2 text-xs sm:text-sm font-mono uppercase text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:outline-none focus:border-purple-500 transition-colors"
+                      value={formData.pan_number}
+                      onChange={(e) =>
+                        setFormData({
+                          ...formData,
+                          pan_number: e.target.value.toUpperCase(),
+                        })
+                      }
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300 uppercase tracking-wider mb-1">
+                      Account / Holder Name
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g. Dad, Self, Dhan, Kotak"
+                      className="w-full bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:outline-none focus:border-purple-500 transition-colors"
+                      value={formData.applied_account_name}
+                      onChange={(e) =>
+                        setFormData({
+                          ...formData,
+                          applied_account_name: e.target.value,
+                        })
+                      }
+                    />
+                  </div>
+                </div>
+
+                {/* Application Date & Status */}
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300 uppercase tracking-wider mb-1">
+                      Application Date
+                    </label>
+                    <input
+                      type="date"
+                      required
+                      className="w-full bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:border-purple-500 transition-colors"
+                      value={formData.application_date}
+                      onChange={(e) =>
+                        setFormData({
+                          ...formData,
+                          application_date: e.target.value,
+                        })
+                      }
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300 uppercase tracking-wider mb-1">
+                      Status
+                    </label>
+                    <select
+                      className="w-full bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:border-purple-500 transition-colors cursor-pointer"
+                      value={formData.status}
+                      onChange={(e) =>
+                        setFormData({ ...formData, status: e.target.value })
+                      }
+                    >
+                      <option value="Pending">Applied (Pending Allotment)</option>
+                      <option value="Allotted">Allotted (Shares Received)</option>
+                      <option value="Rejected">Not Allotted / Refunded</option>
+                    </select>
+                  </div>
+                </div>
+
+                {/* Lots Applied & Investment Amount */}
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300 uppercase tracking-wider mb-1">
+                      Lots Applied
+                    </label>
+                    <input
+                      type="number"
+                      required
+                      min="1"
+                      className="w-full bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:border-purple-500 transition-colors"
+                      value={formData.lots_applied}
+                      onChange={(e) => {
+                        const lots = Number(e.target.value) || 1;
+                        const perLot = formData.offer_price && formData.lot_size
+                          ? formData.offer_price * formData.lot_size
+                          : formData.total_amount / (formData.lots_applied || 1);
+                        setFormData({
+                          ...formData,
+                          lots_applied: lots,
+                          total_amount: Math.round(lots * perLot),
+                        });
+                      }}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300 uppercase tracking-wider mb-1">
+                      Total Investment (₹)
+                    </label>
+                    <input
+                      type="number"
+                      required
+                      min="0"
+                      className="w-full bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl px-3 py-2 text-xs sm:text-sm font-mono text-slate-900 dark:text-white focus:outline-none focus:border-purple-500 transition-colors"
+                      value={formData.total_amount}
+                      onChange={(e) =>
+                        setFormData({
+                          ...formData,
+                          total_amount: Number(e.target.value),
+                        })
+                      }
+                    />
+                  </div>
+                </div>
+
+                {/* Extended Details when Status is Allotted */}
+                {formData.status === "Allotted" && (
+                  <div className="p-3.5 rounded-xl bg-emerald-500/5 dark:bg-emerald-950/20 border border-emerald-500/20 space-y-3">
+                    <h4 className="text-xs font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider flex items-center gap-1.5">
+                      <i className="las la-award"></i> Allotment & Share Receipt
+                    </h4>
+
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300 uppercase tracking-wider mb-1">
+                          Lots Allotted
+                        </label>
+                        <input
+                          type="number"
+                          min="1"
+                          className="w-full bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-lg px-3 py-1.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-purple-500"
+                          value={formData.lots_allotted || 1}
+                          onChange={(e) =>
+                            setFormData({
+                              ...formData,
+                              lots_allotted: Number(e.target.value),
+                            })
+                          }
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300 uppercase tracking-wider mb-1">
+                          Issue / Offer Price (₹)
+                        </label>
+                        <input
+                          type="number"
+                          step="any"
+                          className="w-full bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-lg px-3 py-1.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-purple-500"
+                          value={formData.offer_price}
+                          onChange={(e) =>
+                            setFormData({
+                              ...formData,
+                              offer_price: Number(e.target.value),
+                            })
+                          }
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 pt-1">
                       <input
                         type="checkbox"
-                        id="is_sold"
-                        className="w-4 h-4 rounded text-blue-500 focus:ring-blue-500 border-default"
+                        id="is_sold_app"
+                        className="w-4 h-4 rounded text-purple-600 focus:ring-purple-500 border-slate-300 dark:border-zinc-700"
                         checked={formData.is_sold}
-                        onChange={e => setFormData({ ...formData, is_sold: e.target.checked })}
+                        onChange={(e) =>
+                          setFormData({ ...formData, is_sold: e.target.checked })
+                        }
                       />
-                      <label htmlFor="is_sold" className="text-sm font-bold text-primary">I have sold this IPO</label>
+                      <label
+                        htmlFor="is_sold_app"
+                        className="text-xs font-bold text-slate-900 dark:text-white cursor-pointer"
+                      >
+                        I have already sold this IPO on exchange
+                      </label>
                     </div>
 
                     {formData.is_sold && (
-                      <>
-                        <div className="grid grid-cols-2 gap-4 mt-3">
-                        <div>
-                          <label className="block text-xs font-bold text-muted uppercase tracking-wider mb-1">Lot Size (Shares)</label>
-                          <input
-                            type="number"
-                            required min="1"
-                            className="w-full bg-elevated border border-default rounded-lg px-4 py-2 text-primary focus:outline-none focus:border-blue-500"
-                            value={formData.lot_size}
-                            onChange={e => setFormData({ ...formData, lot_size: Number(e.target.value) })}
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-xs font-bold text-muted uppercase tracking-wider mb-1">Offer Price (₹)</label>
-                          <input
-                            type="number"
-                            step="any"
-                            required min="0"
-                            className="w-full bg-elevated border border-default rounded-lg px-4 py-2 text-primary focus:outline-none focus:border-blue-500"
-                            value={formData.offer_price}
-                            onChange={e => setFormData({ ...formData, offer_price: Number(e.target.value) })}
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-xs font-bold text-muted uppercase tracking-wider mb-1">Sell Price (₹)</label>
-                          <input
-                            type="number"
-                            step="any"
-                            required min="0"
-                            className="w-full bg-elevated border border-default rounded-lg px-4 py-2 text-primary focus:outline-none focus:border-blue-500"
-                            value={formData.sell_price}
-                            onChange={e => setFormData({ ...formData, sell_price: Number(e.target.value) })}
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-xs font-bold text-muted uppercase tracking-wider mb-1">Sell Date</label>
-                          <input
-                            type="date"
-                            required
-                            className="w-full bg-elevated border border-default rounded-lg px-4 py-2 text-primary focus:outline-none focus:border-blue-500"
-                            value={formData.sell_date}
-                            onChange={e => setFormData({ ...formData, sell_date: e.target.value })}
-                          />
-                        </div>
-                      </div>
-                      
-                      {formData.lot_size > 0 && formData.lots_allotted > 0 && formData.offer_price > 0 && formData.sell_price > 0 && (
-                        <div className="mt-4 p-4 rounded-lg bg-black/20 border border-default space-y-3">
-                          <div className="flex justify-between text-sm">
-                            <span className="text-muted">Gross Profit</span>
-                            <span className={`font-mono font-bold ${(formData.sell_price - formData.offer_price) * (formData.lot_size * formData.lots_allotted) >= 0 ? 'text-green-500' : 'text-red-500'}`}>
-                              ₹{((formData.sell_price - formData.offer_price) * (formData.lot_size * formData.lots_allotted)).toLocaleString()}
-                            </span>
-                          </div>
-                          
-                          <div className="flex items-center justify-between gap-4">
-                            <label className="text-sm font-bold text-muted whitespace-nowrap">Taxes & Brokerage (₹)</label>
+                      <div className="space-y-3 pt-2 border-t border-emerald-500/20">
+                        <div className="grid grid-cols-2 gap-3">
+                          <div>
+                            <label className="block text-[11px] font-bold text-slate-600 dark:text-zinc-400 uppercase mb-1">
+                              Sell Price (₹)
+                            </label>
                             <input
                               type="number"
-                              min="0"
-                              className="w-32 bg-elevated border border-default rounded-lg px-3 py-1.5 text-primary text-right focus:outline-none focus:border-blue-500"
-                              value={formData.taxes_and_charges}
-                              onChange={e => setFormData({ ...formData, taxes_and_charges: Number(e.target.value) })}
+                              step="any"
+                              className="w-full bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-lg px-3 py-1.5 text-xs text-slate-900 dark:text-white font-mono"
+                              value={formData.sell_price}
+                              onChange={(e) =>
+                                setFormData({
+                                  ...formData,
+                                  sell_price: Number(e.target.value),
+                                })
+                              }
                             />
                           </div>
-
-                          <div className="flex justify-between text-sm pt-2 border-t border-default/50">
-                            <span className="font-bold text-primary">Net Profit</span>
-                            <span className={`font-mono font-bold text-lg ${((formData.sell_price - formData.offer_price) * (formData.lot_size * formData.lots_allotted) - formData.taxes_and_charges) >= 0 ? 'text-green-500' : 'text-red-500'}`}>
-                              ₹{((formData.sell_price - formData.offer_price) * (formData.lot_size * formData.lots_allotted) - formData.taxes_and_charges).toLocaleString()}
-                            </span>
+                          <div>
+                            <label className="block text-[11px] font-bold text-slate-600 dark:text-zinc-400 uppercase mb-1">
+                              Sell Date
+                            </label>
+                            <input
+                              type="date"
+                              className="w-full bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-lg px-3 py-1.5 text-xs text-slate-900 dark:text-white"
+                              value={formData.sell_date}
+                              onChange={(e) =>
+                                setFormData({
+                                  ...formData,
+                                  sell_date: e.target.value,
+                                })
+                              }
+                            />
                           </div>
                         </div>
-                      )}
-                      </>
+
+                        <div className="grid grid-cols-2 gap-3">
+                          <div>
+                            <label className="block text-[11px] font-bold text-slate-600 dark:text-zinc-400 uppercase mb-1">
+                              Taxes & Charges (₹)
+                            </label>
+                            <input
+                              type="number"
+                              step="any"
+                              className="w-full bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-lg px-3 py-1.5 text-xs text-slate-900 dark:text-white font-mono"
+                              value={formData.taxes_and_charges}
+                              onChange={(e) =>
+                                setFormData({
+                                  ...formData,
+                                  taxes_and_charges: Number(e.target.value),
+                                })
+                              }
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[11px] font-bold text-slate-600 dark:text-zinc-400 uppercase mb-1">
+                              Credit To Account
+                            </label>
+                            <select
+                              className="w-full bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-lg px-3 py-1.5 text-xs text-slate-900 dark:text-white"
+                              value={formData.allotted_account_id}
+                              onChange={(e) =>
+                                setFormData({
+                                  ...formData,
+                                  allotted_account_id: e.target.value,
+                                })
+                              }
+                            >
+                              <option value="">-- No Account Sync --</option>
+                              {userAccounts.map((acc) => (
+                                <option key={acc.id} value={acc.id}>
+                                  {acc.label} ({acc.broker || "Broker"})
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        </div>
+
+                        {/* Net Realized P&L Preview */}
+                        {(() => {
+                          const shares = Number(formData.lot_size || 1) * Number(formData.lots_allotted || 1);
+                          const gross = (Number(formData.sell_price) - Number(formData.offer_price)) * shares;
+                          const net = gross - Number(formData.taxes_and_charges || 0);
+                          return (
+                            <div className="p-2.5 rounded-lg bg-emerald-500/10 text-center">
+                              <span className="text-[10px] uppercase font-bold text-slate-500 dark:text-zinc-400 block">
+                                Realized Net P&L Preview
+                              </span>
+                              <p className={`text-base font-extrabold font-mono ${net >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600"}`}>
+                                {net >= 0 ? "+" : ""}₹{net.toLocaleString()} ({shares} shares)
+                              </p>
+                            </div>
+                          );
+                        })()}
+                      </div>
                     )}
                   </div>
-                </div>
-              )}
-
-              <div className="grid grid-cols-2 gap-4">
-                <div className="col-span-2">
-                  <label className="block text-xs font-bold text-muted uppercase tracking-wider mb-1">Account Name (Optional)</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Zerodha"
-                    className="w-full bg-elevated border border-default rounded-lg px-4 py-2 text-primary focus:outline-none focus:border-blue-500"
-                    value={formData.applied_account_name}
-                    onChange={e => setFormData({ ...formData, applied_account_name: e.target.value })}
-                  />
-                </div>
-              </div>
-
-              <Button type="submit" className="w-full mt-4">
-                {modalMode === 'LISTED' ? 'Log Trade Details' : 'Save Application'}
-              </Button>
-            </form>
-          </Card>
-          </div>
-        </div>,
-        document.body
-      )}
-
-      {/* Check Allotment Modal */}
-      {checkAllotmentApp && typeof document !== 'undefined' && createPortal(
-        <div className="fixed inset-0 z-[999] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <Card className="w-full max-w-md p-6 relative shadow-2xl border border-default/20">
-            <button
-              onClick={() => setCheckAllotmentApp(null)}
-              className="absolute top-4 right-4 text-muted hover:text-primary"
-            >
-              <i className="las la-times text-xl"></i>
-            </button>
-            
-            <h2 className="text-xl font-bold text-primary mb-2 flex items-center gap-2">
-              <i className="las la-external-link-alt text-purple-500"></i> Check Allotment
-            </h2>
-            <p className="text-sm text-muted mb-6">Use these details to check your allotment status on the registrar website.</p>
-
-            <div className="space-y-4 mb-6">
-              <div className="bg-surface/50 border border-default rounded-lg p-4 flex items-center justify-between">
-                <div>
-                  <p className="text-xs text-muted uppercase font-bold tracking-wider mb-1">PAN Number</p>
-                  <p className="text-primary font-mono font-bold text-lg">{checkAllotmentApp.pan_number || "Not Provided"}</p>
-                </div>
-                {checkAllotmentApp.pan_number && (
-                  <button
-                    onClick={() => {
-                      navigator.clipboard.writeText(checkAllotmentApp.pan_number || "");
-                      toast.success("PAN copied to clipboard!");
-                    }}
-                    className="w-10 h-10 rounded-lg bg-elevated border border-default flex items-center justify-center hover:text-purple-500 transition-colors"
-                  >
-                    <i className="las la-copy text-xl"></i>
-                  </button>
                 )}
-              </div>
 
-              <div className="bg-surface/50 border border-default rounded-lg p-4 flex items-center justify-between">
-                <div>
-                  <p className="text-xs text-muted uppercase font-bold tracking-wider mb-1">Application Number</p>
-                  <p className="text-primary font-mono font-bold text-lg">{checkAllotmentApp.application_number || "Not Provided"}</p>
-                </div>
-                {checkAllotmentApp.application_number && (
-                  <button
-                    onClick={() => {
-                      navigator.clipboard.writeText(checkAllotmentApp.application_number || "");
-                      toast.success("Application number copied!");
-                    }}
-                    className="w-10 h-10 rounded-lg bg-elevated border border-default flex items-center justify-center hover:text-purple-500 transition-colors"
+                <div className="pt-2">
+                  <Button
+                    type="submit"
+                    className="w-full py-2.5 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs sm:text-sm font-bold min-h-[44px]"
                   >
-                    <i className="las la-copy text-xl"></i>
-                  </button>
-                )}
-              </div>
+                    {editId ? "Save Changes" : "Record Application in Firebase"}
+                  </Button>
+                </div>
+              </form>
             </div>
+          </div>,
+          document.body
+        )}
 
-            <div className="space-y-3">
-              <p className="text-xs text-muted font-bold uppercase tracking-wider text-center">Registrar Links</p>
-              {loadingAllotment ? (
-                <div className="flex justify-center py-4"><div className="w-6 h-6 border-2 border-purple-500 border-t-transparent rounded-full animate-spin"></div></div>
-              ) : (
-                (() => {
-                  let regName = allotmentDetails?.registrar || "";
-                  let fallbackUrl = "https://ipo.bseindia.com/IPO_status.html";
-                  
-                  // Hardcoded Fallbacks for known IPOs where API fails to fetch Registrar
-                  const ipoName = (checkAllotmentApp?.ipo_name || "").toLowerCase();
-                  if (!regName) {
-                    if (ipoName.includes('moneyview')) regName = 'Link Intime';
-                  }
+      {/* 6. DEDICATED FAST EXIT / SELL P&L MODAL */}
+      {isSellModalOpen &&
+        sellTargetApp &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div className="fixed inset-0 z-[999] bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto animate-fade-in">
+            <div className="w-full max-w-md bg-white dark:bg-zinc-900 border-t sm:border border-slate-200 dark:border-zinc-800 shadow-2xl rounded-t-3xl sm:rounded-2xl flex flex-col max-h-[92vh] sm:max-h-[88vh] overflow-hidden text-slate-900 dark:text-zinc-100">
+              {/* Mobile Swipe Handle */}
+              <div className="w-12 h-1 bg-slate-300 dark:bg-zinc-700 rounded-full mx-auto sm:hidden mt-2 mb-1 shrink-0"></div>
 
-                  if (!regName) {
-                    // Total fallback if we absolutely don't know the registrar
-                    return (
-                      <>
-                        <a href="https://ipostatus.kfintech.com/" target="_blank" rel="noopener noreferrer" className="w-full flex items-center justify-center gap-2 bg-elevated hover:bg-surface border border-default py-3 rounded-lg text-primary font-medium transition-colors">
-                          KFintech <i className="las la-arrow-right"></i>
-                        </a>
-                        <a href="https://linkintime.co.in/initial_offer/public-issues.html" target="_blank" rel="noopener noreferrer" className="w-full flex items-center justify-center gap-2 bg-elevated hover:bg-surface border border-default py-3 rounded-lg text-primary font-medium transition-colors">
-                          Link Intime <i className="las la-arrow-right"></i>
-                        </a>
-                      </>
-                    );
-                  }
+              <div className="p-4 sm:p-5 border-b border-slate-200 dark:border-zinc-800 flex items-center justify-between bg-slate-50 dark:bg-zinc-900/90 shrink-0">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-9 h-9 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-600 dark:text-emerald-400 text-lg">
+                    <i className="las la-hand-holding-usd"></i>
+                  </div>
+                  <div>
+                    <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                      Record Exit & P&L
+                    </h3>
+                    <p className="text-xs text-slate-500 dark:text-zinc-400">
+                      {sellTargetApp.ipo_name} &bull; {sellTargetApp.applied_account_name || "Self"}
+                    </p>
+                  </div>
+                </div>
 
-                  const regLower = regName.toLowerCase();
-                  if (regLower.includes('kfintech') || regLower.includes('kfin tech')) {
-                    fallbackUrl = "https://ipostatus.kfintech.com/";
-                    regName = "KFintech";
-                  } else if (regLower.includes('link intime') || regLower.includes('linkintime') || regLower.includes('mufg')) {
-                    fallbackUrl = "https://linkintime.co.in/initial_offer/public-issues.html";
-                    regName = "Link Intime";
-                  } else if (regLower.includes('bigshare')) {
-                    fallbackUrl = "https://ipo.bigshareonline.com/IPO_Status.html";
-                    regName = "Bigshare Services";
-                  } else if (regLower.includes('cameo')) {
-                    fallbackUrl = "https://ipo.cameoindia.com/";
-                    regName = "Cameo Corporate";
-                  } else if (regLower.includes('skylin')) {
-                    fallbackUrl = "https://www.skylinerta.com/ipo.php";
-                    regName = "Skyline Financial";
-                  }
-                  
+                <button
+                  onClick={() => setIsSellModalOpen(false)}
+                  className="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-zinc-800 flex items-center justify-center transition-colors"
+                >
+                  <i className="las la-times text-lg"></i>
+                </button>
+              </div>
+
+              <form onSubmit={handleRecordExit} className="p-4 sm:p-5 space-y-4 overflow-y-auto flex-1">
+                {/* Real-time P&L Preview Banner */}
+                {(() => {
+                  const shares =
+                    (sellTargetApp.lot_size || 1) * (sellTargetApp.lots_allotted || 1);
+                  const offerPrice = sellTargetApp.offer_price || 0;
+                  const sellPrice = Number(sellFormData.sell_price) || 0;
+                  const taxes = Number(sellFormData.taxes_and_charges) || 0;
+                  const gross = (sellPrice - offerPrice) * shares;
+                  const net = gross - taxes;
+                  const invested = offerPrice * shares || 1;
+                  const returnPct = ((net / invested) * 100).toFixed(1);
+
                   return (
-                    <a href={fallbackUrl} target="_blank" rel="noopener noreferrer" className="w-full flex flex-col items-center justify-center gap-2 bg-elevated hover:bg-surface border border-default py-4 px-4 rounded-lg text-primary transition-colors">
-                      <span className="font-medium text-purple-400 flex items-center gap-2 text-center leading-tight">
-                        {regName} <i className="las la-external-link-alt"></i>
+                    <div className="p-3.5 rounded-xl bg-slate-100 dark:bg-zinc-800/80 border border-slate-200 dark:border-zinc-700/80 text-center space-y-1">
+                      <span className="text-[10px] uppercase font-bold text-slate-500 dark:text-zinc-400">
+                        Estimated Realized Return
                       </span>
-                    </a>
+                      <p
+                        className={`text-2xl font-mono font-extrabold ${net >= 0
+                            ? "text-emerald-600 dark:text-emerald-400"
+                            : "text-rose-600 dark:text-rose-400"
+                          }`}
+                      >
+                        {net >= 0 ? "+" : ""}₹{net.toLocaleString()}{" "}
+                        <span className="text-xs font-semibold">({returnPct}%)</span>
+                      </p>
+                      <p className="text-[11px] text-slate-500 dark:text-zinc-400">
+                        {shares} shares &bull; Issue Price ₹{offerPrice} &rarr; Sell Price ₹{sellPrice}
+                      </p>
+                    </div>
                   );
-                })()
-              )}
+                })()}
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300 uppercase tracking-wider mb-1">
+                      Sell Price per Share (₹)
+                    </label>
+                    <input
+                      type="number"
+                      step="any"
+                      required
+                      className="w-full bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl px-3 py-2 text-xs sm:text-sm font-mono text-slate-900 dark:text-white focus:outline-none focus:border-purple-500"
+                      value={sellFormData.sell_price}
+                      onChange={(e) =>
+                        setSellFormData({
+                          ...sellFormData,
+                          sell_price: Number(e.target.value),
+                        })
+                      }
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300 uppercase tracking-wider mb-1">
+                      Sell / Exit Date
+                    </label>
+                    <input
+                      type="date"
+                      required
+                      className="w-full bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:border-purple-500"
+                      value={sellFormData.sell_date}
+                      onChange={(e) =>
+                        setSellFormData({
+                          ...sellFormData,
+                          sell_date: e.target.value,
+                        })
+                      }
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300 uppercase tracking-wider mb-1">
+                      Brokerage & Taxes (₹)
+                    </label>
+                    <input
+                      type="number"
+                      step="any"
+                      min="0"
+                      className="w-full bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl px-3 py-2 text-xs sm:text-sm font-mono text-slate-900 dark:text-white focus:outline-none focus:border-purple-500"
+                      value={sellFormData.taxes_and_charges}
+                      onChange={(e) =>
+                        setSellFormData({
+                          ...sellFormData,
+                          taxes_and_charges: Number(e.target.value),
+                        })
+                      }
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300 uppercase tracking-wider mb-1">
+                      Credit to Trading Account
+                    </label>
+                    <select
+                      className="w-full bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:border-purple-500 cursor-pointer"
+                      value={sellFormData.account_id}
+                      onChange={(e) =>
+                        setSellFormData({
+                          ...sellFormData,
+                          account_id: e.target.value,
+                        })
+                      }
+                    >
+                      <option value="">None (Tracking Only)</option>
+                      {userAccounts.map((acc) => (
+                        <option key={acc.id} value={acc.id}>
+                          {acc.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="pt-2">
+                  <Button
+                    type="submit"
+                    disabled={savingSell || sellFormData.sell_price <= 0}
+                    className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs sm:text-sm font-bold min-h-[44px] flex items-center justify-center gap-1.5"
+                  >
+                    {savingSell ? (
+                      <>
+                        <LoadingSpinner className="w-4 h-4 text-white" />
+                        <span>Saving P&L to Firebase...</span>
+                      </>
+                    ) : (
+                      <>
+                        <i className="las la-check-circle text-base"></i>
+                        <span>Save Realized P&L in Firebase</span>
+                      </>
+                    )}
+                  </Button>
+                </div>
+              </form>
             </div>
-            
-            {(!checkAllotmentApp.pan_number || !checkAllotmentApp.application_number) && (
-              <p className="text-xs text-amber-500/80 mt-4 text-center">
-                <i className="las la-exclamation-triangle"></i> Tip: Edit your application to add your PAN or Application Number for quick copying.
-              </p>
-            )}
-          </Card>
-        </div>,
-        document.body
-      )}
+          </div>,
+          document.body
+        )}
+
+      {/* 7. LIVE MULTI-PAN ALLOTMENT MODAL */}
+      <MultiPanAllotmentModal
+        isOpen={isMultiAllotmentOpen}
+        onClose={() => {
+          setIsMultiAllotmentOpen(false);
+          setActiveAllotmentTarget(null);
+        }}
+        initialIpoName={activeAllotmentTarget?.ipoName}
+        initialPan={activeAllotmentTarget?.pan}
+        onApplicationSaved={() => loadData(true)}
+        onPanUpdated={() => loadData(true)}
+      />
+
+      {/* 8. MOBILE QUICK FLOATING ACTION BAR (PWA / Mobile Native Feel) */}
+      <div className="sm:hidden fixed bottom-3 left-3 right-3 z-40 flex items-center gap-2 p-1.5 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md border border-slate-200 dark:border-zinc-800 rounded-2xl shadow-xl">
+        <button
+          onClick={() => {
+            setActiveAllotmentTarget(null);
+            setIsMultiAllotmentOpen(true);
+          }}
+          className="flex-1 py-2.5 px-3 bg-purple-600 hover:bg-purple-700 active:bg-purple-800 text-white font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 shadow-md shadow-purple-600/20"
+        >
+          <i className="las la-poll-h text-base"></i>
+          <span>Check Allotment</span>
+        </button>
+
+        <button
+          onClick={() => handleOpenAddModal()}
+          className="py-2.5 px-4 bg-slate-100 dark:bg-zinc-800 text-slate-900 dark:text-white font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 border border-slate-200 dark:border-zinc-700 hover:bg-white dark:hover:bg-zinc-900"
+        >
+          <i className="las la-plus text-base"></i>
+          <span>Log Bid</span>
+        </button>
+      </div>
     </div>
   );
 }
