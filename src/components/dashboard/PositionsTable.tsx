@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useMemo } from "react";
+import Link from "next/link";
 import { useUiStore } from "@/store/useUiStore";
 import { TradeDoc } from "@/lib/firebase/schema";
 import { format } from "date-fns";
@@ -342,7 +343,18 @@ export default function PositionsTable({ positions }: PositionsTableProps) {
                       </>
                     ) : (
                       <>
-                        <td className="px-6 py-4 font-bold text-primary">{t.symbol}</td>
+                        <td className="px-6 py-4 font-bold text-primary">
+                          <div className="flex items-center gap-2">
+                            <span>{t.symbol}</span>
+                            <Link
+                              href={`/dashboard/charts?symbol=${encodeURIComponent(t.symbol)}`}
+                              title={`Open ${t.symbol} TradingView chart`}
+                              className="opacity-0 group-hover:opacity-100 p-1 text-secondary hover:text-blue-400 hover:bg-blue-500/10 rounded transition-all"
+                            >
+                              <i className="las la-chart-line text-sm"></i>
+                            </Link>
+                          </div>
+                        </td>
                         <td className="px-6 py-4 text-secondary font-mono hidden sm:table-cell">{(t as any).lots || 0}</td>
                         <td className="px-6 py-4 text-secondary font-mono hidden md:table-cell">0</td>
                         <td className="px-6 py-4 text-right font-bold font-mono hidden lg:table-cell">

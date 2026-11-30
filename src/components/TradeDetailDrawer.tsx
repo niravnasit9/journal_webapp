@@ -1,7 +1,10 @@
 "use client";
 
-import React from 'react';
+import React, { useState } from 'react';
+import Link from 'next/link';
 import { TradeDoc } from '@/lib/firebase/schema';
+import { TradingViewWidget } from '@/components/charts/TradingViewWidget';
+import { TradeExecutionChart } from '@/components/charts/TradeExecutionChart';
 
 interface TradeDetailDrawerProps {
   isOpen: boolean;
@@ -11,6 +14,9 @@ interface TradeDetailDrawerProps {
 }
 
 export const TradeDetailDrawer: React.FC<TradeDetailDrawerProps> = ({ isOpen, onClose, trade, currency }) => {
+  const [chartView, setChartView] = useState<"replay" | "live">("replay");
+  const [showChart, setShowChart] = useState<boolean>(true);
+
   if (!isOpen || !trade) return null;
 
   const formatMoney = (val: number) => {
@@ -62,6 +68,15 @@ export const TradeDetailDrawer: React.FC<TradeDetailDrawerProps> = ({ isOpen, on
                 {trade.direction}
               </span>
               <h2 className="text-xl font-bold text-primary tracking-tight">{trade.symbol}</h2>
+              {currency === "USD" && (
+                <Link
+                  href={`/dashboard/charts?symbol=${encodeURIComponent(trade.symbol)}`}
+                  className="text-[10px] font-bold text-blue-400 hover:text-blue-300 flex items-center gap-1 bg-blue-500/10 hover:bg-blue-500/20 px-2 py-0.5 rounded border border-blue-500/20 transition-colors"
+                  title="Open full TradingView chart"
+                >
+                  <i className="las la-chart-line"></i> Full Chart
+                </Link>
+              )}
             </div>
             <p className="text-xs text-secondary font-mono">{new Date(trade.open_time).toLocaleString()}</p>
           </div>
@@ -142,6 +157,80 @@ export const TradeDetailDrawer: React.FC<TradeDetailDrawerProps> = ({ isOpen, on
               </div>
             </div>
           </div>
+
+          {/* Chart Analysis for Global Trades */}
+          {currency === "USD" && (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center border border-default rounded bg-elevated p-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setChartView("replay")}
+                    className={`px-2.5 py-1 text-xs font-mono rounded transition-colors ${
+                      chartView === "replay"
+                        ? "bg-slate-800 text-white dark:bg-slate-200 dark:text-slate-900 font-semibold shadow-sm"
+                        : "text-secondary hover:text-primary"
+                    }`}
+                  >
+                    Trade Replay
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setChartView("live")}
+                    className={`px-2.5 py-1 text-xs font-mono rounded transition-colors ${
+                      chartView === "live"
+                        ? "bg-slate-800 text-white dark:bg-slate-200 dark:text-slate-900 font-semibold shadow-sm"
+                        : "text-secondary hover:text-primary"
+                    }`}
+                  >
+                    Live Market
+                  </button>
+                </div>
+
+                <div className="flex items-center gap-3 text-xs font-mono">
+                  <Link
+                    href={`/dashboard/charts?symbol=${encodeURIComponent(trade.symbol)}&tradeId=${encodeURIComponent(trade.id || "")}`}
+                    className="text-blue-400 hover:text-blue-300 flex items-center gap-1 transition-colors"
+                  >
+                    <span>Full Chart</span>
+                    <i className="las la-external-link-alt text-[10px]"></i>
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => setShowChart(!showChart)}
+                    className="text-secondary hover:text-primary underline"
+                  >
+                    {showChart ? "Hide" : "Show"}
+                  </button>
+                </div>
+              </div>
+
+              {showChart && (
+                <div>
+                  {chartView === "replay" ? (
+                    <TradeExecutionChart
+                      trade={trade}
+                      currency={currency}
+                      height={300}
+                    />
+                  ) : (
+                    <div className="h-72 w-full rounded-lg overflow-hidden border border-default bg-neutral-950">
+                      <TradingViewWidget
+                        symbol={trade.symbol}
+                        interval="60"
+                        autosize={true}
+                        allowSymbolChange={false}
+                        hideSideToolbar={true}
+                        hideTopToolbar={false}
+                        details={false}
+                        calendar={false}
+                      />
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Charts */}
           {(trade.entry_chart_url || trade.exit_chart_url) && (

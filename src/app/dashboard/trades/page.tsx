@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import Link from "next/link";
 import { useAuth } from "@/lib/firebase/authContext";
 import { useTierTheme } from "@/hooks/useTierTheme";
 import { db } from "@/lib/firebase/config";
@@ -259,7 +260,19 @@ export default function TradesPage() {
                         <div className="text-secondary font-medium">{getTradeDuration(trade.open_time, trade.close_time)}</div>
                       </td>
                       <td className="px-6 py-4 whitespace-normal break-words min-w-[120px]">
-                        <span className="font-bold text-primary tracking-tight">{trade.symbol}</span>
+                        <div className="flex items-center gap-2">
+                          <span className="font-bold text-primary tracking-tight">{trade.symbol}</span>
+                          {!isDomestic && (
+                            <Link
+                              href={`/dashboard/charts?symbol=${encodeURIComponent(trade.symbol)}`}
+                              title={`Open ${trade.symbol} TradingView chart`}
+                              className="opacity-60 hover:opacity-100 p-1 text-secondary hover:text-blue-400 hover:bg-blue-500/10 rounded transition-all"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              <i className="las la-chart-line text-sm"></i>
+                            </Link>
+                          )}
+                        </div>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
                         <Badge variant={trade.direction === 'BUY' ? 'info' : 'danger'} size="sm">
