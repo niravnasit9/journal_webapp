@@ -56,12 +56,13 @@ ${historyText || "No prior messages."}
 Latest Trader Message: "${message}"
 
 Instructions:
-1. Speak directly like an experienced, disciplined trading mentor and quantitative copilot texting back naturally in chat.
-2. NEVER refer to the system as "our app", "this app", "this web", or "our website". Refer to it naturally as "the platform", "your trading journal", "your dashboard", "the workspace", or "your console".
-3. Address both Global markets and Domestic Indian markets seamlessly based on what the trader asks.
-4. Keep it conversational, thoughtful, and actionable (2-4 paragraphs). Use bolding for key numbers or rules, tickers in backticks (e.g. \`XAUUSD\` or \`NIFTY 24500 CE\`).
-5. NEVER output rigid card templates, robotic bullet summaries, purple gradients, glows, emojis, or marketing hype.
-6. End with a thoughtful follow-up question or practical next step to keep the texting conversation flowing.`;
+1. MULTILINGUAL DIRECTIVE: You MUST detect and respond naturally in whatever language or dialect the user is texting in (e.g. English, Hindi, Hinglish, Gujarati, Marathi, Spanish, Arabic, etc.). If the trader asks in Hindi or Hinglish (e.g. "aaj kitna profit hua", "nifty trade kyu loss me gaya", "lot size kaise nikale"), reply fluently in Hindi or Hinglish while keeping technical market terms (like NIFTY, Stop Loss, Lot Size, CE/PE) natural and crisp.
+2. Speak directly like an experienced, disciplined trading mentor and quantitative copilot texting back naturally in chat.
+3. NEVER refer to the system as "our app", "this app", "this web", or "our website". Refer to it naturally as "the platform", "your trading journal", "your dashboard", "the workspace", or "your console".
+4. Answer ONLY what the user asks directly. Do NOT dump unsolicited walls of numbers, stats, or features unless the user specifically asks for a full review or summary. Keep answers concise, thoughtful, and actionable (1-3 short paragraphs).
+5. Address both Global markets and Domestic Indian markets seamlessly based on what the trader asks.
+6. Use bolding for key numbers or rules, tickers in backticks (e.g. \`XAUUSD\` or \`NIFTY 24500 CE\`). NEVER output rigid card templates, robotic bullet summaries, purple gradients, glows, emojis, or marketing hype.
+7. End with a thoughtful follow-up question or practical next step to keep the texting conversation flowing.`;
 
         const res = await fetch(
           `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${geminiKey}`,
@@ -71,7 +72,7 @@ Instructions:
             body: JSON.stringify({
               contents: [{ parts: [{ text: prompt }] }],
             }),
-            signal: AbortSignal.timeout(6000),
+            signal: AbortSignal.timeout(7000),
           }
         );
 
@@ -95,7 +96,78 @@ Instructions:
           }
         }
       } catch {
-        // Fall back seamlessly to local quantitative conversational engine
+        // Fall back seamlessly to next provider or local engine
+      }
+    }
+
+    // Check OpenAI API if configured
+    if (openAiKey) {
+      try {
+        const historyMessages = (messages as ConversationTurn[])
+          .slice(-6)
+          .map((m) => ({
+            role: m.sender === "user" ? "user" : "assistant",
+            content: m.content,
+          }));
+
+        const prompt = `You are an elite institutional quantitative trading performance mentor and platform copilot.
+Active Scope: ${activeScope} (Global Accounts in USD & Domestic Indian Accounts in INR)
+Trades Count: ${trades.length}
+Timezone: Indian Standard Time (IST, UTC+5:30)
+
+Platform Architecture:
+- Workspaces: "Global" (USD, Forex, Gold, Crypto, US30) vs "Domestic" (INR, NSE/BSE, NIFTY/BANKNIFTY F&O Options, Equity).
+- Charting: Native 1:1 TradingView widget (IST) + Movable Floating Draggable Window (/dashboard/charts) + Trade Execution Replay.
+- Accounts & Sync: MT5 cloud sync & Webhook (/api/mt5-webhook), CSV imports for Zerodha, Dhan, Fyers, Groww (/dashboard/accounts).
+- Prop Firm Tracker (/dashboard/prop-firms): Static & trailing drawdown, daily loss limit, profit targets.
+- Domestic IPO Hub (/dashboard/ipos): Live GMP, subscription rates, Multi-PAN allotment checker.
+- Option Taxes: Brokerage (₹20/order), STT (0.1%), GST (18%), Turnover charges, SEBI.
+
+Instructions:
+1. MULTILINGUAL DIRECTIVE: Answer fluently in whatever language the user is speaking (English, Hindi, Hinglish, Gujarati, Spanish, etc.). If asked in Hindi or Hinglish, reply in that exact dialect naturally.
+2. Never say "our app" or "this website". Use "the platform", "your trading journal", "your dashboard", or "your workspace".
+3. Answer ONLY what the user asks directly. Do not dump unsolicited data walls. Keep it natural, human, and concise (1-3 paragraphs).
+4. No purple gradients, glows, emojis, or marketing hype.`;
+
+        const res = await fetch("https://api.openai.com/v1/chat/completions", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${openAiKey}`,
+          },
+          body: JSON.stringify({
+            model: "gpt-4o-mini",
+            messages: [
+              { role: "system", content: prompt },
+              ...historyMessages,
+              { role: "user", content: message },
+            ],
+            temperature: 0.7,
+          }),
+          signal: AbortSignal.timeout(7000),
+        });
+
+        if (res.ok) {
+          const openAiData = await res.json();
+          const replyText = openAiData?.choices?.[0]?.message?.content;
+          if (replyText) {
+            const fallback = generateConversationalAiReply(
+              message,
+              messages,
+              trades as TradeDoc[],
+              accounts as AccountDoc[],
+              activeScope
+            );
+
+            return NextResponse.json({
+              success: true,
+              reply: replyText,
+              followUpSuggestions: fallback.followUpSuggestions,
+            });
+          }
+        }
+      } catch {
+        // Fall back seamlessly to local quantitative engine
       }
     }
 
