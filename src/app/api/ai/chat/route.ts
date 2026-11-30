@@ -64,36 +64,50 @@ Instructions:
 6. Use bolding for key numbers or rules, tickers in backticks (e.g. \`XAUUSD\` or \`NIFTY 24500 CE\`). NEVER output rigid card templates, robotic bullet summaries, purple gradients, glows, emojis, or marketing hype.
 7. End with a thoughtful follow-up question or practical next step to keep the texting conversation flowing.`;
 
-        const res = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${geminiKey}`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              contents: [{ parts: [{ text: prompt }] }],
-            }),
-            signal: AbortSignal.timeout(7000),
-          }
-        );
+        const candidateModels = ["gemini-3.1-flash-lite", "gemini-3.8-flash", "gemini-flash-latest"];
+        let replyText = "";
 
-        if (res.ok) {
-          const geminiData = await res.json();
-          const replyText = geminiData?.candidates?.[0]?.content?.parts?.[0]?.text;
-          if (replyText) {
-            const fallback = generateConversationalAiReply(
-              message,
-              messages,
-              trades as TradeDoc[],
-              accounts as AccountDoc[],
-              activeScope
+        for (const model of candidateModels) {
+          try {
+            const res = await fetch(
+              `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${geminiKey}`,
+              {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  contents: [{ parts: [{ text: prompt }] }],
+                }),
+                signal: AbortSignal.timeout(7000),
+              }
             );
 
-            return NextResponse.json({
-              success: true,
-              reply: replyText,
-              followUpSuggestions: fallback.followUpSuggestions,
-            });
+            if (res.ok) {
+              const geminiData = await res.json();
+              const text = geminiData?.candidates?.[0]?.content?.parts?.[0]?.text;
+              if (text) {
+                replyText = text;
+                break;
+              }
+            }
+          } catch {
+            // Try next model
           }
+        }
+
+        if (replyText) {
+          const fallback = generateConversationalAiReply(
+            message,
+            messages,
+            trades as TradeDoc[],
+            accounts as AccountDoc[],
+            activeScope
+          );
+
+          return NextResponse.json({
+            success: true,
+            reply: replyText,
+            followUpSuggestions: fallback.followUpSuggestions,
+          });
         }
       } catch {
         // Fall back seamlessly to next provider or local engine
