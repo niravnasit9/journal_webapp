@@ -25,32 +25,36 @@ interface ChatMessage {
 
 const STARTER_PROMPTS = [
   {
-    title: "Unified Market Review",
-    prompt: "Compare my performance between Global accounts and Domestic accounts",
-    icon: "las la-balance-scale",
+    category: "Performance",
+    title: "Win Rate Check",
+    prompt: "What is my current win rate across my accounts?",
+    icon: "las la-chart-pie",
   },
   {
-    title: "Execution Leaks & Exits",
-    prompt: "Identify my top 3 execution leaks and early exits relative to Take Profit",
+    category: "Discipline",
+    title: "Execution Leaks",
+    prompt: "What is my biggest trading mistake right now?",
     icon: "las la-exclamation-triangle",
   },
   {
-    title: "Broker Connectivity",
-    prompt: "How do I connect my MT5 broker or import trades from Zerodha / Dhan?",
+    category: "Connectivity",
+    title: "Broker Setup",
+    prompt: "How do I connect my MT5 broker or import Zerodha trades?",
     icon: "las la-plug",
   },
   {
-    title: "Interactive Tools",
-    prompt: "How does the floating TradingView chart and multi-PAN IPO checker work?",
-    icon: "las la-chart-area",
+    category: "Market Timing",
+    title: "Session Hours",
+    prompt: "Which trading session in IST is most profitable for me?",
+    icon: "las la-clock",
   },
 ];
 
 const LOCAL_STORAGE_KEY = "trading_ai_conversational_session";
 
 /**
- * Format markdown text with bold, inline tickers, lists, and clean paragraphs
- * Compatible with both Light and Dark themes
+ * Format markdown text with bold, inline tickers, lists, and clean paragraphs.
+ * Dual-theme compatible (Light and Dark).
  */
 function FormattedMessageText({ text }: { text: string }) {
   const paragraphs = text.split(/\n\n+/);
@@ -62,13 +66,13 @@ function FormattedMessageText({ text }: { text: string }) {
         if (para.includes("\n• ") || para.startsWith("• ") || para.includes("\n- ") || para.startsWith("- ")) {
           const lines = para.split("\n");
           return (
-            <div key={pIdx} className="space-y-1 my-1.5">
+            <div key={pIdx} className="space-y-1.5 my-1.5">
               {lines.map((line, lIdx) => {
                 const cleanLine = line.replace(/^[•\-]\s*/, "");
                 return (
-                  <div key={lIdx} className="flex items-start gap-2 pl-1">
-                    <span className="text-slate-400 dark:text-slate-500 shrink-0 select-none">•</span>
-                    <div>{renderInlineMarkdown(cleanLine)}</div>
+                  <div key={lIdx} className="flex items-start gap-2 pl-0.5">
+                    <span className="text-slate-400 dark:text-slate-500 shrink-0 select-none mt-0.5">•</span>
+                    <div className="leading-relaxed">{renderInlineMarkdown(cleanLine)}</div>
                   </div>
                 );
               })}
@@ -85,22 +89,22 @@ function FormattedMessageText({ text }: { text: string }) {
                 const match = line.match(/^(\d+)\.\s*(.*)/);
                 if (match) {
                   return (
-                    <div key={lIdx} className="flex items-start gap-2 pl-1">
-                      <span className="text-slate-500 dark:text-slate-400 font-mono text-[11px] font-bold shrink-0 select-none">
+                    <div key={lIdx} className="flex items-start gap-2 pl-0.5">
+                      <span className="text-slate-500 dark:text-slate-400 font-mono text-[11px] font-bold shrink-0 select-none mt-0.5">
                         {match[1]}.
                       </span>
-                      <div>{renderInlineMarkdown(match[2])}</div>
+                      <div className="leading-relaxed">{renderInlineMarkdown(match[2])}</div>
                     </div>
                   );
                 }
-                return <div key={lIdx}>{renderInlineMarkdown(line)}</div>;
+                return <div key={lIdx} className="leading-relaxed">{renderInlineMarkdown(line)}</div>;
               })}
             </div>
           );
         }
 
         // Standard paragraph
-        return <p key={pIdx}>{renderInlineMarkdown(para)}</p>;
+        return <p key={pIdx} className="leading-relaxed">{renderInlineMarkdown(para)}</p>;
       })}
     </div>
   );
@@ -148,7 +152,7 @@ export default function AskAiPage() {
   // Scope: "UNIFIED" | "GLOBAL" | "DOMESTIC" | accountId
   const [selectedScope, setSelectedScope] = useState<string>("UNIFIED");
 
-  // Clean empty state by default - zero pre-added mock conversations
+  // Clean empty state by default
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [inputValue, setInputValue] = useState<string>("");
   const [isTyping, setIsTyping] = useState<boolean>(false);
@@ -270,7 +274,6 @@ export default function AskAiPage() {
     return trades.filter((t) => t.account_id === selectedScope);
   }, [trades, accounts, selectedScope]);
 
-  // Breakdown counts for status display
   const telemetrySummary = useMemo(() => {
     let globalCount = 0;
     let domesticCount = 0;
@@ -304,7 +307,7 @@ export default function AskAiPage() {
     const userMsg: ChatMessage = {
       id: `user-${Date.now()}`,
       sender: "user",
-      timestamp: new Date().toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour12: false }),
+      timestamp: new Date().toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour12: false, hour: "2-digit", minute: "2-digit" }),
       content: text,
     };
 
@@ -344,7 +347,7 @@ export default function AskAiPage() {
         aiReply = {
           id: `ai-${Date.now()}`,
           sender: "ai",
-          timestamp: new Date().toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour12: false }),
+          timestamp: new Date().toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour12: false, hour: "2-digit", minute: "2-digit" }),
           content: data.reply,
           followUpSuggestions: data.followUpSuggestions,
         };
@@ -359,7 +362,7 @@ export default function AskAiPage() {
         aiReply = {
           id: `ai-${Date.now()}`,
           sender: "ai",
-          timestamp: new Date().toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour12: false }),
+          timestamp: new Date().toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour12: false, hour: "2-digit", minute: "2-digit" }),
           content: fallback.reply,
           followUpSuggestions: fallback.followUpSuggestions,
         };
@@ -379,7 +382,7 @@ export default function AskAiPage() {
       const aiReply: ChatMessage = {
         id: `ai-${Date.now()}`,
         sender: "ai",
-        timestamp: new Date().toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour12: false }),
+        timestamp: new Date().toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour12: false, hour: "2-digit", minute: "2-digit" }),
         content: fallback.reply,
         followUpSuggestions: fallback.followUpSuggestions,
       };
@@ -435,54 +438,59 @@ export default function AskAiPage() {
   }, [messages]);
 
   return (
-    <div className="w-full max-w-5xl mx-auto flex flex-col h-[calc(100dvh-5.5rem)] md:h-[calc(100vh-7rem)] font-sans space-y-2.5">
+    <div className="w-full max-w-5xl mx-auto flex flex-col h-[calc(100dvh-5.2rem)] md:h-[calc(100vh-6.8rem)] font-sans space-y-2">
       
-      {/* Top Header Bar (Dual Light/Dark Theme, Mobile Responsive) */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5 bg-white dark:bg-[#0c121e] border border-slate-200 dark:border-slate-800 p-2.5 sm:p-3 rounded-lg shadow-sm transition-colors">
+      {/* Top Header Bar: Clean, Institutional, Responsive */}
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5 bg-white dark:bg-[#0c121e] border border-slate-200 dark:border-slate-800/90 p-2.5 sm:p-3 rounded-xl shadow-sm transition-colors">
         
-        {/* Left: Branding & Status */}
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-8 h-8 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-700 dark:text-slate-200 shrink-0">
-            <i className="las la-robot text-lg text-blue-600 dark:text-blue-400"></i>
+        {/* Left: Avatar & Identity */}
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="relative w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700/80 flex items-center justify-center text-slate-700 dark:text-slate-200 shrink-0 shadow-xs">
+            <i className="las la-robot text-xl text-blue-600 dark:text-blue-400"></i>
+            {/* Active pulse status */}
+            <span className="absolute -bottom-0.5 -right-0.5 flex h-2.5 w-2.5">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+              <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500 border border-white dark:border-[#0c121e]"></span>
+            </span>
           </div>
+          
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
               <h1 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 font-mono tracking-tight truncate">
-                Trading AI Mentor & Copilot
+                AI Trading Mentor
               </h1>
-              <span className="flex items-center gap-1 text-[10px] font-mono text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-200 dark:border-emerald-500/20 whitespace-nowrap">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 dark:bg-emerald-400"></span>
+              <span className="text-[10px] font-mono text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-500/20 whitespace-nowrap">
                 IST (UTC+5:30)
               </span>
             </div>
             <p className="text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 font-mono truncate">
               {selectedScope === "UNIFIED"
-                ? `Unified: ${activeTrades.length} trades (${telemetrySummary.global} Global $ + ${telemetrySummary.domestic} Domestic ₹)`
+                ? `Active: ${activeTrades.length} trades (${telemetrySummary.global} Global $ • ${telemetrySummary.domestic} Domestic ₹)`
                 : selectedScope === "GLOBAL"
                 ? `Global Scope: ${activeTrades.length} trades (USD • Forex/Metals)`
                 : selectedScope === "DOMESTIC"
-                ? `Domestic Scope: ${activeTrades.length} trades (INR • NSE/BSE/Options)`
+                ? `Domestic Scope: ${activeTrades.length} trades (INR • NSE/BSE)`
                 : `Account Scope: ${activeTrades.length} trades`}
             </p>
           </div>
         </div>
 
-        {/* Right: Scope Switcher & Actions */}
+        {/* Right: Controls & Scope Dropdown */}
         <div className="flex items-center gap-2 w-full sm:w-auto justify-between sm:justify-end text-xs font-mono">
           <select
             value={selectedScope}
             onChange={(e) => setSelectedScope(e.target.value)}
-            className="h-8 px-2 bg-slate-50 dark:bg-[#090d16] border border-slate-200 dark:border-slate-800 rounded text-slate-800 dark:text-slate-200 focus:outline-none focus:border-slate-400 dark:focus:border-slate-700 text-[11px] font-mono max-w-[210px] truncate"
-            title="Select Trading Scope"
+            className="h-8 px-2.5 bg-slate-50 dark:bg-[#090d16] border border-slate-200 dark:border-slate-800 rounded-lg text-slate-800 dark:text-slate-200 focus:outline-none focus:border-slate-400 dark:focus:border-slate-700 text-[11px] font-mono max-w-[210px] truncate shadow-xs"
+            title="Switch Active Trading Scope"
           >
             <option value="UNIFIED">
-              Unified ({telemetrySummary.total} trades: $ & ₹)
+              Unified (${telemetrySummary.global} + ₹{telemetrySummary.domestic})
             </option>
             <option value="GLOBAL">
-              Global Accounts Only ({telemetrySummary.global} trades • USD)
+              Global Accounts ({telemetrySummary.global} trades • USD)
             </option>
             <option value="DOMESTIC">
-              Domestic Accounts Only ({telemetrySummary.domestic} trades • INR)
+              Domestic Accounts ({telemetrySummary.domestic} trades • INR)
             </option>
             {accounts.map((acc) => (
               <option key={acc.id} value={acc.id}>
@@ -496,8 +504,8 @@ export default function AskAiPage() {
               <button
                 type="button"
                 onClick={handleExportTranscript}
-                className="h-8 px-2.5 rounded border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 bg-slate-50 dark:bg-[#090d16] hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors whitespace-nowrap text-[11px] font-mono"
-                title="Export Conversation Markdown"
+                className="h-8 px-2.5 rounded-lg border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 bg-slate-50 dark:bg-[#090d16] hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors whitespace-nowrap text-[11px] font-mono shadow-xs"
+                title="Export Transcript (Markdown)"
               >
                 <i className="las la-download mr-1 hidden sm:inline"></i>
                 <span>Export</span>
@@ -506,7 +514,7 @@ export default function AskAiPage() {
               <button
                 type="button"
                 onClick={handleClearChat}
-                className="h-8 px-2.5 rounded border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 text-slate-600 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 bg-slate-50 dark:bg-[#090d16] hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors whitespace-nowrap text-[11px] font-mono"
+                className="h-8 px-2.5 rounded-lg border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 text-slate-600 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 bg-slate-50 dark:bg-[#090d16] hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors whitespace-nowrap text-[11px] font-mono shadow-xs"
                 title="Clear Conversation"
               >
                 <i className="las la-trash-alt mr-1 hidden sm:inline"></i>
@@ -518,35 +526,38 @@ export default function AskAiPage() {
       </div>
 
       {/* Main Conversation Stream */}
-      <div className="flex-1 min-h-0 bg-slate-50/70 dark:bg-[#090d16] border border-slate-200 dark:border-slate-800 rounded-lg p-2.5 sm:p-4 overflow-y-auto space-y-3.5 no-scrollbar flex flex-col transition-colors">
+      <div className="flex-1 min-h-0 bg-slate-50/70 dark:bg-[#090d16] border border-slate-200 dark:border-slate-800/90 rounded-xl p-3 sm:p-4 overflow-y-auto space-y-4 no-scrollbar flex flex-col transition-colors">
         
-        {/* Clean Slate when no messages exist */}
+        {/* Welcome Empty State */}
         {messages.length === 0 ? (
           <div className="flex-1 flex flex-col items-center justify-center text-center p-3 sm:p-6 my-auto">
-            <div className="w-12 h-12 rounded-xl bg-white dark:bg-[#0c121e] border border-slate-200 dark:border-slate-800 flex items-center justify-center text-slate-700 dark:text-slate-300 mb-3 shadow-sm">
-              <i className="las la-robot text-2xl text-blue-600 dark:text-blue-400"></i>
+            <div className="w-13 h-13 rounded-2xl bg-blue-500/10 border border-blue-500/20 text-blue-600 dark:text-blue-400 flex items-center justify-center mb-3 shadow-xs">
+              <i className="las la-robot text-2xl"></i>
             </div>
+            
             <h2 className="text-sm sm:text-base font-bold font-mono text-slate-900 dark:text-slate-100">
-              Trading AI Mentor & Copilot
+              Your Trading Mentor & Copilot
             </h2>
-            <p className="text-xs font-mono text-slate-600 dark:text-slate-400 max-w-md mt-1 mb-5 leading-relaxed">
-              Text back-and-forth with your quantitative trading mentor and platform copilot. Ask about your trade statistics, execution leaks, session timings, or any tool across the workspace.
+            <p className="text-xs font-mono text-slate-600 dark:text-slate-400 max-w-md mt-1 mb-6 leading-relaxed">
+              Ask questions naturally like texting an experienced trader. Direct answers on your win rates, holding leaks, position sizing, or platform tools.
             </p>
 
-            {/* Clean starter prompts */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 w-full max-w-lg text-left">
+            {/* Categorized Starter Prompts */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 w-full max-w-lg text-left">
               {STARTER_PROMPTS.map((item, idx) => (
                 <button
                   key={idx}
                   type="button"
                   onClick={() => handleSendMessage(item.prompt)}
-                  className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0c121e] hover:bg-slate-100/90 dark:hover:bg-slate-800/80 hover:border-slate-300 dark:hover:border-slate-700 text-left transition-all shadow-sm group"
+                  className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0c121e] hover:bg-slate-100/90 dark:hover:bg-slate-800/80 hover:border-slate-300 dark:hover:border-slate-700 text-left transition-all shadow-xs group"
                 >
-                  <div className="flex items-center gap-2 mb-1 text-slate-700 dark:text-slate-300 group-hover:text-blue-600 dark:group-hover:text-blue-400 text-xs font-mono font-semibold">
-                    <i className={`${item.icon} text-sm`}></i>
-                    <span>{item.title}</span>
+                  <div className="flex items-center justify-between mb-1">
+                    <span className="text-[10px] font-mono text-slate-400 dark:text-slate-500 uppercase tracking-wider">
+                      {item.category}
+                    </span>
+                    <i className={`${item.icon} text-sm text-slate-400 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors`}></i>
                   </div>
-                  <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400 group-hover:text-slate-800 dark:group-hover:text-slate-200 leading-snug">
+                  <p className="text-xs font-mono text-slate-700 dark:text-slate-300 group-hover:text-slate-900 dark:group-hover:text-slate-100 font-medium leading-snug">
                     {item.prompt}
                   </p>
                 </button>
@@ -558,39 +569,48 @@ export default function AskAiPage() {
           messages.map((msg) => (
             <div
               key={msg.id}
-              className={`flex flex-col ${msg.sender === "user" ? "items-end" : "items-start"}`}
+              className={`flex items-start gap-2.5 ${msg.sender === "user" ? "justify-end" : "justify-start"}`}
             >
-              {/* Message Meta Info */}
-              <div className="flex items-center gap-2 mb-1 text-[10px] font-mono text-slate-500 dark:text-slate-400 px-1">
-                <span>{msg.sender === "user" ? "You" : "AI Mentor"}</span>
-                <span>•</span>
-                <span>{msg.timestamp} IST</span>
-              </div>
+              {/* AI Avatar */}
+              {msg.sender === "ai" && (
+                <div className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700/80 flex items-center justify-center text-blue-600 dark:text-blue-400 shrink-0 mt-0.5 shadow-xs">
+                  <i className="las la-robot text-sm"></i>
+                </div>
+              )}
 
-              {/* Message Bubble */}
-              <div
-                className={`relative group w-full max-w-[90%] sm:max-w-2xl rounded-lg p-3 sm:p-3.5 text-xs font-mono leading-relaxed border ${
-                  msg.sender === "user"
-                    ? "bg-slate-900 text-white dark:bg-slate-800 dark:text-slate-100 border-slate-800 dark:border-slate-700 ml-auto shadow-sm"
-                    : "bg-white text-slate-800 dark:bg-[#0c121e] dark:text-slate-200 border-slate-200 dark:border-slate-800 shadow-sm"
-                }`}
-              >
-                {/* Message Body */}
-                <FormattedMessageText text={msg.content} />
-
-                {/* Copy text icon */}
-                <button
-                  type="button"
-                  onClick={() => handleCopyMessage(msg.id, msg.content)}
-                  className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
-                  title="Copy text"
+              <div className={`flex flex-col ${msg.sender === "user" ? "items-end" : "items-start"} max-w-[88%] sm:max-w-2xl`}>
+                
+                {/* Bubble Container */}
+                <div
+                  className={`relative group rounded-2xl p-3 sm:p-3.5 text-xs sm:text-[13px] font-mono leading-relaxed border shadow-xs ${
+                    msg.sender === "user"
+                      ? "bg-slate-900 text-white dark:bg-slate-800 dark:text-slate-100 border-slate-800 dark:border-slate-700 rounded-tr-xs"
+                      : "bg-white text-slate-800 dark:bg-[#0c121e] dark:text-slate-200 border-slate-200 dark:border-slate-800/90 rounded-tl-xs"
+                  }`}
                 >
-                  {copiedId === msg.id ? (
-                    <span className="text-[9px] text-emerald-600 dark:text-emerald-400 font-mono">Copied</span>
-                  ) : (
-                    <i className="las la-copy text-sm"></i>
+                  <FormattedMessageText text={msg.content} />
+
+                  {/* Copy Button on AI messages */}
+                  {msg.sender === "ai" && (
+                    <button
+                      type="button"
+                      onClick={() => handleCopyMessage(msg.id, msg.content)}
+                      className="absolute top-2.5 right-2.5 opacity-0 group-hover:opacity-100 transition-opacity p-1 rounded-md hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+                      title="Copy text"
+                    >
+                      {copiedId === msg.id ? (
+                        <span className="text-[9px] text-emerald-600 dark:text-emerald-400 font-mono font-bold">Copied</span>
+                      ) : (
+                        <i className="las la-copy text-sm"></i>
+                      )}
+                    </button>
                   )}
-                </button>
+                </div>
+
+                {/* Timestamp */}
+                <span className="text-[10px] font-mono text-slate-400 dark:text-slate-500 mt-1 px-1">
+                  {msg.timestamp} IST
+                </span>
               </div>
             </div>
           ))
@@ -598,13 +618,11 @@ export default function AskAiPage() {
 
         {/* Typing indicator */}
         {isTyping && (
-          <div className="flex flex-col items-start">
-            <div className="flex items-center gap-2 mb-1 text-[10px] font-mono text-slate-500 dark:text-slate-400 px-1">
-              <span>AI Mentor</span>
-              <span>•</span>
-              <span>Formulating response...</span>
+          <div className="flex items-start gap-2.5 justify-start">
+            <div className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700/80 flex items-center justify-center text-blue-600 dark:text-blue-400 shrink-0 mt-0.5 shadow-xs">
+              <i className="las la-robot text-sm"></i>
             </div>
-            <div className="bg-white dark:bg-[#0c121e] border border-slate-200 dark:border-slate-800 rounded-lg px-3.5 py-2 flex items-center gap-1.5 shadow-sm">
+            <div className="bg-white dark:bg-[#0c121e] border border-slate-200 dark:border-slate-800/90 rounded-2xl rounded-tl-xs px-3.5 py-2.5 flex items-center gap-1.5 shadow-xs">
               <span className="w-1.5 h-1.5 rounded-full bg-slate-400 dark:bg-slate-500 animate-pulse"></span>
               <span className="w-1.5 h-1.5 rounded-full bg-slate-400 dark:bg-slate-500 animate-pulse delay-75"></span>
               <span className="w-1.5 h-1.5 rounded-full bg-slate-400 dark:bg-slate-500 animate-pulse delay-150"></span>
@@ -623,7 +641,7 @@ export default function AskAiPage() {
               key={idx}
               type="button"
               onClick={() => handleSendMessage(prompt)}
-              className="px-2.5 py-1 text-[10px] sm:text-[11px] font-mono rounded border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0c121e] hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 whitespace-nowrap transition-colors shrink-0 shadow-sm"
+              className="px-2.5 py-1 text-[10px] sm:text-[11px] font-mono rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0c121e] hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 whitespace-nowrap transition-colors shrink-0 shadow-2xs"
             >
               {prompt}
             </button>
@@ -631,37 +649,44 @@ export default function AskAiPage() {
         </div>
       )}
 
-      {/* Texting Input Dock (Dual Light/Dark Theme, Mobile Responsive, Touch Friendly) */}
-      <div className="bg-white dark:bg-[#0c121e] border border-slate-200 dark:border-slate-800 rounded-lg p-2 flex items-end gap-2 shadow-sm transition-colors">
-        <textarea
-          ref={inputRef}
-          rows={1}
-          value={inputValue}
-          onChange={(e) => {
-            setInputValue(e.target.value);
-            e.target.style.height = "auto";
-            e.target.style.height = `${Math.min(e.target.scrollHeight, 120)}px`;
-          }}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey) {
-              e.preventDefault();
-              handleSendMessage();
-            }
-          }}
-          placeholder="Text your AI mentor (e.g. 'How do I connect my MT5 broker?', 'Compare Nifty vs Gold')..."
-          className="flex-1 bg-slate-50 dark:bg-[#090d16] border border-slate-200 dark:border-slate-800 rounded px-3 py-2 text-xs font-mono text-slate-900 dark:text-slate-200 placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-slate-400 dark:focus:border-slate-700 min-w-0 resize-none max-h-28 overflow-y-auto leading-relaxed"
-        />
+      {/* Modern Texting Input Dock */}
+      <div className="bg-white dark:bg-[#0c121e] border border-slate-200 dark:border-slate-800/90 rounded-xl p-2 sm:p-2.5 shadow-xs transition-colors flex flex-col gap-1">
+        <div className="flex items-end gap-2">
+          <textarea
+            ref={inputRef}
+            rows={1}
+            value={inputValue}
+            onChange={(e) => {
+              setInputValue(e.target.value);
+              e.target.style.height = "auto";
+              e.target.style.height = `${Math.min(e.target.scrollHeight, 120)}px`;
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                handleSendMessage();
+              }
+            }}
+            placeholder="Ask your mentor (e.g. 'what is my win rate?', 'how to connect MT5', 'I had a red day')..."
+            className="flex-1 bg-slate-50 dark:bg-[#090d16] border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-xs font-mono text-slate-900 dark:text-slate-200 placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-slate-400 dark:focus:border-slate-700 min-w-0 resize-none max-h-28 overflow-y-auto leading-relaxed"
+          />
 
-        <Button
-          type="button"
-          onClick={() => handleSendMessage()}
-          disabled={!inputValue.trim() || isTyping}
-          size="sm"
-          className="h-9 px-3.5 sm:px-4 bg-slate-900 hover:bg-slate-800 text-white dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-100 disabled:opacity-40 font-mono text-xs border border-slate-800 dark:border-slate-700 shrink-0"
-        >
-          <span className="hidden sm:inline mr-1">Send</span>
-          <i className="las la-paper-plane text-sm"></i>
-        </Button>
+          <Button
+            type="button"
+            onClick={() => handleSendMessage()}
+            disabled={!inputValue.trim() || isTyping}
+            size="sm"
+            className="h-9 px-3.5 sm:px-4 bg-slate-900 hover:bg-slate-800 text-white dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-100 disabled:opacity-40 font-mono text-xs border border-slate-800 dark:border-slate-700 shrink-0 rounded-lg shadow-xs"
+          >
+            <span className="hidden sm:inline mr-1">Send</span>
+            <i className="las la-paper-plane text-sm"></i>
+          </Button>
+        </div>
+
+        <div className="hidden sm:flex items-center justify-between px-1 text-[10px] font-mono text-slate-400 dark:text-slate-500">
+          <span>Enter to send, Shift + Enter for new line</span>
+          <span>IST (UTC+5:30)</span>
+        </div>
       </div>
 
     </div>
