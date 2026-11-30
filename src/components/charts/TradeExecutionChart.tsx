@@ -307,11 +307,11 @@ export function TradeExecutionChart({
         <div className="flex flex-wrap items-center gap-4">
           <div className="flex items-center gap-1.5">
             <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
-            <span>Entry {openTimeStr} (Broker UTC+2)</span>
+            <span>Entry {openTimeStr} (IST)</span>
           </div>
           <div className="flex items-center gap-1.5">
             <span className="w-2 h-2 rounded-full bg-slate-400"></span>
-            <span>Exit {closeTimeStr} (Broker UTC+2)</span>
+            <span>Exit {closeTimeStr} (IST)</span>
           </div>
           {trade.stop_loss_price && (
             <div className="flex items-center gap-1.5 text-rose-400">
@@ -327,7 +327,7 @@ export function TradeExecutionChart({
           )}
         </div>
         <div className="flex items-center gap-3">
-          <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">Broker Time (UTC+2)</span>
+          <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">Indian Standard Time (IST)</span>
           {trade.risk_reward_ratio ? (
             <span>R:R 1:{trade.risk_reward_ratio}</span>
           ) : null}

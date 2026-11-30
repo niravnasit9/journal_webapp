@@ -212,7 +212,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       title: "ANALYTICS",
       items: [
         { name: "Analytics", href: "/dashboard/analytics", icon: "las la-chart-pie" },
-
+        { name: "Ask AI", href: "/dashboard/ask-ai", icon: "las la-robot" },
         { name: "Insights", href: "/dashboard/insights", icon: "las la-lightbulb" },
         { name: "Reports", href: "/dashboard/reports", icon: "las la-file-alt" },
       ]

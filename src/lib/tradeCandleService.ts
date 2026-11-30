@@ -1,6 +1,6 @@
 import { UTCTimestamp } from "lightweight-charts";
 import { TradeDoc } from "@/lib/firebase/schema";
-import { getTradeTimeInSeconds, DEFAULT_BROKER_OFFSET_HOURS } from "@/lib/brokerTimeUtils";
+import { getTradeTimeInSeconds, IST_OFFSET_SECONDS } from "@/lib/brokerTimeUtils";
 
 export interface CandleBar {
   time: UTCTimestamp;
@@ -175,9 +175,9 @@ export async function getTradeCandles(
       if (res.ok) {
         const raw = await res.json();
         if (Array.isArray(raw) && raw.length > 5) {
-          // Shift candle timestamps from UTC to Broker Time (UTC+2) to match broker execution
+          // Shift candle timestamps from UTC to Indian Standard Time (IST, UTC+5:30) to match user execution
           return raw.map((k: any) => ({
-            time: (Math.floor(k[0] / 1000) + (DEFAULT_BROKER_OFFSET_HOURS * 3600)) as UTCTimestamp,
+            time: (Math.floor(k[0] / 1000) + IST_OFFSET_SECONDS) as UTCTimestamp,
             open: parseFloat(k[1]),
             high: parseFloat(k[2]),
             low: parseFloat(k[3]),
