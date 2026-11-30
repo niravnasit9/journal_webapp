@@ -458,11 +458,265 @@ Would you like to look at the specific trades in your log that were taken during
 
 ${summaryText}
 
-Everything is aligned to **Indian Standard Time (IST, UTC+5:30)**. What's on your agenda today? We can break down your recent exits, review your biggest winners and leaks, inspect session performance, or evaluate your position sizing.`,
+Everything is aligned to **Indian Standard Time (IST, UTC+5:30)**. As your trading copilot and mentor, I can help you analyze your executions, break down session performance, or guide you through any feature in the platform (broker connectivity, floating TradingView charts, prop firm rules, or multi-PAN IPO allotment).
+
+What would you like to review or explore right now?`,
       followUpSuggestions: [
         "How did I do on my recent trades?",
         "Compare my Global vs Domestic performance",
-        "What is my biggest trading leak right now?",
+        "How do I connect my broker to the platform?",
+        "How does the floating TradingView chart work?",
+      ],
+    };
+  }
+
+  // -------------------------------------------------------------
+  // Scenario P1: Broker Connection & Trade Sync
+  // -------------------------------------------------------------
+  if (
+    (query.includes("connect") || query.includes("sync") || query.includes("import") || query.includes("link")) &&
+    (query.includes("broker") || query.includes("mt5") || query.includes("account") || query.includes("zerodha") || query.includes("dhan") || query.includes("fyers") || query.includes("csv") || query.includes("webhook"))
+  ) {
+    return {
+      reply: `Here is how broker connectivity and trade logging work in the platform:
+
+**1. MetaTrader 5 (MT5) Cloud Sync:**
+- Navigate to **Accounts** (\`/dashboard/accounts\`) and click **"Add Account"**.
+- Select **Global Market**, choose your account type (Personal, Funded, or Evaluation), and input your MT5 Login ID, Investor Password (read-only for security), and Server name.
+- Alternatively, you can use our high-speed **MT5 Webhook** (\`/api/mt5-webhook\`) to push executed orders automatically the millisecond they close on your terminal.
+
+**2. Domestic Indian Brokers (Zerodha, Dhan, Fyers, Groww, AngelOne):**
+- In **Accounts** (\`/dashboard/accounts\`), select **Domestic Market**.
+- You can import your trade book directly via CSV or Excel export (e.g. Zerodha Kite TradeBook or Dhan Order Ledger).
+- The platform automatically parses contract details, option strike prices, CE/PE types, lots, and computes STT and taxes for you.
+
+**3. Manual Execution Logging:**
+- Click **"Log Trade"** from any dashboard view to open the Smart Entry modal. It automatically calculates your Risk-to-Reward ratio, holding duration in IST, and lets you attach chart screenshots.
+
+Which broker are you looking to connect right now?`,
+      followUpSuggestions: [
+        "How to set up the MT5 webhook?",
+        "How are domestic taxes and STT calculated?",
+        "How does the floating TradingView chart work?",
+        "Review my active accounts and balances",
+      ],
+    };
+  }
+
+  // -------------------------------------------------------------
+  // Scenario P2: TradingView & Movable Floating Chart Window
+  // -------------------------------------------------------------
+  if (
+    (query.includes("chart") || query.includes("tradingview") || query.includes("window")) &&
+    (query.includes("move") || query.includes("movable") || query.includes("floating") || query.includes("drag") || query.includes("dock") || query.includes("feature"))
+  ) {
+    return {
+      reply: `The platform features two institutional charting tools designed for real-time analysis:
+
+**1. Floating Movable TradingView Window:**
+- Accessible on **Charts** (\`/dashboard/charts\`) by clicking the **"Pop Out / Float Window"** icon in the top right.
+- You can **drag** the window by its title bar, **resize** it from any corner, **minimize** it to a compact dock bar, or **maximize** it to full screen.
+- This allows you to chart active instruments while simultaneously inspecting your trade logs, reviewing journal entries, or reading AI debriefs without losing your drawings.
+
+**2. Native 1:1 TradingView Widget with IST Alignment:**
+- Features the complete TradingView technical toolset: Fibonacci retracements, trendlines, order blocks, volume profiles, and multi-timeframe candle analysis.
+- Configured specifically with \`timezone: "Asia/Kolkata"\` so every candle open and close perfectly matches Indian Standard Time (IST, UTC+5:30).
+
+**3. Execution Marker Replay (Trade Execution Chart):**
+- When viewing any closed trade, our execution replay engine plots exact entry markers (green/red arrows), exit markers, and dashed lines for Stop Loss and Take Profit levels directly on historical candlestick data.
+
+Would you like to know how to save your chart templates or customize default indicators?`,
+      followUpSuggestions: [
+        "How does the Trade Execution Chart plot entry/exit?",
+        "What are the best trading sessions in IST?",
+        "How do I log chart screenshots to my journal?",
+        "Compare my win rate on Gold vs Nifty",
+      ],
+    };
+  }
+
+  // -------------------------------------------------------------
+  // Scenario P3: Prop Firm Rules & Drawdown Tracker
+  // -------------------------------------------------------------
+  if (
+    query.includes("prop firm") ||
+    query.includes("funded") ||
+    (query.includes("drawdown") && (query.includes("trailing") || query.includes("static") || query.includes("eod") || query.includes("rule") || query.includes("calculate")))
+  ) {
+    return {
+      reply: `The **Prop Firm Tracker** (\`/dashboard/prop-firms\`) monitors rule compliance in real time so you never breach challenge limits:
+
+**1. Drawdown Models Supported:**
+- **Static Drawdown:** Fixed hard floor based on your initial starting balance (e.g. on a $100,000 account with 10% max loss, the account breaches if equity drops below $90,000).
+- **Trailing Drawdown:** Moves up as your balance or closed profit reaches new peaks. The floor trails your highest closed equity or floating equity up to your starting balance plus buffer.
+- **End-of-Day (EOD) Drawdown:** Recalculates the loss floor only at market close (02:30 IST / 17:00 EST), giving your intraday trades breathing room during session volatility.
+
+**2. Daily Loss Limit Monitoring:**
+- Tracks your single-day loss threshold (typically 4% or 5%) calculated against your starting day equity at 00:00 UTC (05:30 IST).
+- Issues an immediate visual warning when you reach 70% of your daily limit to prevent tilt.
+
+**3. Consistency & Target Progress:**
+- Tracks profit target progress bars (e.g. Phase 1: 8-10%, Phase 2: 5%) and consistency rule scores to ensure no single trade generates more than 30-40% of total profit if required by your firm.
+
+Which prop firm challenge or funded account are you currently trading?`,
+      followUpSuggestions: [
+        "How is trailing drawdown calculated on FTMO vs FundedNext?",
+        "What lot size prevents hitting a 5% daily drawdown?",
+        "Show my current drawdown across active accounts",
+        "How to prevent revenge trading after a loss?",
+      ],
+    };
+  }
+
+  // -------------------------------------------------------------
+  // Scenario P4: IPO Tracker & Multi-PAN Allotment Checker
+  // -------------------------------------------------------------
+  if (
+    query.includes("ipo") ||
+    query.includes("gmp") ||
+    query.includes("allotment") ||
+    query.includes("multi-pan") ||
+    (query.includes("pan") && query.includes("check"))
+  ) {
+    return {
+      reply: `The **IPO Hub** (\`/dashboard/ipos\`) covers Indian mainline and SME initial public offerings with live institutional telemetry:
+
+**1. Live IPO Telemetry & GMP Trends:**
+- Displays upcoming, active, and listed IPOs on NSE/BSE.
+- Tracks Grey Market Premium (GMP) real-time estimates, estimated listing price, and percentage gain.
+- Shows live subscription metrics broken down by Qualified Institutional Buyers (QIB), Non-Institutional Investors (NII), and Retail Individual Investors.
+
+**2. Multi-PAN Allotment Checker:**
+- Accessible via the **"Multi-PAN Allotment"** button on the IPO dashboard (\`/dashboard/ipos\`).
+- Instead of checking one PAN card at a time on registrar sites (Link Intime, KFintech, Bigshare), you can add your entire family's or clients' PAN numbers once.
+- Click **"Check Allotment"** to query all PAN cards simultaneously and get instant allotment status (allotted lots, refund amount, application numbers) in a clean table.
+
+**3. Post-Listing Performance:**
+- Tracks listed IPO performance from issue price to current market price to evaluate listing day pops vs hold-and-compound strategies.
+
+Would you like to inspect active IPOs or see how to save your family PAN profiles?`,
+      followUpSuggestions: [
+        "How to add family PAN cards for IPO checks?",
+        "What is the average GMP trend this week?",
+        "How are domestic taxes calculated on equity?",
+        "Switch to Domestic Indian market workspace",
+      ],
+    };
+  }
+
+  // -------------------------------------------------------------
+  // Scenario P5: Domestic F&O Options Mechanics & Tax Calculations
+  // -------------------------------------------------------------
+  if (
+    query.includes("stt") ||
+    query.includes("brokerage") ||
+    query.includes("tax") ||
+    query.includes("gst") ||
+    query.includes("sebi charge") ||
+    query.includes("stamp duty") ||
+    (query.includes("net pnl") && (query.includes("calculate") || query.includes("formula") || query.includes("gross")))
+  ) {
+    return {
+      reply: `In the Indian Domestic workspace, the platform calculates **Net P&L** by deducting exact statutory regulatory charges and broker commissions:
+
+**1. The Exact Net P&L Formula:**
+\`Net P&L = Gross P&L - (Brokerage + STT + Exchange Turnover + GST + SEBI Turnover + Stamp Duty)\`
+
+**2. Breakdown of Deductions:**
+- **Brokerage:** Standard ₹20 per executed order (₹40 round-trip for Buy + Sell) on discount brokers like Zerodha, Dhan, and Fyers.
+- **Securities Transaction Tax (STT):** Charged at 0.1% on the option premium on the sell side (increased under recent Union Budget guidelines). On exercise of ITM options, STT applies at 0.125% of the full contract value.
+- **Exchange Turnover Charges:** NSE charges ~0.05% on option premium turnover.
+- **GST:** 18% levied on (Brokerage + Exchange Turnover Charges + SEBI Charges).
+- **SEBI Turnover Fee:** ₹10 per crore of turnover.
+- **Stamp Duty:** 0.003% on buy side premium.
+
+**Why this matters for your edge:**
+If you scalp NIFTY options for 2-3 points with 1 lot (25 shares), your gross gain is ₹50-₹75, but total taxes and charges amount to ₹55-₹65, rendering the trade net negative. The platform tracks this breakdown automatically so you can see your true net expectancy.
+
+Would you like to review your total taxes paid this month?`,
+      followUpSuggestions: [
+        "Show my total taxes vs gross PnL on domestic trades",
+        "What is the minimum points to target on Nifty to cover taxes?",
+        "Explain option theta decay on expiry day",
+        "Compare my domestic win rate vs global win rate",
+      ],
+    };
+  }
+
+  // -------------------------------------------------------------
+  // Scenario P6: Workspaces (Global vs Domestic Switcher)
+  // -------------------------------------------------------------
+  if (
+    query.includes("workspace") ||
+    (query.includes("switch") && (query.includes("global") || query.includes("domestic"))) ||
+    query.includes("change market")
+  ) {
+    return {
+      reply: `The platform features a dual-engine architecture with two dedicated workspaces:
+
+**1. Global Markets Workspace:**
+- Currency: **USD ($)**
+- Instruments: Forex pairs (EURUSD, GBPUSD, USDJPY), Precious Metals (XAUUSD/Gold, XAGUSD), Commodities (USOIL), Crypto (BTCUSD), and Global Indices (US30, NAS100).
+- Metrics: Lot sizes, pips, leverage, spread, swap, and international sessions in IST (London 13:30 IST, NY 18:30 IST).
+
+**2. Domestic Indian Markets Workspace:**
+- Currency: **INR (₹)**
+- Instruments: NSE/BSE Cash Equity (Intraday & Delivery) and F&O Derivatives (NIFTY 50, BANKNIFTY, FINNIFTY, SENSEX, single-stock options).
+- Metrics: Quantities, lots, strike prices, CE/PE call & put contracts, expiry dates, and net P&L after statutory taxes (STT, GST, SEBI, brokerage).
+
+**How to switch:**
+- Click the **Workspace Switcher** located in the sidebar or top header bar to toggle between Global and Domestic views.
+- In this AI Mentor interface, you can select **"Unified"** in the top dropdown to evaluate both markets simultaneously in a single conversation!
+
+Which market workspace do you primarily trade in?`,
+      followUpSuggestions: [
+        "Compare my performance between Global and Domestic",
+        "Show my recent trades in Domestic workspace",
+        "What are the best trading sessions in IST?",
+        "How to connect my broker account?",
+      ],
+    };
+  }
+
+  // -------------------------------------------------------------
+  // Scenario P7: Platform Tour / What can I do here?
+  // -------------------------------------------------------------
+  if (
+    (query.includes("how") && (query.includes("this work") || query.includes("platform work") || query.includes("system work"))) ||
+    query.includes("what can you do") ||
+    query.includes("features") ||
+    query.includes("tour") ||
+    query.includes("overview of the")
+  ) {
+    return {
+      reply: `Here is an institutional walkthrough of everything available in your trading console:
+
+**1. Trading Journal & Trade Log (\`/dashboard/trades\`):**
+Log, filter, and inspect your closed trades across both Global ($) and Domestic (₹) accounts with entry/exit charts, PnL, R:R ratios, and emotional tags.
+
+**2. Performance Analytics (\`/dashboard/analytics\`):**
+Mathematical edge diagnosis: win rates, profit factor, win/loss payoff ratios, holding duration comparison (winners vs losers), early exit detection, and session performance in IST.
+
+**3. Interactive Charting & Floating TradingView (\`/dashboard/charts\`):**
+1:1 TradingView chart with full drawing tools and a pop-out floating window you can reposition anywhere on your screen.
+
+**4. Prop Firm Telemetry (\`/dashboard/prop-firms\`):**
+Real-time tracking of daily loss limits, maximum trailing or static drawdown floors, and profit targets.
+
+**5. Domestic IPO Hub & Multi-PAN Allotment (\`/dashboard/ipos\`):**
+Live GMP tracking, subscription telemetry, and one-click allotment checks for multiple family PAN cards.
+
+**6. Calendar Heatmap & Playbook (\`/dashboard/calendar\` & \`/dashboard/strategies\`):**
+Visual day-by-day PnL heatmap, strategy rule documentation, and discipline challenge streaks.
+
+**7. AI Trading Mentor (Right here):**
+Conversational quantitative coaching, trade post-mortems, leak detection, and risk management calculations.
+
+Where would you like to start?`,
+      followUpSuggestions: [
+        "Compare my Global vs Domestic performance",
+        "Identify my top 3 execution leaks",
+        "How do I connect my MT5 broker?",
         "Which session in IST makes me the most money?",
       ],
     };
