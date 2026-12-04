@@ -4,6 +4,14 @@ import React, { useEffect, useRef, memo } from "react";
 import { useTheme } from "@/components/ThemeProvider";
 import { resolveGlobalTradingViewSymbol } from "@/lib/tradingViewUtils";
 
+declare global {
+  interface Window {
+    TradingView?: {
+      widget: new (config: Record<string, any>) => any;
+    };
+  }
+}
+
 export interface TradingViewWidgetProps {
   symbol?: string;
   theme?: "dark" | "light";
@@ -18,26 +26,28 @@ export interface TradingViewWidgetProps {
   details?: boolean;
   calendar?: boolean;
   showVolume?: boolean;
+  studies?: string[];
   className?: string;
 }
 
 function TradingViewWidgetComponent({
   symbol = "OANDA:XAUUSD",
   theme: propTheme,
-  interval = "D",
+  interval = "15",
   autosize = true,
-  timezone = "Asia/Kolkata", // Default to Indian Standard Time (IST / Asia/Kolkata, UTC+5:30)
+  timezone = "Asia/Kolkata",
   allowSymbolChange = true,
   hideSideToolbar = false,
   hideTopToolbar = false,
   details = true,
   calendar = false,
+  studies = [],
   className = "",
 }: TradingViewWidgetProps) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const containerIdRef = useRef(`tv_chart_${Math.random().toString(36).slice(2, 10)}`);
   const { theme: appTheme } = useTheme();
 
-  // Use prop theme if explicitly provided, else use the app's current theme
   const activeTheme = propTheme || (appTheme === "dark" ? "dark" : "light");
   const formattedSymbol = resolveGlobalTradingViewSymbol(symbol);
 
@@ -45,44 +55,48 @@ function TradingViewWidgetComponent({
     const container = containerRef.current;
     if (!container) return;
 
-    // Reset container contents
-    container.innerHTML = "";
+    const initWidget = () => {
+      if (!window.TradingView?.widget || !containerRef.current) return;
+      containerRef.current.innerHTML = "";
+      new window.TradingView.widget({
+        container_id: containerIdRef.current,
+        autosize,
+        symbol: formattedSymbol,
+        interval,
+        timezone,
+        theme: activeTheme,
+        style: "1",
+        locale: "en",
+        enable_publishing: false,
+        allow_symbol_change: allowSymbolChange,
+        hide_side_toolbar: hideSideToolbar,
+        hide_top_toolbar: hideTopToolbar,
+        withdateranges: true,
+        save_image: true,
+        details,
+        calendar,
+        studies,
+        overrides: {
+          "mainSeriesProperties.showCountdown": true,
+        },
+      });
+    };
 
-    // Create wrapper div required by TradingView
-    const widgetContainer = document.createElement("div");
-    widgetContainer.className = "tradingview-widget-container__widget";
-    widgetContainer.style.height = autosize ? "100%" : "600px";
-    widgetContainer.style.width = "100%";
-    container.appendChild(widgetContainer);
-
-    // Create embed script
-    const script = document.createElement("script");
-    script.src = "https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js";
-    script.type = "text/javascript";
-    script.async = true;
-    script.innerHTML = JSON.stringify({
-      autosize: autosize,
-      symbol: formattedSymbol,
-      interval: interval,
-      timezone: timezone,
-      theme: activeTheme,
-      style: "1",
-      locale: "en",
-      enable_publishing: false,
-      allow_symbol_change: allowSymbolChange,
-      hide_side_toolbar: hideSideToolbar,
-      hide_top_toolbar: hideTopToolbar,
-      withdateranges: true,
-      save_image: true,
-      calendar: calendar,
-      details: details,
-      studies: [
-        "STD;EMA"
-      ],
-      support_host: "https://www.tradingview.com"
-    });
-
-    container.appendChild(script);
+    if (window.TradingView?.widget) {
+      initWidget();
+    } else {
+      let script = document.querySelector<HTMLScriptElement>('script[src="https://s3.tradingview.com/tv.js"]');
+      if (!script) {
+        script = document.createElement("script");
+        script.src = "https://s3.tradingview.com/tv.js";
+        script.async = true;
+        script.onload = initWidget;
+        document.head.appendChild(script);
+      } else {
+        script.addEventListener("load", initWidget);
+        return () => script?.removeEventListener("load", initWidget);
+      }
+    }
 
     return () => {
       if (container) {
@@ -100,20 +114,17 @@ function TradingViewWidgetComponent({
     hideTopToolbar,
     details,
     calendar,
+    studies,
   ]);
 
   return (
-    <div 
-      className={`tradingview-widget-container w-full h-full relative overflow-hidden rounded-xl border border-default bg-surface ${className}`}
-      ref={containerRef}
-      style={{ minHeight: "520px", height: "100%" }}
+    <div
+      className={`w-full h-full relative overflow-hidden rounded-xl border border-default bg-surface ${className}`}
+      style={{ minHeight: "540px", height: "100%" }}
     >
-      <div className="absolute inset-0 flex items-center justify-center text-muted text-xs pointer-events-none">
-        Loading TradingView Chart...
-      </div>
+      <div id={containerIdRef.current} ref={containerRef} className="w-full h-full" />
     </div>
   );
 }
 
 export const TradingViewWidget = memo(TradingViewWidgetComponent);
-export default TradingViewWidget;

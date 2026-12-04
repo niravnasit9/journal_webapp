@@ -172,9 +172,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       title: "TRADING",
       items: [
         { name: "All Trades", href: "/dashboard/trades", icon: "las la-book-open" },
-        ...(activeWorkspace === "GLOBAL" ? [
-          { name: "Charts", href: "/dashboard/charts", icon: "las la-chart-line" }
-        ] : []),
         { name: "Strategies", href: "/dashboard/strategies", icon: "las la-chess-knight" },
         { name: "Economic Calendar", href: "/dashboard/calendar", icon: "las la-calendar" },
       ]

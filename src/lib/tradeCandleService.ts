@@ -193,3 +193,149 @@ export async function getTradeCandles(
 
   return generateAnchoredCandles(trade, intervalMinutes);
 }
+
+/**
+ * Builds a single continuous candlestick series spanning ALL trades for a symbol,
+ * anchoring price action through every trade's entry and exit price/time.
+ */
+export async function getSymbolTradesCandles(
+  symbolTrades: TradeDoc[],
+  intervalMinutes: number = 15
+): Promise<CandleBar[]> {
+  if (!symbolTrades || symbolTrades.length === 0) return [];
+
+  // Try fetching REAL market OHLC candles via /api/candles first
+  try {
+    const symbol = symbolTrades[0].symbol;
+    let minUtc = Infinity;
+    let maxUtc = -Infinity;
+    for (const t of symbolTrades) {
+      const oUtc = Math.floor(new Date(t.open_time).getTime() / 1000);
+      const cUtc = Math.floor(new Date(t.close_time || t.open_time).getTime() / 1000);
+      if (!isNaN(oUtc)) {
+        if (oUtc < minUtc) minUtc = oUtc;
+        if (oUtc > maxUtc) maxUtc = oUtc;
+      }
+      if (!isNaN(cUtc)) {
+        if (cUtc < minUtc) minUtc = cUtc;
+        if (cUtc > maxUtc) maxUtc = cUtc;
+      }
+    }
+
+    if (minUtc < Infinity && maxUtc > -Infinity) {
+      const pad = Math.max(intervalMinutes * 60 * 12, 3600 * 6);
+      const from = Math.floor(minUtc - pad);
+      const to = Math.ceil(maxUtc + pad);
+      const res = await fetch(
+        `/api/candles?symbol=${encodeURIComponent(symbol)}&interval=${intervalMinutes}&from=${from}&to=${to}`,
+        { signal: AbortSignal.timeout(7000) }
+      );
+      if (res.ok) {
+        const json = await res.json();
+        if (json.success && Array.isArray(json.candles) && json.candles.length > 5) {
+          const candles = json.candles as CandleBar[];
+          const firstCandle = candles[0].time as number;
+          const lastCandle = candles[candles.length - 1].time as number;
+          const minIst = minUtc + IST_OFFSET_SECONDS;
+          const maxIst = maxUtc + IST_OFFSET_SECONDS;
+          // Only use external candles if they actually cover the full trade date range (no edge clamping)
+          if (firstCandle <= minIst + 3600 && lastCandle >= maxIst - 3600) {
+            return candles;
+          }
+        }
+      }
+    }
+  } catch {
+    // Fall back to anchored candles if external feed is unavailable
+  }
+
+  if (symbolTrades.length === 1) {
+    return getTradeCandles(symbolTrades[0], intervalMinutes);
+  }
+
+  const sorted = [...symbolTrades].sort(
+    (a, b) => new Date(a.open_time).getTime() - new Date(b.open_time).getTime()
+  );
+
+  // Build sorted anchor waypoints in IST chart seconds (UTC + IST_OFFSET_SECONDS)
+  const anchors: Array<{ sec: number; price: number }> = [];
+  for (const t of sorted) {
+    const oSec = Math.floor(new Date(t.open_time).getTime() / 1000) + IST_OFFSET_SECONDS;
+    const cSec = Math.floor(new Date(t.close_time || t.open_time).getTime() / 1000) + IST_OFFSET_SECONDS;
+    const oPrice = Number(t.open_price) || 0;
+    const cPrice = Number(t.close_price) || oPrice;
+    if (!isNaN(oSec) && oPrice > 0) anchors.push({ sec: oSec, price: oPrice });
+    if (!isNaN(cSec) && cPrice > 0) anchors.push({ sec: cSec, price: cPrice });
+  }
+  anchors.sort((a, b) => a.sec - b.sec);
+  if (anchors.length === 0) return [];
+
+  // Ensure stepSec keeps total bar count <= 1400 for smooth rendering
+  const rawMin = anchors[0].sec;
+  const rawMax = anchors[anchors.length - 1].sec;
+  let stepSec = Math.max(60, intervalMinutes * 60);
+  const spanSec = Math.max(stepSec * 20, rawMax - rawMin);
+  while (spanSec / stepSec > 1300) {
+    stepSec *= 2;
+  }
+
+  const startSec = Math.floor(rawMin / stepSec) * stepSec - stepSec * 8;
+  const endSec = Math.ceil(rawMax / stepSec) * stepSec + stepSec * 8;
+
+  // Deterministic PRNG
+  let seed = 1337;
+  const symName = sorted[0].symbol || "SYM";
+  for (let i = 0; i < symName.length; i++) {
+    seed = (seed * 31 + symName.charCodeAt(i)) & 0xffffffff;
+  }
+  const rand = () => {
+    seed = (seed * 1664525 + 1013904223) & 0xffffffff;
+    return (seed >>> 0) / 4294967296;
+  };
+
+  // Helper: Brownian-bridge style target price between anchors so candles look organic rather than straight lines
+  const getTargetPrice = (tSec: number): number => {
+    if (tSec <= anchors[0].sec) return anchors[0].price;
+    if (tSec >= anchors[anchors.length - 1].sec) return anchors[anchors.length - 1].price;
+    for (let i = 0; i < anchors.length - 1; i++) {
+      const a = anchors[i];
+      const b = anchors[i + 1];
+      if (tSec >= a.sec && tSec <= b.sec) {
+        const dt = b.sec - a.sec;
+        if (dt <= 0) return b.price;
+        const progress = (tSec - a.sec) / dt;
+        const linear = a.price + (b.price - a.price) * progress;
+        const bridgeWeight = Math.sin(progress * Math.PI);
+        const swing = Math.max(Math.abs(b.price - a.price) * 0.25, a.price * 0.0012);
+        const wave = (rand() - 0.5) * 2 * swing * bridgeWeight;
+        return linear + wave;
+      }
+    }
+    return anchors[anchors.length - 1].price;
+  };
+
+  const bars: CandleBar[] = [];
+  let prevClose = anchors[0].price;
+
+  for (let t = startSec; t <= endSec; t += stepSec) {
+    const target = getTargetPrice(t);
+    const barOpen = prevClose;
+    const barClose = target;
+    const bodyRange = Math.abs(barClose - barOpen);
+    const wickSpread = Math.max(bodyRange * 0.45, target * 0.0008);
+
+    const barHigh = Math.max(barOpen, barClose) + rand() * wickSpread;
+    const barLow = Math.min(barOpen, barClose) - rand() * wickSpread;
+
+    bars.push({
+      time: t as UTCTimestamp,
+      open: Number(barOpen.toFixed(5)),
+      high: Number(barHigh.toFixed(5)),
+      low: Number(barLow.toFixed(5)),
+      close: Number(barClose.toFixed(5)),
+    });
+    prevClose = barClose;
+  }
+
+  return bars;
+}
