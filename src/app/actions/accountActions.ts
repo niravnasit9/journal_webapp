@@ -1,6 +1,6 @@
 "use server";
 
-import { doc, collection, setDoc } from "firebase/firestore";
+import { doc, collection, setDoc, query, where, getDocs, writeBatch } from "firebase/firestore";
 import { db } from "@/lib/firebase/config";
 import { AccountDoc } from "@/lib/firebase/schema";
 
@@ -19,6 +19,10 @@ export async function createManualAccountAction(uid: string, data: {
   daily_drawdown_type?: string;
   daily_loss_limit_pct?: number;
   max_drawdown_pct?: number;
+  mt5_login?: string;
+  mt5_server?: string;
+  investor_password?: string;
+  metaapi_account_id?: string;
 }) {
   try {
     const newAccountRef = doc(collection(db, "accounts"));
@@ -43,6 +47,10 @@ export async function createManualAccountAction(uid: string, data: {
       daily_drawdown_type: data.daily_drawdown_type || undefined,
       daily_loss_limit_pct: data.daily_loss_limit_pct ? Number(data.daily_loss_limit_pct) : undefined,
       max_drawdown_pct: data.max_drawdown_pct ? Number(data.max_drawdown_pct) : undefined,
+      mt5_login: data.mt5_login || undefined,
+      mt5_server: data.mt5_server || undefined,
+      investor_password: data.investor_password || undefined,
+      metaapi_account_id: data.metaapi_account_id || undefined,
     };
 
     const cleanAccountData = Object.fromEntries(
@@ -55,5 +63,33 @@ export async function createManualAccountAction(uid: string, data: {
   } catch (error: any) {
     console.error("Error creating manual account:", error);
     return { success: false, error: error.message };
+  }
+}
+
+export async function deleteAccountAction(accountId: string) {
+  try {
+    if (!accountId) {
+      return { success: false, error: "Account ID is required" };
+    }
+
+    const refsToDelete = [doc(db, "accounts", accountId)];
+
+    const tradesSnap = await getDocs(query(collection(db, "trades"), where("account_id", "==", accountId)));
+    tradesSnap.docs.forEach((d) => refsToDelete.push(d.ref));
+
+    const execsSnap = await getDocs(query(collection(db, "raw_executions"), where("account_id", "==", accountId)));
+    execsSnap.docs.forEach((d) => refsToDelete.push(d.ref));
+
+    // Firestore writeBatch limit is 500 operations
+    for (let i = 0; i < refsToDelete.length; i += 450) {
+      const batch = writeBatch(db);
+      refsToDelete.slice(i, i + 450).forEach((ref) => batch.delete(ref));
+      await batch.commit();
+    }
+
+    return { success: true };
+  } catch (error: any) {
+    console.error("Error deleting account:", error);
+    return { success: false, error: error.message || "Failed to delete account" };
   }
 }

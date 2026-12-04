@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { db } from "@/lib/firebase/config";
-import { doc, getDoc, collection, query, where, getDocs } from "firebase/firestore";
+import { doc, getDoc, collection, query, where, getDocs, onSnapshot } from "firebase/firestore";
 import { useAuth } from "@/lib/firebase/authContext";
 import { useDemo } from "@/lib/demoContext";
 import { DEMO_ACCOUNTS, generateTradesForAccount } from "@/lib/adminDemoData";
@@ -12,6 +12,8 @@ import LoadingSpinner from "@/components/ui/LoadingSpinner";
 import AddTradeModal from "@/components/AddTradeModal";
 import EditTradeModal from "@/components/EditTradeModal";
 import ImportTradesModal from "@/components/ImportTradesModal";
+import ConnectMt5Modal from "@/components/ConnectMt5Modal";
+import ConfirmModal from "@/components/ui/ConfirmModal";
 import toast from "react-hot-toast";
 
 import { deleteManualTradeAction } from "@/app/actions/tradeActions";
@@ -43,6 +45,9 @@ export default function AccountDetailView() {
   const [activeTab, setActiveTab] = useState<TabType>("Account Overview");
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
+  const [isMt5ModalOpen, setIsMt5ModalOpen] = useState(false);
+  const [isDeleteAccountOpen, setIsDeleteAccountOpen] = useState(false);
+  const [deletingAccount, setDeletingAccount] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [selectedEditTrade, setSelectedEditTrade] = useState<TradeDoc | null>(null);
@@ -79,6 +84,59 @@ export default function AccountDetailView() {
     toast.success("All trades cleared (Demo)");
   };
 
+  const buildMergedExecutions = (tList: TradeDoc[], baseRaw: any[]) => {
+    const pList = [...baseRaw];
+    const existingKeys = new Set(
+      pList.map((e: any) => `${e.symbol}_${e.time}_${e.direction}`)
+    );
+    tList.forEach(t => {
+      const qty = (t as any).quantity ?? t.lot_size ?? 0;
+      const openDir = t.direction || "BUY";
+      const closeDir = openDir === "BUY" ? "SELL" : "BUY";
+      const isIpo = (t as any).domestic_segment === "IPO";
+
+      if (t.open_time) {
+        const openKey = `${t.symbol}_${t.open_time}_${openDir}`;
+        if (!existingKeys.has(openKey)) {
+          pList.push({
+            id: `exec-open-${t.id}`,
+            account_id: t.account_id,
+            time: t.open_time,
+            symbol: t.symbol,
+            direction: openDir,
+            price: t.open_price,
+            quantity: qty,
+            domestic_segment: (t as any).domestic_segment,
+            strike_price: (t as any).strike_price,
+            option_type: (t as any).option_type,
+            order_id: isIpo ? `ipo-buy-${t.id}` : `trade-open-${t.id}`
+          });
+        }
+      }
+
+      if (t.close_time) {
+        const closeKey = `${t.symbol}_${t.close_time}_${closeDir}`;
+        if (!existingKeys.has(closeKey)) {
+          pList.push({
+            id: `exec-close-${t.id}`,
+            account_id: t.account_id,
+            time: t.close_time,
+            symbol: t.symbol,
+            direction: closeDir,
+            price: t.close_price,
+            quantity: qty,
+            domestic_segment: (t as any).domestic_segment,
+            strike_price: (t as any).strike_price,
+            option_type: (t as any).option_type,
+            order_id: isIpo ? `ipo-sell-${t.id}` : `trade-close-${t.id}`
+          });
+        }
+      }
+    });
+    pList.sort((a: any, b: any) => new Date(b.time).getTime() - new Date(a.time).getTime());
+    return pList;
+  };
+
   const fetchData = async () => {
     if (!accountId) return;
     try {
@@ -111,41 +169,8 @@ export default function AccountDetailView() {
 
           const pq = query(collection(db, "raw_executions"), where("account_id", "==", accountId));
           const pSnap = await getDocs(pq);
-          const pList: any[] = pSnap.docs.map(d => ({ ...d.data(), id: d.id }));
-
-          // Inject IPO Trades as Mock Executions
-          const ipoTrades = tList.filter(t => (t as any).domestic_segment === "IPO");
-          ipoTrades.forEach(ipo => {
-            // Sell execution
-            pList.push({
-              id: `exec-sell-${ipo.id}`,
-              account_id: ipo.account_id,
-              time: ipo.close_time,
-              symbol: ipo.symbol,
-              direction: "SELL",
-              price: ipo.close_price,
-              quantity: (ipo as any).quantity ?? (ipo as any).units ?? 0,
-              domestic_segment: "IPO",
-              order_id: `ipo-sell-${ipo.id}`
-            });
-            // Buy execution
-            if (ipo.open_time) {
-              pList.push({
-                id: `exec-buy-${ipo.id}`,
-                account_id: ipo.account_id,
-                time: ipo.open_time,
-                symbol: ipo.symbol,
-                direction: "BUY",
-                price: ipo.open_price,
-                quantity: (ipo as any).quantity ?? (ipo as any).units ?? 0,
-                domestic_segment: "IPO",
-                order_id: `ipo-buy-${ipo.id}`
-              });
-            }
-          });
-
-          pList.sort((a: any, b: any) => new Date(b.time).getTime() - new Date(a.time).getTime());
-          setRawExecutions(pList);
+          const baseRaw: any[] = pSnap.docs.map(d => ({ ...d.data(), id: d.id }));
+          setRawExecutions(buildMergedExecutions(tList, baseRaw));
         } else {
           toast.error("Account not found");
           router.push("/dashboard/accounts");
@@ -161,6 +186,34 @@ export default function AccountDetailView() {
 
   useEffect(() => {
     fetchData();
+
+    if (isDemoMode || !accountId) return;
+
+    let cachedRaw: any[] = [];
+    const pq = query(collection(db, "raw_executions"), where("account_id", "==", accountId));
+    const unsubRaw = onSnapshot(pq, (snap) => {
+      cachedRaw = snap.docs.map(d => ({ ...d.data(), id: d.id }));
+    });
+
+    const unsubAcc = onSnapshot(doc(db, "accounts", accountId), (snap) => {
+      if (snap.exists()) {
+        setAccount({ ...(snap.data() as AccountDoc), id: snap.id });
+      }
+    });
+
+    const tq = query(collection(db, "trades"), where("account_id", "==", accountId));
+    const unsubTrades = onSnapshot(tq, (snap) => {
+      const tList = snap.docs.map(d => ({ ...d.data(), id: d.id } as TradeDoc));
+      tList.sort((a, b) => new Date(b.close_time).getTime() - new Date(a.close_time).getTime());
+      setTrades(tList);
+      setRawExecutions(buildMergedExecutions(tList, cachedRaw));
+    });
+
+    return () => {
+      unsubRaw();
+      unsubAcc();
+      unsubTrades();
+    };
   }, [accountId, isDemoMode]);
 
   if (loading) {
@@ -206,6 +259,15 @@ export default function AccountDetailView() {
           </p>
         </div>
         <div className="flex flex-col sm:flex-row gap-2.5 sm:gap-3 w-full md:w-auto">
+          {account.market_type !== "DOMESTIC" && (
+            <button
+              onClick={() => setIsMt5ModalOpen(true)}
+              className="px-4 py-2.5 sm:py-2 bg-blue-500/10 hover:bg-blue-500/20 text-blue-600 dark:text-blue-400 border border-blue-500/30 rounded-lg font-bold transition-colors flex items-center justify-center gap-2 text-sm"
+            >
+              <i className="las la-plug text-lg"></i>
+              Connect MT5
+            </button>
+          )}
           <button 
             onClick={isDemoMode ? handleDemoDeleteAll : () => setIsDeleteModalOpen(true)}
             className="px-4 py-2.5 sm:py-2 bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 border border-rose-500/30 rounded-lg font-bold transition-colors flex items-center justify-center gap-2 text-sm"
@@ -226,6 +288,14 @@ export default function AccountDetailView() {
           >
             <i className="las la-plus text-lg"></i>
             Log Trade
+          </button>
+          <button
+            onClick={() => setIsDeleteAccountOpen(true)}
+            className="px-3 py-2.5 sm:py-2 bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 border border-rose-500/30 rounded-lg font-bold transition-colors flex items-center justify-center gap-1.5 text-sm"
+            title="Delete Account"
+          >
+            <i className="las la-trash-alt text-lg"></i>
+            <span className="sm:hidden">Delete Account</span>
           </button>
         </div>
       </div>
@@ -258,6 +328,45 @@ export default function AccountDetailView() {
         onClose={() => setIsImportModalOpen(false)}
         accountId={account!.id}
         onSuccess={fetchData}
+      />
+
+      <ConnectMt5Modal
+        isOpen={isMt5ModalOpen}
+        onClose={() => setIsMt5ModalOpen(false)}
+        account={account}
+        onConnected={fetchData}
+      />
+
+      <ConfirmModal
+        isOpen={isDeleteAccountOpen}
+        title="Delete Account"
+        message={`Are you sure you want to permanently delete "${account.label}" and all of its trades? This action cannot be undone.`}
+        confirmText="Delete Account"
+        isDanger={true}
+        isLoading={deletingAccount}
+        onCancel={() => !deletingAccount && setIsDeleteAccountOpen(false)}
+        onConfirm={async () => {
+          if (isDemoMode) {
+            toast.success("Demo account deleted");
+            router.push("/dashboard/accounts");
+            return;
+          }
+          setDeletingAccount(true);
+          try {
+            const { deleteAccountAction } = await import("@/app/actions/accountActions");
+            const res = await deleteAccountAction(account.id);
+            if (res.success) {
+              toast.success("Account deleted");
+              router.push("/dashboard/accounts");
+            } else {
+              toast.error(res.error || "Failed to delete account");
+              setDeletingAccount(false);
+            }
+          } catch {
+            toast.error("Failed to delete account");
+            setDeletingAccount(false);
+          }
+        }}
       />
 
       <DeleteTradesModal

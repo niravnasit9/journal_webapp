@@ -6,6 +6,8 @@ import toast from "react-hot-toast";
 import * as xlsx from 'xlsx';
 import { syncCsvTradesAction } from "../app/actions/csvActions";
 import { syncDhanApiAction } from "@/app/actions/importActions";
+import { importBulkGlobalTradesAction } from "@/app/actions/tradeActions";
+import { useUiStore } from "@/store/useUiStore";
 import Portal from "@/components/ui/Portal";
 import { DateRangePicker, DateRangePreset, DateRange } from "@/components/ui/DateRangePicker";
 import DatePicker from "@/components/ui/DatePicker";
@@ -19,8 +21,12 @@ interface ImportTradesModalProps {
 }
 
 export default function ImportTradesModal({ isOpen, onClose, accountId, onSuccess }: ImportTradesModalProps) {
-  const [activeTab, setActiveTab] = useState<"api" | "csv">("api");
+  const { activeWorkspace } = useUiStore();
+  const [activeTab, setActiveTab] = useState<"paste" | "csv" | "api">(
+    activeWorkspace === "GLOBAL" ? "paste" : "api"
+  );
   const [loading, setLoading] = useState(false);
+  const [pasteText, setPasteText] = useState("");
 
   // API Sync State
   const [clientId, setClientId] = useState("");
@@ -92,6 +98,71 @@ export default function ImportTradesModal({ isOpen, onClose, accountId, onSucces
           const ws = wb.Sheets[wsname];
           const data: any[] = xlsx.utils.sheet_to_json(ws, { raw: false });
           
+          // Check if it's a Global / standard trade CSV (has Symbol, Entry, Exit, Lots, P/L)
+          if (data.length > 0 && data[0]["Symbol"] !== undefined && data[0]["Entry"] !== undefined && data[0]["Exit"] !== undefined) {
+            const globalRows: Array<{
+              symbol: string;
+              direction: "BUY" | "SELL";
+              open_price: number;
+              close_price: number;
+              lot_size: number;
+              profit_loss: number;
+              open_time: string;
+              close_time: string;
+            }> = [];
+
+            for (const row of data) {
+              const sym = String(row["Symbol"] || "").trim().toUpperCase();
+              if (!sym) continue;
+              const dirRaw = String(row["Type"] || row["Direction"] || "SELL").toLowerCase();
+              const direction: "BUY" | "SELL" = dirRaw.includes("buy") || dirRaw.includes("long") ? "BUY" : "SELL";
+              const openPrice = parseFloat(String(row["Entry"] || "0").replace(/,/g, ""));
+              const closePrice = parseFloat(String(row["Exit"] || "0").replace(/,/g, ""));
+              const lotSize = parseFloat(String(row["Lots"] || row["Lot Size"] || "0.01").replace(/,/g, ""));
+              const pnlRaw = String(row["P/L (USD)"] ?? row["P/L"] ?? row["Profit"] ?? "0").replace(/[$,\s]/g, "");
+              const profitLoss = parseFloat(pnlRaw);
+              const dateRaw = String(row["Date / Time"] || row["Open Time"] || "").trim();
+              const openDate = dateRaw ? new Date(dateRaw.replace(/(\d{4})(\d{1,2}:\d{2})/, "$1 $2")) : new Date();
+              if (isNaN(openDate.getTime()) || [openPrice, closePrice, lotSize, profitLoss].some((n) => isNaN(n))) continue;
+
+              let durationMs = 0;
+              const durStr = String(row["Duration"] || "").trim();
+              const hM = durStr.match(/(\d+)h/i);
+              const mM = durStr.match(/(\d+)m/i);
+              if (hM) durationMs += parseInt(hM[1], 10) * 3600 * 1000;
+              if (mM) durationMs += parseInt(mM[1], 10) * 60 * 1000;
+              const closeDate = new Date(openDate.getTime() + durationMs);
+
+              globalRows.push({
+                symbol: sym,
+                direction,
+                open_price: openPrice,
+                close_price: closePrice,
+                lot_size: lotSize,
+                profit_loss: profitLoss,
+                open_time: openDate.toISOString(),
+                close_time: closeDate.toISOString(),
+              });
+            }
+
+            if (globalRows.length === 0) {
+              toast.error("No valid trades found in CSV.");
+              setLoading(false);
+              return;
+            }
+
+            const res = await importBulkGlobalTradesAction(accountId, globalRows);
+            if (res.success) {
+              toast.success(res.count === 0 ? (res.message || "All trades already imported.") : `Imported ${res.count} trades from file!`);
+              onSuccess();
+              onClose();
+            } else {
+              toast.error("Import failed: " + res.error);
+            }
+            setLoading(false);
+            return;
+          }
+
           const parsedTrades = [];
           
           let tradeDateStr = new Date().toISOString().split("T")[0]; // default today
@@ -193,6 +264,150 @@ export default function ImportTradesModal({ isOpen, onClose, accountId, onSucces
     }
   };
 
+  const parsePastedTrades = (raw: string) => {
+    const cleaned = raw.trim();
+    if (!cleaned) return [];
+
+    const results: Array<{
+      symbol: string;
+      direction: "BUY" | "SELL";
+      open_price: number;
+      close_price: number;
+      lot_size: number;
+      profit_loss: number;
+      open_time: string;
+      close_time: string;
+    }> = [];
+
+    // Format A: Blocks starting with "Dec 3, 202619:31" or "Dec 3, 2026 19:31"
+    const dateRegex = /"?(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+\d{1,2},\s*\d{4}\s*\d{1,2}:\d{2}"?/gi;
+    const matches = Array.from(cleaned.matchAll(dateRegex));
+
+    if (matches.length > 0) {
+      for (let i = 0; i < matches.length; i++) {
+        const start = matches[i].index!;
+        const end = i + 1 < matches.length ? matches[i + 1].index! : cleaned.length;
+        const block = cleaned.slice(start, end).trim();
+        const dateRaw = matches[i][0].replace(/"/g, "");
+
+        const normalizedDate = dateRaw.replace(/(\d{4})(\d{1,2}:\d{2})/, "$1 $2");
+        const openDate = new Date(normalizedDate);
+        if (isNaN(openDate.getTime())) continue;
+
+        const rest = block.slice(matches[i][0].length).replace(/^[\s,]+/, "").trim();
+        const tokens = rest
+          .split(/[\n\t,]+|\s{2,}|\s+(?=(?:buy|sell|long|short|\d|[+-]\$))/i)
+          .map((t) => t.replace(/^"|"$/g, "").trim())
+          .filter(Boolean);
+
+        if (tokens.length < 6) continue;
+
+        const symMatch = tokens[0].match(/^\[([^\]]+)\]\([^)]+\)$/);
+        const symbol = (symMatch ? symMatch[1] : tokens[0]).replace(/[^A-Za-z0-9._-]/g, "").toUpperCase();
+        if (!symbol) continue;
+
+        const dirToken = tokens[1].toLowerCase();
+        const direction: "BUY" | "SELL" = dirToken.includes("buy") || dirToken.includes("long") ? "BUY" : "SELL";
+
+        const openPrice = parseFloat(tokens[2].replace(/,/g, ""));
+        const closePrice = parseFloat(tokens[3].replace(/,/g, ""));
+        const lotSize = parseFloat(tokens[4].replace(/,/g, ""));
+        const pnlStr = tokens[5].replace(/[$,\s]/g, "");
+        const profitLoss = parseFloat(pnlStr);
+
+        if ([openPrice, closePrice, lotSize, profitLoss].some((n) => isNaN(n))) continue;
+
+        let durationMs = 0;
+        const durToken = tokens.find((t) => /^\d+m$/i.test(t) || /^\d+h(\s*\d+m)?$/i.test(t));
+        if (durToken) {
+          const hMatch = durToken.match(/(\d+)h/i);
+          const mMatch = durToken.match(/(\d+)m/i);
+          if (hMatch) durationMs += parseInt(hMatch[1], 10) * 3600 * 1000;
+          if (mMatch) durationMs += parseInt(mMatch[1], 10) * 60 * 1000;
+        }
+
+        const closeDate = new Date(openDate.getTime() + durationMs);
+        results.push({
+          symbol,
+          direction,
+          open_price: openPrice,
+          close_price: closePrice,
+          lot_size: lotSize,
+          profit_loss: profitLoss,
+          open_time: openDate.toISOString(),
+          close_time: closeDate.toISOString(),
+        });
+      }
+      return results;
+    }
+
+    // Format B: MT5 / Broker Mobile copy-paste ("SYMBOL / Ticket / SELL / Lots / Entry / Exit / DD/MM/YY, HH:mm / +$14.96")
+    const lines = cleaned.split(/\n+/).map((l) => l.trim()).filter(Boolean);
+    for (let i = 0; i < lines.length; i++) {
+      const dm = lines[i].match(/^(\d{2})\/(\d{2})\/(\d{2}),?\s*(\d{1,2}:\d{2})$/);
+      if (dm && i >= 5) {
+        const [, dd, mm, yy, hhmm] = dm;
+        const openDate = new Date(`20${yy}-${mm}-${dd}T${hhmm.padStart(5, "0")}:00`);
+        if (isNaN(openDate.getTime())) continue;
+
+        const pnlLine = lines[i + 1] || "";
+        const profitLoss = parseFloat(pnlLine.replace(/[$,\s]/g, ""));
+        const closePrice = parseFloat((lines[i - 1] || "").replace(/,/g, ""));
+        const openPrice = parseFloat((lines[i - 2] || "").replace(/,/g, ""));
+        const lotSize = parseFloat((lines[i - 3] || "").replace(/,/g, ""));
+        const dirRaw = (lines[i - 4] || "").toLowerCase();
+        const maybeTicket = lines[i - 5] || "";
+        const symLine = /^\d+$/.test(maybeTicket) ? (lines[i - 6] || "") : maybeTicket;
+        const symbol = symLine.replace(/[^A-Za-z0-9._-]/g, "").toUpperCase();
+
+        if (!symbol || [openPrice, closePrice, lotSize, profitLoss].some((n) => isNaN(n))) continue;
+        const direction: "BUY" | "SELL" = dirRaw.includes("buy") || dirRaw.includes("long") ? "BUY" : "SELL";
+
+        results.push({
+          symbol,
+          direction,
+          open_price: openPrice,
+          close_price: closePrice,
+          lot_size: lotSize,
+          profit_loss: profitLoss,
+          open_time: openDate.toISOString(),
+          close_time: openDate.toISOString(),
+        });
+      }
+    }
+
+    return results;
+  };
+
+  const parsedPreview = parsePastedTrades(pasteText);
+
+  const handleBulkPasteImport = async () => {
+    if (parsedPreview.length === 0) {
+      toast.error("No valid trades detected in pasted text.");
+      return;
+    }
+    setLoading(true);
+    try {
+      const res = await importBulkGlobalTradesAction(accountId, parsedPreview);
+      if (res.success) {
+        if (res.count === 0) {
+          toast.success(res.message || "All trades were already imported.");
+        } else {
+          toast.success(`Imported ${res.count} trades!`);
+        }
+        setPasteText("");
+        onSuccess();
+        onClose();
+      } else {
+        toast.error(res.error || "Import failed");
+      }
+    } catch (err: any) {
+      toast.error(err.message || "Failed to import trades");
+    } finally {
+      setLoading(false);
+    }
+  };
+
   if (!isOpen) return null;
 
   return (
@@ -207,24 +422,100 @@ export default function ImportTradesModal({ isOpen, onClose, accountId, onSucces
           Import Trades
         </h2>
 
-        <div className="flex gap-4 border-b border-default mb-6">
+        <div className="flex gap-4 border-b border-default mb-6 overflow-x-auto no-scrollbar">
           <button
-            onClick={() => setActiveTab("api")}
-            className={`pb-3 text-sm font-bold uppercase tracking-widest transition-colors border-b-2 ${
-              activeTab === "api" ? "border-blue-500 text-blue-400" : "border-transparent text-muted hover:text-secondary"
+            type="button"
+            onClick={() => setActiveTab("paste")}
+            className={`pb-3 text-xs sm:text-sm font-bold uppercase tracking-wider transition-colors border-b-2 whitespace-nowrap ${
+              activeTab === "paste" ? "border-blue-500 text-blue-600 dark:text-blue-400" : "border-transparent text-muted hover:text-secondary"
             }`}
           >
-            Dhan API Sync
+            Paste Table / Text
           </button>
           <button
+            type="button"
             onClick={() => setActiveTab("csv")}
-            className={`pb-3 text-sm font-bold uppercase tracking-widest transition-colors border-b-2 ${
-              activeTab === "csv" ? "border-blue-500 text-blue-400" : "border-transparent text-muted hover:text-secondary"
+            className={`pb-3 text-xs sm:text-sm font-bold uppercase tracking-wider transition-colors border-b-2 whitespace-nowrap ${
+              activeTab === "csv" ? "border-blue-500 text-blue-600 dark:text-blue-400" : "border-transparent text-muted hover:text-secondary"
             }`}
           >
             Excel/CSV Upload
           </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("api")}
+            className={`pb-3 text-xs sm:text-sm font-bold uppercase tracking-wider transition-colors border-b-2 whitespace-nowrap ${
+              activeTab === "api" ? "border-blue-500 text-blue-600 dark:text-blue-400" : "border-transparent text-muted hover:text-secondary"
+            }`}
+          >
+            Dhan API Sync
+          </button>
         </div>
+
+        {activeTab === "paste" && (
+          <div className="space-y-4">
+            <div className="bg-blue-500/10 border border-blue-500/20 p-3.5 rounded-xl text-xs text-blue-700 dark:text-blue-300 leading-relaxed">
+              Copy &amp; paste your trade table directly from TradeVault / MT5 / spreadsheets (e.g. Date/Time, Symbol, Buy/Sell, Entry, Exit, Lots, P/L, Win/Loss, Duration).
+            </div>
+
+            <textarea
+              rows={7}
+              value={pasteText}
+              onChange={(e) => setPasteText(e.target.value)}
+              placeholder={"Dec 3, 2026 19:31\nBTCUSD\nsell\n53395.62\n53291.60\n0.03\n+$3.12\nWin\n6m"}
+              className="w-full bg-base border border-default rounded-xl p-3 text-xs font-mono text-primary outline-none focus:border-blue-500 transition-colors"
+            />
+
+            {parsedPreview.length > 0 && (
+              <div className="rounded-xl border border-default bg-elevated/50 p-3 space-y-2">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-bold text-primary">
+                    Detected {parsedPreview.length} trade{parsedPreview.length !== 1 ? "s" : ""}
+                  </span>
+                  <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                    Net P/L: {parsedPreview.reduce((s, t) => s + t.profit_loss, 0).toFixed(2)}
+                  </span>
+                </div>
+                <div className="max-h-36 overflow-y-auto divide-y divide-subtle text-[11px] font-mono">
+                  {parsedPreview.slice(0, 8).map((t, idx) => (
+                    <div key={idx} className="py-1.5 flex items-center justify-between gap-2">
+                      <span className="font-bold text-primary">{t.symbol}</span>
+                      <span className={t.direction === "BUY" ? "text-emerald-500" : "text-rose-500"}>{t.direction}</span>
+                      <span className="text-secondary">{t.open_price} -&gt; {t.close_price}</span>
+                      <span className="text-secondary">{t.lot_size}</span>
+                      <span className={t.profit_loss >= 0 ? "text-emerald-500 font-bold" : "text-rose-500 font-bold"}>
+                        {t.profit_loss >= 0 ? "+" : ""}{t.profit_loss.toFixed(2)}
+                      </span>
+                    </div>
+                  ))}
+                  {parsedPreview.length > 8 && (
+                    <div className="py-1 text-center text-muted">
+                      + {parsedPreview.length - 8} more trades...
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            <div className="flex justify-end pt-2">
+              <button
+                type="button"
+                disabled={loading || !pasteText.trim()}
+                onClick={handleBulkPasteImport}
+                className="btn-primary w-full sm:w-auto flex items-center justify-center gap-2 disabled:opacity-50"
+              >
+                {loading ? (
+                  <LoadingSpinner className="w-5 h-5 border-white" />
+                ) : (
+                  <>
+                    <i className="las la-file-import text-lg"></i>
+                    Import {parsedPreview.length > 0 ? parsedPreview.length : ""} Trades
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        )}
 
         {activeTab === "api" && (
           <form onSubmit={handleApiSync} className="space-y-4">

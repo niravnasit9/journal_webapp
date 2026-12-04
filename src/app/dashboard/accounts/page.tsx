@@ -12,6 +12,8 @@ import { tradeService } from "@/services/tradeService";
 import Link from "next/link";
 import AddAccountModal from "@/components/AddAccountModal";
 import EditAccountModal from "@/components/EditAccountModal";
+import ConnectMt5Modal from "@/components/ConnectMt5Modal";
+import ConfirmModal from "@/components/ui/ConfirmModal";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
@@ -28,10 +30,12 @@ export default function UserAccountsPage() {
   const isDomestic = activeWorkspace === "DOMESTIC";
   const theme = useTierTheme();
   const [accounts, setAccounts] = useState<AccountDoc[]>([]);
-  const [isModalOpen, setIsModalOpen] = useState(false);
   const [isAddManualOpen, setIsAddManualOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [accountToEdit, setAccountToEdit] = useState<AccountDoc | null>(null);
+  const [mt5Account, setMt5Account] = useState<AccountDoc | null>(null);
+  const [accountToDelete, setAccountToDelete] = useState<AccountDoc | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const [statusFilter, setStatusFilter] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [allTrades, setAllTrades] = useState<TradeDoc[]>([]);
@@ -114,7 +118,7 @@ export default function UserAccountsPage() {
                   duration: 4000
                 });
               } else {
-                setIsModalOpen(true);
+                setIsAddManualOpen(true);
               }
             }}
             variant="primary"
@@ -139,7 +143,7 @@ export default function UserAccountsPage() {
             </p>
             <Button 
               variant="ghost" 
-              onClick={() => setIsModalOpen(true)}
+              onClick={() => setIsAddManualOpen(true)}
               rightIcon={<i className="las la-arrow-right text-lg"></i>}
             >
               Connect an account now
@@ -176,16 +180,25 @@ export default function UserAccountsPage() {
                     </div>
                   </div>
                   
-                  <button
-                    onClick={() => {
-                      setAccountToEdit(account);
-                      setIsEditModalOpen(true);
-                    }}
-                    className="w-8 h-8 flex items-center justify-center text-muted hover:text-primary hover:bg-white/5 rounded-full transition-colors"
-                    title="Edit Account"
-                  >
-                    <i className="las la-ellipsis-v text-xl"></i>
-                  </button>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      onClick={() => {
+                        setAccountToEdit(account);
+                        setIsEditModalOpen(true);
+                      }}
+                      className="w-8 h-8 flex items-center justify-center text-muted hover:text-primary hover:bg-elevated rounded-full transition-colors"
+                      title="Edit Account"
+                    >
+                      <i className="las la-pen text-base"></i>
+                    </button>
+                    <button
+                      onClick={() => setAccountToDelete(account)}
+                      className="w-8 h-8 flex items-center justify-center text-muted hover:text-rose-500 hover:bg-rose-500/10 rounded-full transition-colors"
+                      title="Delete Account"
+                    >
+                      <i className="las la-trash-alt text-base"></i>
+                    </button>
+                  </div>
                 </div>
   
                 {/* Financials */}
@@ -255,30 +268,41 @@ export default function UserAccountsPage() {
                     variant="ghost"
                     onClick={() => {
                       toast.custom((t) => (
-                        <div className={`${t.visible ? 'animate-enter' : 'animate-leave'} max-w-sm w-full bg-surface/90 backdrop-blur-md border border-subtle shadow-2xl rounded-2xl pointer-events-auto flex ring-1 ring-black/5 overflow-hidden`}>
+                        <div className={`${t.visible ? 'animate-enter' : 'animate-leave'} max-w-sm w-full bg-surface border border-default shadow-lg rounded-2xl pointer-events-auto flex overflow-hidden`}>
                            <div className="flex-1 p-4 relative">
-                              <div className="absolute top-0 right-0 w-32 h-32 bg-primary/10 rounded-full blur-2xl -mt-10 -mr-10 pointer-events-none"></div>
                               <div className="flex items-start relative z-10">
                                 <div className="flex-shrink-0 pt-0.5">
-                                  <div className="h-10 w-10 rounded-xl bg-primary/10 flex items-center justify-center border border-primary/20 text-primary shadow-inner">
+                                  <div className="h-10 w-10 rounded-xl bg-blue-500/10 flex items-center justify-center border border-blue-500/20 text-blue-600 dark:text-blue-400">
                                     <i className="las la-key text-xl"></i>
                                   </div>
                                 </div>
                                 <div className="ml-4 flex-1">
                                   <p className="text-sm font-bold text-primary tracking-tight">Account Credentials</p>
                                   <div className="mt-2 text-xs space-y-1.5">
-                                    <div className="flex justify-between items-center bg-black/20 px-2 py-1.5 rounded-md border border-white/5">
+                                    <div className="flex justify-between items-center bg-base px-2.5 py-1.5 rounded-md border border-default">
                                       <span className="text-secondary font-bold uppercase tracking-widest text-[9px]">Broker</span>
                                       <span className="text-primary font-semibold">{account.broker || 'Personal'}</span>
                                     </div>
-                                    <div className="flex justify-between items-center bg-black/20 px-2 py-1.5 rounded-md border border-white/5">
+                                    <div className="flex justify-between items-center bg-base px-2.5 py-1.5 rounded-md border border-default">
                                       <span className="text-secondary font-bold uppercase tracking-widest text-[9px]">Currency</span>
                                       <span className="text-primary font-semibold">{account.currency}</span>
                                     </div>
-                                    <div className="flex justify-between items-center bg-black/20 px-2 py-1.5 rounded-md border border-white/5">
+                                    <div className="flex justify-between items-center bg-base px-2.5 py-1.5 rounded-md border border-default">
                                       <span className="text-secondary font-bold uppercase tracking-widest text-[9px]">Type</span>
                                       <span className="text-primary font-semibold">{account.account_type}</span>
                                     </div>
+                                    {account.mt5_login && (
+                                      <div className="flex justify-between items-center bg-base px-2.5 py-1.5 rounded-md border border-default">
+                                        <span className="text-secondary font-bold uppercase tracking-widest text-[9px]">MT5 ID</span>
+                                        <span className="text-primary font-mono font-semibold">{account.mt5_login}</span>
+                                      </div>
+                                    )}
+                                    {account.mt5_server && (
+                                      <div className="flex justify-between items-center bg-base px-2.5 py-1.5 rounded-md border border-default">
+                                        <span className="text-secondary font-bold uppercase tracking-widest text-[9px]">Server</span>
+                                        <span className="text-primary font-semibold">{account.mt5_server}</span>
+                                      </div>
+                                    )}
                                   </div>
                                 </div>
                               </div>
@@ -286,14 +310,25 @@ export default function UserAccountsPage() {
                         </div>
                       ), { duration: 4000 });
                     }}
-                    className="w-full sm:w-auto text-secondary hover:text-primary hover:bg-white/5 px-4 h-11 rounded-xl font-semibold justify-center"
+                    className="w-full sm:w-auto text-secondary hover:text-primary hover:bg-elevated px-4 h-11 rounded-xl font-semibold justify-center"
                     leftIcon={<i className="las la-key text-lg"></i>}
                   >
                     Credentials
                   </Button>
+
+                  {account.market_type !== "DOMESTIC" && (
+                    <Button
+                      variant="ghost"
+                      onClick={() => setMt5Account(account)}
+                      className="w-full sm:w-auto text-blue-600 dark:text-blue-400 hover:bg-blue-500/10 border border-blue-500/20 px-4 h-11 rounded-xl font-semibold justify-center"
+                      leftIcon={<i className="las la-plug text-lg"></i>}
+                    >
+                      Connect MT5
+                    </Button>
+                  )}
                   
                   <Link href={`/dashboard/accounts/${account.id}`} className="w-full sm:w-auto sm:ml-auto block">
-                    <Button variant="primary" className="w-full h-11 px-6 rounded-xl font-bold shadow-lg shadow-primary/20 justify-center" rightIcon={<i className="las la-arrow-right text-lg"></i>}>
+                    <Button variant="primary" className="w-full h-11 px-6 rounded-xl font-bold justify-center" rightIcon={<i className="las la-arrow-right text-lg"></i>}>
                       View Dashboard
                     </Button>
                   </Link>
@@ -305,36 +340,13 @@ export default function UserAccountsPage() {
       </div>
       
       {/* Modals */}
-      {isModalOpen && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <Card className="w-full max-w-md animate-in fade-in zoom-in duration-200">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <i className="las la-server text-xl text-blue-500"></i> Connect MT5 Account
-              </CardTitle>
-              <button onClick={() => setIsModalOpen(false)} className="text-muted hover:text-primary transition-colors">
-                <i className="las la-times text-xl"></i>
-              </button>
-            </CardHeader>
-            <CardContent className="text-center pt-8">
-              <i className="las la-tools text-5xl text-warning mb-4"></i>
-              <h4 className="text-lg font-bold text-primary mb-2">Automated Connection</h4>
-              <p className="text-secondary text-sm mb-8">
-                Our MT5 server connection is currently in beta. For now, please use the manual connection method to sync your trading data.
-              </p>
-              <Button 
-                variant="primary" 
-                className="w-full"
-                onClick={() => {
-                  setIsModalOpen(false);
-                  setIsAddManualOpen(true);
-                }}
-              >
-                Connect Manually Instead
-              </Button>
-            </CardContent>
-          </Card>
-        </div>
+      {mt5Account && (
+        <ConnectMt5Modal
+          isOpen={!!mt5Account}
+          onClose={() => setMt5Account(null)}
+          account={mt5Account}
+          onConnected={fetchAccounts}
+        />
       )}
 
       <AddAccountModal
@@ -348,6 +360,41 @@ export default function UserAccountsPage() {
         onClose={() => setIsEditModalOpen(false)}
         account={accountToEdit}
         onUpdated={fetchAccounts}
+      />
+
+      <ConfirmModal
+        isOpen={!!accountToDelete}
+        title="Delete Account"
+        message={`Are you sure you want to permanently delete "${accountToDelete?.label}" and all of its trades? This action cannot be undone.`}
+        confirmText="Delete Account"
+        isDanger={true}
+        isLoading={deleting}
+        onCancel={() => !deleting && setAccountToDelete(null)}
+        onConfirm={async () => {
+          if (!accountToDelete) return;
+          if (isDemoMode) {
+            toast.success("Demo account deleted");
+            setAccounts(prev => prev.filter(a => a.id !== accountToDelete.id));
+            setAccountToDelete(null);
+            return;
+          }
+          setDeleting(true);
+          try {
+            const { deleteAccountAction } = await import("@/app/actions/accountActions");
+            const res = await deleteAccountAction(accountToDelete.id);
+            if (res.success) {
+              toast.success("Account deleted");
+              setAccountToDelete(null);
+              await fetchAccounts();
+            } else {
+              toast.error(res.error || "Failed to delete account");
+            }
+          } catch {
+            toast.error("Failed to delete account");
+          } finally {
+            setDeleting(false);
+          }
+        }}
       />
     </div>
   );

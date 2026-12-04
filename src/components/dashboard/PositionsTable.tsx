@@ -252,9 +252,9 @@ export default function PositionsTable({ positions }: PositionsTableProps) {
               ) : (
                 <>
                   <th className="px-6 py-4">Asset</th>
-                  <th className="px-6 py-4 hidden sm:table-cell">Lots</th>
+                  <th className="px-6 py-4">Lots</th>
                   <th className="px-6 py-4 hidden md:table-cell">Pips</th>
-                  <th className="px-6 py-4 text-right hidden lg:table-cell">Gross PnL</th>
+                  <th className="px-6 py-4 text-right">Gross PnL</th>
                 </>
               )}
             </tr>
@@ -264,7 +264,7 @@ export default function PositionsTable({ positions }: PositionsTableProps) {
               <React.Fragment key={group.date}>
                 {/* Date Group Header */}
                 <tr className="bg-surface border-b border-default border-t border-t-white/10">
-                  <td colSpan={isDomestic ? 8 : 4} className="px-6 py-3">
+                  <td colSpan={isDomestic ? 10 : 6} className="px-6 py-3">
                     <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
                       <div className="flex flex-wrap items-center gap-3">
                         <span className="font-bold text-slate-900 dark:text-white uppercase tracking-widest text-sm bg-elevated px-3 py-1 rounded border border-default">
@@ -355,9 +355,9 @@ export default function PositionsTable({ positions }: PositionsTableProps) {
                             </Link>
                           </div>
                         </td>
-                        <td className="px-6 py-4 text-secondary font-mono hidden sm:table-cell">{(t as any).lots || 0}</td>
-                        <td className="px-6 py-4 text-secondary font-mono hidden md:table-cell">0</td>
-                        <td className="px-6 py-4 text-right font-bold font-mono hidden lg:table-cell">
+                        <td className="px-6 py-4 text-secondary font-mono">{(t as any).lots ?? t.lot_size ?? (t as any).quantity ?? 0}</td>
+                        <td className="px-6 py-4 text-secondary font-mono hidden md:table-cell">{t.pips ? t.pips.toFixed(1) : 0}</td>
+                        <td className="px-6 py-4 text-right font-bold font-mono">
                           <span className={(t.profit_loss || 0) >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}>
                             {formatCurrency(t.profit_loss || 0)}
                           </span>

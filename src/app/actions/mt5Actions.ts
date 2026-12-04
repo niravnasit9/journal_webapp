@@ -43,7 +43,8 @@ export async function provisionMetaApiAccount(data: {
       password: data.password,
       server: data.server,
       platform: 'mt5',
-      magic: 1000
+      magic: 1000,
+      reliability: 'regular',
     });
 
     // Wait for account to be deployed to fully validate it connects
@@ -63,7 +64,13 @@ export async function provisionMetaApiAccount(data: {
     };
   } catch (error: any) {
     console.error("MetaApi validation error:", error);
-    let errorMessage = error.message;
+    let errorMessage = error.message || "";
+    if (errorMessage.toLowerCase().includes("top up")) {
+      return {
+        success: false,
+        error: "MetaAPI Cloud requires a paid balance top-up for this account. Use the Free EA Webhook tab (100% free) or uncheck MetaAPI Cloud to save your account and sync for free.",
+      };
+    }
     if (error.details) {
       errorMessage += " | Details: " + JSON.stringify(error.details);
     } else if (error.body) {
