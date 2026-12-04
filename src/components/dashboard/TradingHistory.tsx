@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useState, useMemo } from "react";
 import { useUiStore } from "@/store/useUiStore";
@@ -271,8 +271,8 @@ export default function TradingHistory({ executions, onEditTrade, onDeleteTrade 
                           </td>
                           <td className="px-6 py-4 hidden md:table-cell">
                             <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${(t as any).domestic_segment === "COMMODITY" ? "bg-amber-500/15 text-amber-600 dark:text-amber-400"
-                                : (t as any).domestic_segment === "FNO_OPTIONS" ? "bg-purple-500/15 text-purple-600 dark:text-purple-400"
-                                  : (t as any).domestic_segment === "IPO" ? "bg-fuchsia-500/15 text-fuchsia-600 dark:text-fuchsia-400 font-black border border-fuchsia-500/20"
+                                : (t as any).domestic_segment === "FNO_OPTIONS" ? "bg-teal-500/15 text-teal-600 dark:text-teal-400"
+                                  : (t as any).domestic_segment === "IPO" ? "bg-sky-500/15 text-sky-600 dark:text-sky-400 font-black border border-sky-500/20"
                                     : "bg-blue-500/15 text-blue-600 dark:text-blue-400"
                               }`}>
                               {(t as any).domestic_segment || "EQUITY"}

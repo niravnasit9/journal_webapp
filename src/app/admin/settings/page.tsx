@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useState, useEffect } from "react";
 import { doc, getDoc, setDoc } from "firebase/firestore";
@@ -146,7 +146,7 @@ export default function AdminSettingsPage() {
             {/* Section: AI & Trading Engine */}
             <div>
               <h2 className="text-lg font-bold text-primary mb-6 flex items-center gap-2 border-b border-default pb-3">
-                <i className="las la-brain text-purple-500"></i> AI & Trading Engine
+                <i className="las la-brain text-teal-500"></i> AI & Trading Engine
               </h2>
               
               <div className="space-y-6">
@@ -163,7 +163,7 @@ export default function AdminSettingsPage() {
                       checked={strictAiEnforcement} 
                       onChange={e => setStrictAiEnforcement(e.target.checked)} 
                     />
-                    <div className="w-11 h-6 bg-neutral-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-neutral-400 peer-checked:after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-purple-500"></div>
+                    <div className="w-11 h-6 bg-neutral-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-neutral-400 peer-checked:after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-teal-500"></div>
                   </label>
                 </div>
 
@@ -189,7 +189,7 @@ export default function AdminSettingsPage() {
             {/* Section: Integrations */}
             <div>
               <h2 className="text-lg font-bold text-primary mb-6 flex items-center gap-2 border-b border-default pb-3">
-                <i className="las la-plug text-purple-500"></i> Integrations
+                <i className="las la-plug text-teal-500"></i> Integrations
               </h2>
               
               <div className="space-y-6">
@@ -266,7 +266,7 @@ export default function AdminSettingsPage() {
             <button 
               type="submit" 
               disabled={isSubmitting}
-              className="btn-primary py-3 px-8 text-sm flex items-center gap-2 shadow-[0_0_15px_rgba(59,130,246,0.3)]"
+              className="btn-primary py-3 px-8 text-sm flex items-center gap-2 shadow-sm"
             >
               {isSubmitting ? <LoadingSpinner className="w-5 h-5 border-white" /> : <><i className="las la-save text-lg"></i> Save Changes</>}
             </button>

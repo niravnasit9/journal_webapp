@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useMemo } from 'react';
 import { useTierAccess } from '@/hooks/useTierAccess';
@@ -81,7 +81,7 @@ export const EdgeDecayChart: React.FC<EdgeDecayChartProps> = ({ trades }) => {
       <div className="relative w-full bg-surface border border-default rounded-2xl p-6 overflow-hidden flex flex-col items-center justify-center text-center min-h-[300px]">
         <div className="absolute inset-0 bg-neutral-900/80 backdrop-blur-md flex items-center justify-center z-10 transition-all duration-300">
           <div className="flex flex-col items-center gap-3">
-            <div className="h-14 w-14 rounded-full bg-surface/50 border border-[var(--plan-elite)]/30 flex items-center justify-center shadow-[0_0_20px_-5px_var(--plan-elite)]">
+            <div className="h-14 w-14 rounded-full bg-surface/50 border border-[var(--plan-elite)]/30 flex items-center justify-center shadow-sm">
               <i className="las la-hourglass-end text-3xl text-[var(--plan-elite)]"></i>
             </div>
             <div className="bg-[var(--plan-elite-bg)] px-3 py-1 rounded-full border border-[var(--plan-elite)]/20">
@@ -102,7 +102,7 @@ export const EdgeDecayChart: React.FC<EdgeDecayChartProps> = ({ trades }) => {
   }
 
   return (
-    <div className="w-full bg-surface border border-[var(--plan-elite)]/30 rounded-2xl p-6 shadow-[0_0_15px_-3px_var(--plan-elite-bg)]">
+    <div className="w-full bg-surface border border-[var(--plan-elite)]/30 rounded-2xl p-6 shadow-sm">
       <div className="flex items-center gap-3 mb-6 border-b border-subtle pb-4">
         <div className="w-10 h-10 rounded-full bg-[var(--plan-elite-bg)] text-[var(--plan-elite)] flex items-center justify-center border border-[var(--plan-elite)]/20">
           <i className="las la-hourglass-half text-2xl"></i>

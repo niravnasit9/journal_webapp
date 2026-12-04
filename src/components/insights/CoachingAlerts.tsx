@@ -1,4 +1,4 @@
-import React from 'react';
+﻿import React from 'react';
 import { CoachingAlert } from '@/lib/coachingEngine';
 
 interface CoachingAlertsProps {
@@ -21,8 +21,8 @@ export const CoachingAlerts: React.FC<CoachingAlertsProps> = ({ alerts }) => {
             key={idx} 
             className={`p-4 rounded-xl border ${
               alert.type === 'positive' 
-                ? 'bg-emerald-900/10 border-emerald-500/30 shadow-[0_0_15px_-3px_rgba(16,185,129,0.1)]' 
-                : 'bg-amber-900/10 border-amber-500/30 shadow-[0_0_15px_-3px_rgba(245,158,11,0.1)]'
+                ? 'bg-emerald-900/10 border-emerald-500/30 shadow-sm' 
+                : 'bg-amber-900/10 border-amber-500/30 shadow-sm'
             } flex items-start gap-4`}
           >
             <div className={`mt-1 p-2 rounded-full ${

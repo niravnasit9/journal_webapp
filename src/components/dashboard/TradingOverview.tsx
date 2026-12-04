@@ -1,4 +1,4 @@
-import { useState } from "react";
+﻿import { useState } from "react";
 import { useUiStore } from "@/store/useUiStore";
 import { TradeDoc } from "@/lib/firebase/schema";
 
@@ -123,7 +123,7 @@ export default function TradingOverview({ trades }: TradingOverviewProps) {
         </div>
 
         <div className="premium-card p-6 flex flex-col justify-center items-center text-center">
-          <div className="w-16 h-16 rounded-2xl bg-purple-500/20 flex items-center justify-center text-purple-400 mb-4">
+          <div className="w-16 h-16 rounded-2xl bg-teal-500/20 flex items-center justify-center text-teal-400 mb-4">
             <i className="las la-layer-group text-3xl"></i>
           </div>
           <p className="text-sm font-bold text-muted uppercase tracking-widest">{isDomestic ? "Total Volume (Qty)" : "Total Lots Traded"}</p>

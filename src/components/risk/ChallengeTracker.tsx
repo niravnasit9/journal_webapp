@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React from 'react';
 import { useTierAccess } from '@/hooks/useTierAccess';
@@ -37,7 +37,7 @@ export const ChallengeTracker: React.FC<ChallengeTrackerProps> = ({ account, cur
         
         {/* Lock UI */}
         <div className="relative z-10 flex flex-col items-center gap-4 group-hover:scale-105 transition-transform text-center">
-          <div className="h-14 w-14 rounded-full bg-info/20 border border-info flex items-center justify-center shadow-[0_0_30px_-5px_var(--status-info)]">
+          <div className="h-14 w-14 rounded-full bg-info/20 border border-info flex items-center justify-center shadow-sm">
             <i className="las la-shield-alt text-3xl text-info"></i>
           </div>
           <div className="flex flex-col items-center">

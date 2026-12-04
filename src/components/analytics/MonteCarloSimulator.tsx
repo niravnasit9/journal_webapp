@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useMemo } from 'react';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
@@ -98,7 +98,7 @@ export const MonteCarloSimulator: React.FC<{ trades: TradeDoc[], account?: Accou
           <p className="text-sm text-secondary font-medium mb-6 max-w-sm">
             Upgrade to Elite to unlock 10,000-iteration Risk of Ruin simulations based on your unique edge.
           </p>
-          <Link href="/pricing" className="bg-[#a855f7] hover:bg-purple-500 text-white px-6 py-2 rounded-lg font-bold transition-colors">
+          <Link href="/pricing" className="bg-blue-600 hover:bg-blue-500 text-white px-6 py-2 rounded-lg font-bold transition-colors">
             Upgrade to Elite
           </Link>
         </div>

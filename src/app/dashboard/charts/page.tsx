@@ -131,23 +131,23 @@ function ChartsContent() {
   const isDomestic = activeWorkspace === "DOMESTIC";
 
   return (
-    <div className={`space-y-4 animate-in fade-in font-sans ${isFullscreen ? "fixed inset-0 z-50 bg-[#090d16] p-4 flex flex-col h-screen" : ""}`}>
+    <div className={`space-y-4 animate-in fade-in font-sans ${isFullscreen ? "fixed inset-0 z-50 bg-base p-4 flex flex-col h-screen" : ""}`}>
       
       {/* Domestic Notice Banner (If opened in Domestic workspace) */}
       {isDomestic && (
-        <div className="bg-amber-950/20 border border-amber-900/40 text-amber-200 px-4 py-3 rounded-lg flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs">
+        <div className="bg-amber-500/10 border border-amber-500/30 text-amber-800 dark:text-amber-200 px-4 py-3 rounded-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs">
           <div className="flex items-center gap-2.5">
-            <i className="las la-info-circle text-lg text-amber-400"></i>
+            <i className="las la-info-circle text-lg text-amber-500 shrink-0"></i>
             <div>
               <span className="font-semibold">TradingView Live Charts are exclusive to Global Markets</span>
-              <p className="text-amber-400/70 text-[11px] mt-0.5">Switch to Global Workspace to analyze Forex, Metals, Indices, and Crypto.</p>
+              <p className="text-amber-700/80 dark:text-amber-400/70 text-[11px] mt-0.5">Switch to Global Workspace to analyze Forex, Metals, Indices, and Crypto.</p>
             </div>
           </div>
           <Button 
             size="sm" 
             variant="outline"
             onClick={() => setWorkspace("GLOBAL")}
-            className="border-amber-700/50 text-amber-200 hover:bg-amber-900/30 whitespace-nowrap h-8 text-xs font-mono"
+            className="border-amber-500/40 text-amber-700 dark:text-amber-200 hover:bg-amber-500/10 whitespace-nowrap h-8 text-xs font-mono"
           >
             Switch to Global
           </Button>
@@ -155,17 +155,17 @@ function ChartsContent() {
       )}
 
       {/* Primary Toolbar */}
-      <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-3 bg-[#0c121e] border border-slate-800 p-3 rounded-lg">
+      <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-3 bg-surface border border-default p-3 rounded-xl shadow-sm">
         {/* Left: View Mode Toggle */}
         <div className="flex items-center gap-3">
-          <div className="flex items-center border border-slate-800 rounded bg-[#090d16] p-0.5">
+          <div className="flex items-center border border-default rounded-lg bg-base p-0.5">
             <button
               type="button"
               onClick={() => setActiveTab("live")}
-              className={`px-3 py-1.5 text-xs font-mono rounded transition-colors ${
+              className={`px-3 py-1.5 text-xs font-mono rounded-md transition-colors ${
                 activeTab === "live"
-                  ? "bg-slate-700 text-slate-100 font-semibold"
-                  : "text-slate-400 hover:text-slate-200"
+                  ? "bg-elevated text-primary font-semibold shadow-sm"
+                  : "text-secondary hover:text-primary"
               }`}
             >
               Live Market
@@ -173,22 +173,22 @@ function ChartsContent() {
             <button
               type="button"
               onClick={() => setActiveTab("replay")}
-              className={`px-3 py-1.5 text-xs font-mono rounded transition-colors flex items-center gap-1.5 ${
+              className={`px-3 py-1.5 text-xs font-mono rounded-md transition-colors flex items-center gap-1.5 ${
                 activeTab === "replay"
-                  ? "bg-slate-700 text-slate-100 font-semibold"
-                  : "text-slate-400 hover:text-slate-200"
+                  ? "bg-elevated text-primary font-semibold shadow-sm"
+                  : "text-secondary hover:text-primary"
               }`}
             >
               <span>Trade Replay</span>
               {trades.length > 0 && (
-                <span className="text-[10px] px-1.5 py-0.2 rounded bg-slate-800 text-slate-300">
+                <span className="text-[10px] px-1.5 py-0.2 rounded bg-surface border border-default text-secondary">
                   {trades.length}
                 </span>
               )}
             </button>
           </div>
 
-          <span className="text-[11px] font-mono text-slate-500 hidden sm:inline">
+          <span className="text-[11px] font-mono text-muted hidden sm:inline">
             Global Markets
           </span>
         </div>
@@ -197,23 +197,23 @@ function ChartsContent() {
         {activeTab === "live" ? (
           <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
             {/* Symbol Search */}
-            <form onSubmit={handleSearchSubmit} className="flex items-center gap-1 flex-1 sm:flex-initial">
-              <div className="w-44 sm:w-48">
+            <form onSubmit={handleSearchSubmit} className="flex items-center gap-1 flex-1 sm:flex-initial min-w-[180px]">
+              <div className="flex-1 sm:w-48">
                 <Input
                   placeholder="Symbol (e.g. XAUUSD)"
                   value={searchInput}
                   onChange={(e) => setSearchInput(e.target.value)}
                   leftIcon={<i className="las la-search text-sm"></i>}
-                  className="h-8 text-xs font-mono bg-[#090d16] border-slate-800"
+                  className="h-8 text-xs font-mono bg-base border-default"
                 />
               </div>
-              <Button type="submit" size="sm" variant="outline" className="h-8 px-2.5 text-xs font-mono border-slate-800">
+              <Button type="submit" size="sm" variant="outline" className="h-8 px-2.5 text-xs font-mono border-default">
                 Load
               </Button>
             </form>
 
             {/* Timeframe Selector */}
-            <div className="flex items-center border border-slate-800 rounded bg-[#090d16] p-0.5">
+            <div className="flex items-center border border-default rounded-lg bg-base p-0.5 overflow-x-auto no-scrollbar max-w-full">
               {TIMEFRAMES.map((tf) => (
                 <button
                   key={tf.value}
@@ -221,8 +221,8 @@ function ChartsContent() {
                   onClick={() => setActiveInterval(tf.value)}
                   className={`px-2 py-1 text-[11px] font-mono font-medium rounded transition-colors ${
                     activeInterval === tf.value
-                      ? "bg-slate-700 text-slate-100 font-semibold"
-                      : "text-slate-400 hover:text-slate-200"
+                      ? "bg-elevated text-primary font-semibold shadow-sm"
+                      : "text-secondary hover:text-primary"
                   }`}
                 >
                   {tf.label}
@@ -235,7 +235,7 @@ function ChartsContent() {
               type="button"
               onClick={() => setIsFullscreen(!isFullscreen)}
               title={isFullscreen ? "Exit Fullscreen" : "Fullscreen"}
-              className="h-8 px-2.5 rounded border border-slate-800 hover:border-slate-700 text-slate-300 hover:text-white bg-[#090d16] transition-colors"
+              className="h-8 px-2.5 rounded-lg border border-default hover:border-strong text-secondary hover:text-primary bg-base transition-colors"
             >
               <i className={`las ${isFullscreen ? "la-compress" : "la-expand"} text-base`}></i>
             </button>
@@ -245,10 +245,10 @@ function ChartsContent() {
               type="button"
               onClick={() => setIsFloating(!isFloating)}
               title="Pop out into Movable Floating Window"
-              className={`h-8 px-2.5 rounded border transition-colors flex items-center gap-1.5 text-xs font-mono ${
+              className={`h-8 px-2.5 rounded-lg border transition-colors flex items-center gap-1.5 text-xs font-mono ${
                 isFloating
-                  ? "bg-slate-700 border-slate-600 text-white"
-                  : "border-slate-800 hover:border-slate-700 text-slate-300 hover:text-white bg-[#090d16]"
+                  ? "bg-elevated border-strong text-primary"
+                  : "border-default hover:border-strong text-secondary hover:text-primary bg-base"
               }`}
             >
               <i className="las la-external-link-square-alt text-sm"></i>
@@ -260,7 +260,7 @@ function ChartsContent() {
               href={`https://www.tradingview.com/chart/?symbol=${encodeURIComponent(selectedSymbol)}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="h-8 px-2.5 rounded border border-slate-800 hover:border-slate-700 text-slate-300 hover:text-white text-xs font-mono flex items-center gap-1 bg-[#090d16] transition-colors"
+              className="h-8 px-2.5 rounded-lg border border-default hover:border-strong text-secondary hover:text-primary text-xs font-mono flex items-center gap-1 bg-base transition-colors"
             >
               <i className="las la-external-link-alt text-xs"></i>
               <span className="hidden sm:inline">TradingView</span>
@@ -268,15 +268,15 @@ function ChartsContent() {
           </div>
         ) : (
           /* Replay Trade Selector Dropdown */
-          <div className="flex items-center gap-2 w-full lg:w-auto">
-            <span className="text-xs font-mono text-slate-400">Select Trade:</span>
+          <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
+            <span className="text-xs font-mono text-secondary">Select Trade:</span>
             <select
               value={selectedTrade?.id || ""}
               onChange={(e) => {
                 const found = trades.find(t => t.id === e.target.value);
                 if (found) setSelectedTrade(found);
               }}
-              className="h-8 px-2.5 text-xs font-mono bg-[#090d16] border border-slate-800 rounded text-slate-200 focus:outline-none focus:border-slate-700 max-w-xs"
+              className="h-8 px-2.5 text-xs font-mono bg-base border border-default rounded-lg text-primary focus:outline-none focus:border-blue-500 flex-1 sm:flex-initial sm:max-w-xs"
             >
               {trades.length === 0 ? (
                 <option value="">No global trades recorded</option>
@@ -299,7 +299,7 @@ function ChartsContent() {
               type="button"
               onClick={() => setIsFullscreen(!isFullscreen)}
               title={isFullscreen ? "Exit Fullscreen" : "Fullscreen"}
-              className="h-8 px-2.5 rounded border border-slate-800 hover:border-slate-700 text-slate-300 hover:text-white bg-[#090d16] transition-colors"
+              className="h-8 px-2.5 rounded-lg border border-default hover:border-strong text-secondary hover:text-primary bg-base transition-colors"
             >
               <i className={`las ${isFullscreen ? "la-compress" : "la-expand"} text-base`}></i>
             </button>
@@ -309,10 +309,10 @@ function ChartsContent() {
               type="button"
               onClick={() => setIsFloating(!isFloating)}
               title="Pop out into Movable Floating Window"
-              className={`h-8 px-2.5 rounded border transition-colors flex items-center gap-1.5 text-xs font-mono ${
+              className={`h-8 px-2.5 rounded-lg border transition-colors flex items-center gap-1.5 text-xs font-mono ${
                 isFloating
-                  ? "bg-slate-700 border-slate-600 text-white"
-                  : "border-slate-800 hover:border-slate-700 text-slate-300 hover:text-white bg-[#090d16]"
+                  ? "bg-elevated border-strong text-primary"
+                  : "border-default hover:border-strong text-secondary hover:text-primary bg-base"
               }`}
             >
               <i className="las la-external-link-square-alt text-sm"></i>
@@ -327,16 +327,16 @@ function ChartsContent() {
         <div className="space-y-3">
           {/* Watchlist Categories & Quick Pills */}
           <div className="space-y-2">
-            <div className="flex items-center gap-1.5 border-b border-slate-800 pb-2 overflow-x-auto no-scrollbar">
+            <div className="flex items-center gap-1.5 border-b border-default pb-2 overflow-x-auto no-scrollbar">
               {GLOBAL_WATCHLIST_GROUPS.map((group, idx) => (
                 <button
                   key={group.name}
                   type="button"
                   onClick={() => setActiveCategory(idx)}
-                  className={`flex items-center gap-1.5 px-3 py-1 rounded text-xs font-mono transition-colors whitespace-nowrap ${
+                  className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-mono transition-colors whitespace-nowrap ${
                     activeCategory === idx
-                      ? "bg-slate-800 text-slate-100 font-semibold border border-slate-700"
-                      : "bg-[#090d16] text-slate-400 hover:text-slate-200 border border-slate-800"
+                      ? "bg-elevated text-primary font-semibold border border-strong"
+                      : "bg-surface text-secondary hover:text-primary border border-default"
                   }`}
                 >
                   <i className={`${group.icon} text-sm`}></i>
@@ -353,10 +353,10 @@ function ChartsContent() {
                     key={item.tvSymbol}
                     type="button"
                     onClick={() => handleSelectSymbol(item.tvSymbol)}
-                    className={`px-2.5 py-1 rounded text-xs font-mono transition-colors flex items-center gap-1.5 whitespace-nowrap border ${
+                    className={`px-2.5 py-1 rounded-lg text-xs font-mono transition-colors flex items-center gap-1.5 whitespace-nowrap border ${
                       isSelected
-                        ? "bg-slate-800 border-slate-600 text-slate-100 font-semibold"
-                        : "bg-[#090d16] hover:bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200"
+                        ? "bg-elevated border-strong text-primary font-semibold"
+                        : "bg-surface hover:bg-elevated border-default text-secondary hover:text-primary"
                     }`}
                   >
                     <span>{item.label}</span>
@@ -368,22 +368,22 @@ function ChartsContent() {
 
           {/* Main Chart Container */}
           {isFloating ? (
-            <div className="h-64 flex flex-col items-center justify-center border border-slate-800 rounded-lg bg-[#090d16] text-xs font-mono text-slate-400 gap-2.5 p-6 text-center">
-              <i className="las la-window-restore text-3xl text-slate-500"></i>
+            <div className="h-64 flex flex-col items-center justify-center border border-default rounded-xl bg-surface text-xs font-mono text-secondary gap-2.5 p-6 text-center">
+              <i className="las la-window-restore text-3xl text-muted"></i>
               <div>
-                <p className="font-semibold text-slate-300">Chart is active in Movable Floating Window</p>
-                <p className="text-slate-500 text-[11px] mt-0.5">You can drag, resize, minimize, or move the window anywhere on your screen.</p>
+                <p className="font-semibold text-primary">Chart is active in Movable Floating Window</p>
+                <p className="text-secondary text-[11px] mt-0.5">You can drag, resize, minimize, or move the window anywhere on your screen.</p>
               </div>
               <button
                 type="button"
                 onClick={() => setIsFloating(false)}
-                className="mt-1 px-3 py-1 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded text-xs transition-colors border border-slate-700 font-mono"
+                className="mt-1 px-3 py-1.5 bg-elevated hover:bg-base text-primary rounded-lg text-xs transition-colors border border-default font-mono"
               >
                 Dock Chart Back In
               </button>
             </div>
           ) : (
-            <div className={`w-full ${isFullscreen ? "flex-1 min-h-0" : "h-[640px]"}`}>
+            <div className={`w-full ${isFullscreen ? "flex-1 min-h-0" : "h-[420px] sm:h-[540px] lg:h-[640px]"}`}>
               <TradingViewWidget
                 key={`${selectedSymbol}-${activeInterval}`}
                 symbol={selectedSymbol}
@@ -393,7 +393,7 @@ function ChartsContent() {
                 hideSideToolbar={false}
                 details={true}
                 calendar={false}
-                className="border-slate-800"
+                className="border-default"
               />
             </div>
           )}
@@ -404,7 +404,7 @@ function ChartsContent() {
       {activeTab === "replay" && (
         <div className="space-y-4">
           {loadingTrades ? (
-            <div className="min-h-[400px] flex items-center justify-center border border-slate-800 rounded-lg bg-[#090d16]">
+            <div className="min-h-[360px] sm:min-h-[400px] flex items-center justify-center border border-default rounded-xl bg-surface">
               <LoadingSpinner />
             </div>
           ) : selectedTrade ? (
@@ -412,14 +412,14 @@ function ChartsContent() {
               <TradeExecutionChart
                 trade={selectedTrade}
                 currency={(selectedTrade as any).currency === "INR" ? "INR" : "USD"}
-                height={isFullscreen ? 560 : 540}
+                height={isFullscreen ? 560 : 480}
               />
             </div>
           ) : (
-            <div className="min-h-[400px] flex flex-col items-center justify-center border border-slate-800 rounded-lg bg-[#090d16] p-8 text-center text-slate-400 font-mono text-xs">
-              <i className="las la-book-open text-3xl mb-2 text-slate-600"></i>
-              <p className="font-semibold text-slate-300">No Global Trades Found</p>
-              <p className="mt-1 text-slate-500 max-w-sm">Execute or import global trades in your journal to inspect historical execution timing, price markers, and SL/TP lines.</p>
+            <div className="min-h-[360px] sm:min-h-[400px] flex flex-col items-center justify-center border border-default rounded-xl bg-surface p-6 sm:p-8 text-center text-secondary font-mono text-xs">
+              <i className="las la-book-open text-3xl mb-2 text-muted"></i>
+              <p className="font-semibold text-primary">No Global Trades Found</p>
+              <p className="mt-1 text-secondary max-w-sm">Execute or import global trades in your journal to inspect historical execution timing, price markers, and SL/TP lines.</p>
             </div>
           )}
         </div>

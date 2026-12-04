@@ -110,8 +110,7 @@ export default function UserAccountsPage() {
           <Button 
             onClick={() => {
               if (hasReachedLimit) {
-                toast.error(`You've reached your limit of ${maxAccounts} account${maxAccounts > 1 ? 's' : ''} on the ${tier || 'Free'} plan. Upgrade to add more!`, {
-                  icon: '🔒',
+                toast.error(`You've reached your limit of ${maxAccounts} account${maxAccounts > 1 ? 's' : ''} on the ${tier || 'Free'} plan. Upgrade to add more.`, {
                   duration: 4000
                 });
               } else {

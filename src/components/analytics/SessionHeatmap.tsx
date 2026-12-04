@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useMemo } from 'react';
 import { TradeDoc } from '@/lib/firebase/schema';
@@ -84,7 +84,7 @@ export const SessionHeatmap: React.FC<{ trades: TradeDoc[], isDomestic?: boolean
           <p className="text-sm text-secondary font-medium mb-6 max-w-sm">
             Upgrade to Elite to auto-detect your most profitable trading hours and days using institutional heatmaps.
           </p>
-          <Link href="/pricing" className="bg-[#a855f7] hover:bg-purple-500 text-white px-6 py-2 rounded-lg font-bold transition-colors">
+          <Link href="/pricing" className="bg-blue-600 hover:bg-blue-500 text-white px-6 py-2 rounded-lg font-bold transition-colors">
             Upgrade to Elite
           </Link>
         </div>

@@ -94,9 +94,9 @@ export function Tier1Free({ accountBalance, currencySymbol }: Props) {
         <div className="space-y-6">
           {/* Static Risk Display */}
           <Card className="border-default shadow-sm h-min">
-            <CardContent className="p-6 text-center">
+            <CardContent className="p-4 sm:p-6 text-center">
               <h4 className="text-sm font-bold text-secondary uppercase tracking-widest mb-2">Absolute Cash at Risk</h4>
-              <p className="text-5xl font-black text-danger">-{currencySymbol}{riskAmount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</p>
+              <p className="text-3xl sm:text-5xl font-black text-danger">-{currencySymbol}{riskAmount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</p>
               <p className="text-xs text-secondary mt-2">Based on your {riskPercent}% input parameters.</p>
             </CardContent>
           </Card>
@@ -106,7 +106,7 @@ export function Tier1Free({ accountBalance, currencySymbol }: Props) {
             <CardHeader className="py-4 border-b border-subtle">
               <CardTitle className="text-sm uppercase tracking-widest">Mathematical Recovery</CardTitle>
             </CardHeader>
-            <CardContent className="p-0">
+            <CardContent className="p-0 overflow-x-auto">
               <table className="w-full text-sm text-left">
                 <thead className="bg-elevated/50 text-secondary border-b border-subtle">
                   <tr>

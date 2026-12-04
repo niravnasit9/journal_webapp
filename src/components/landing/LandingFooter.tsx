@@ -3,11 +3,11 @@ import Link from "next/link";
 export default function LandingFooter() {
   return (
     <footer className="bg-white dark:bg-base border-t border-slate-200 dark:border-white/10 pt-16 pb-8 transition-colors duration-300">
-      <div className="max-w-7xl mx-auto px-6">
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-12 mb-12">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6">
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-8 sm:gap-12 mb-12">
           <div className="col-span-1 md:col-span-2">
             <div className="flex items-center gap-2 mb-4">
-              <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-500 flex items-center justify-center">
+              <div className="w-8 h-8 rounded-xl bg-blue-600 flex items-center justify-center">
                 <i className="las la-chart-line text-white text-xl"></i>
               </div>
               <span className="text-xl font-bold text-slate-900 dark:text-white">

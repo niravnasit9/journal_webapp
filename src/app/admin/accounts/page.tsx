@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useState, useEffect } from "react";
 import { collection, query, getDocs, deleteDoc, doc, where } from "firebase/firestore";
@@ -135,13 +135,13 @@ export default function AdminAccountsPage() {
           <div className="text-3xl font-bold text-primary">{totalAccounts}</div>
         </div>
         
-        <div className="premium-card p-6 shadow-xl relative overflow-hidden group border-amber-500/20 shadow-[0_0_15px_rgba(245,158,11,0.05)]">
+        <div className="premium-card p-6 shadow-xl relative overflow-hidden group border-amber-500/20 shadow-sm">
           <div className="absolute top-0 left-0 w-full h-1 bg-amber-500"></div>
           <div className="text-xs font-bold text-amber-400 uppercase tracking-widest mb-1">Active Funded Accounts</div>
           <div className="text-3xl font-bold text-primary">{activeFunded}</div>
         </div>
         
-        <div className="premium-card p-6 shadow-xl relative overflow-hidden group border-blue-500/20 shadow-[0_0_15px_rgba(59,130,246,0.05)]">
+        <div className="premium-card p-6 shadow-xl relative overflow-hidden group border-blue-500/20 shadow-sm">
           <div className="absolute top-0 left-0 w-full h-1 bg-blue-500"></div>
           <div className="text-xs font-bold text-blue-400 uppercase tracking-widest mb-1">Active Challenge Accounts</div>
           <div className="text-3xl font-bold text-primary">{activeChallenge}</div>

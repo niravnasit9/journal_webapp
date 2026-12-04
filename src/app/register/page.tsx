@@ -129,21 +129,17 @@ export default function RegisterPage() {
 
   return (
     <div className="min-h-screen flex flex-col items-center justify-center bg-[#fafafa] dark:bg-[#0a0f1c] text-gray-900 dark:text-white relative overflow-hidden font-sans transition-colors duration-500 px-4 py-10">
-      {/* Background glow */}
-      <div className="absolute top-[-20%] right-[-10%] w-[50vw] h-[50vw] bg-indigo-600/5 dark:bg-indigo-600/10 rounded-full blur-[120px] pointer-events-none" />
-      <div className="absolute bottom-[-20%] left-[-10%] w-[50vw] h-[50vw] bg-amber-400/5 dark:bg-amber-400/5 rounded-full blur-[120px] pointer-events-none" />
-
       {/* Brand */}
       <div className="mb-8 relative z-10 flex items-center gap-3">
         <div className="w-12 h-12 rounded-xl bg-gray-900 dark:bg-white flex items-center justify-center shadow-xl">
-          <i className="las la-chart-bar text-2xl text-primary dark:text-gray-900"></i>
+          <i className="las la-chart-bar text-2xl text-white dark:text-gray-900"></i>
         </div>
         <h1 className="text-2xl font-black tracking-tighter">
-          Profit<span className="text-indigo-600 dark:text-indigo-400">Pulse</span>
+          Profit<span className="text-blue-600 dark:text-blue-400">Pulse</span>
         </h1>
       </div>
 
-      <div className="bg-white/90 dark:bg-[#111318]/90 backdrop-blur-2xl p-8 sm:p-10 rounded-[2.5rem] shadow-[0_20px_60px_rgba(0,0,0,0.06)] dark:shadow-[0_20px_60px_rgba(0,0,0,0.4)] w-full max-w-[440px] border border-gray-100 dark:border-slate-800/50 relative z-10">
+      <div className="bg-white/90 dark:bg-[#111318]/90 backdrop-blur-2xl p-6 sm:p-10 rounded-[2.5rem] shadow-[0_20px_60px_rgba(0,0,0,0.06)] dark:shadow-[0_20px_60px_rgba(0,0,0,0.4)] w-full max-w-[440px] border border-gray-100 dark:border-slate-800/50 relative z-10">
 
         <div className="text-center mb-8">
           <h2 className="text-3xl font-black mb-2 text-gray-900 dark:text-primary tracking-tight">Create Account</h2>
@@ -162,13 +158,13 @@ export default function RegisterPage() {
           <div className="space-y-1.5">
             <label className="block text-[11px] font-black text-secondary dark:text-slate-500 uppercase tracking-widest pl-1">Full Name</label>
             <div className="relative group">
-              <i className="las la-user absolute left-4 top-1/2 -translate-y-1/2 text-xl text-secondary dark:text-slate-500 group-focus-within:text-indigo-500 transition-colors pointer-events-none"></i>
+              <i className="las la-user absolute left-4 top-1/2 -translate-y-1/2 text-xl text-secondary dark:text-slate-500 group-focus-within:text-blue-500 transition-colors pointer-events-none"></i>
               <input
                 id="register-name"
                 type="text"
                 value={name}
                 onChange={(e) => { setName(e.target.value); setFieldErrors(p => ({ ...p, name: "" })); }}
-                className={`w-full bg-gray-50 dark:bg-[#16181d] border rounded-2xl pl-12 pr-4 py-4 focus:outline-none focus:ring-4 text-gray-900 dark:text-white transition-all font-semibold placeholder:text-secondary dark:placeholder:text-slate-600 ${fieldErrors.name ? "border-rose-400 focus:border-rose-400 focus:ring-rose-500/10" : "border-gray-200 dark:border-slate-700/50 focus:border-indigo-500 focus:ring-indigo-500/10"}`}
+                className={`w-full bg-gray-50 dark:bg-[#16181d] border rounded-2xl pl-12 pr-4 py-4 focus:outline-none focus:ring-4 text-gray-900 dark:text-white transition-all font-semibold placeholder:text-secondary dark:placeholder:text-slate-600 ${fieldErrors.name ? "border-rose-400 focus:border-rose-400 focus:ring-rose-500/10" : "border-gray-200 dark:border-slate-700/50 focus:border-blue-500 focus:ring-blue-500/10"}`}
                 placeholder="John Doe"
                 autoComplete="name"
               />
@@ -180,13 +176,13 @@ export default function RegisterPage() {
           <div className="space-y-1.5">
             <label className="block text-[11px] font-black text-secondary dark:text-slate-500 uppercase tracking-widest pl-1">Email Address</label>
             <div className="relative group">
-              <i className="las la-envelope absolute left-4 top-1/2 -translate-y-1/2 text-xl text-secondary dark:text-slate-500 group-focus-within:text-indigo-500 transition-colors pointer-events-none"></i>
+              <i className="las la-envelope absolute left-4 top-1/2 -translate-y-1/2 text-xl text-secondary dark:text-slate-500 group-focus-within:text-blue-500 transition-colors pointer-events-none"></i>
               <input
                 id="register-email"
                 type="email"
                 value={email}
                 onChange={(e) => { setEmail(e.target.value); setFieldErrors(p => ({ ...p, email: "" })); }}
-                className={`w-full bg-gray-50 dark:bg-[#16181d] border rounded-2xl pl-12 pr-4 py-4 focus:outline-none focus:ring-4 text-gray-900 dark:text-white transition-all font-semibold placeholder:text-secondary dark:placeholder:text-slate-600 ${fieldErrors.email ? "border-rose-400 focus:border-rose-400 focus:ring-rose-500/10" : "border-gray-200 dark:border-slate-700/50 focus:border-indigo-500 focus:ring-indigo-500/10"}`}
+                className={`w-full bg-gray-50 dark:bg-[#16181d] border rounded-2xl pl-12 pr-4 py-4 focus:outline-none focus:ring-4 text-gray-900 dark:text-white transition-all font-semibold placeholder:text-secondary dark:placeholder:text-slate-600 ${fieldErrors.email ? "border-rose-400 focus:border-rose-400 focus:ring-rose-500/10" : "border-gray-200 dark:border-slate-700/50 focus:border-blue-500 focus:ring-blue-500/10"}`}
                 placeholder="you@example.com"
                 autoComplete="email"
               />
@@ -198,20 +194,20 @@ export default function RegisterPage() {
           <div className="space-y-1.5">
             <label className="block text-[11px] font-black text-secondary dark:text-slate-500 uppercase tracking-widest pl-1">Password</label>
             <div className="relative group">
-              <i className="las la-lock absolute left-4 top-1/2 -translate-y-1/2 text-xl text-secondary dark:text-slate-500 group-focus-within:text-indigo-500 transition-colors pointer-events-none"></i>
+              <i className="las la-lock absolute left-4 top-1/2 -translate-y-1/2 text-xl text-secondary dark:text-slate-500 group-focus-within:text-blue-500 transition-colors pointer-events-none"></i>
               <input
                 id="register-password"
                 type={showPassword ? "text" : "password"}
                 value={password}
                 onChange={(e) => { setPassword(e.target.value); setFieldErrors(p => ({ ...p, password: "" })); }}
-                className={`w-full bg-gray-50 dark:bg-[#16181d] border rounded-2xl pl-12 pr-12 py-4 focus:outline-none focus:ring-4 text-gray-900 dark:text-white transition-all font-semibold placeholder:text-secondary dark:placeholder:text-slate-600 ${fieldErrors.password ? "border-rose-400 focus:border-rose-400 focus:ring-rose-500/10" : "border-gray-200 dark:border-slate-700/50 focus:border-indigo-500 focus:ring-indigo-500/10"}`}
+                className={`w-full bg-gray-50 dark:bg-[#16181d] border rounded-2xl pl-12 pr-12 py-4 focus:outline-none focus:ring-4 text-gray-900 dark:text-white transition-all font-semibold placeholder:text-secondary dark:placeholder:text-slate-600 ${fieldErrors.password ? "border-rose-400 focus:border-rose-400 focus:ring-rose-500/10" : "border-gray-200 dark:border-slate-700/50 focus:border-blue-500 focus:ring-blue-500/10"}`}
                 placeholder="Min 8 characters"
                 autoComplete="new-password"
               />
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-4 top-1/2 -translate-y-1/2 text-secondary dark:text-slate-500 hover:text-indigo-500 transition-colors"
+                className="absolute right-4 top-1/2 -translate-y-1/2 text-secondary dark:text-slate-500 hover:text-blue-500 transition-colors"
                 aria-label={showPassword ? "Hide password" : "Show password"}
               >
                 <i className={`las ${showPassword ? "la-eye-slash" : "la-eye"} text-xl`}></i>
@@ -240,20 +236,20 @@ export default function RegisterPage() {
           <div className="space-y-1.5">
             <label className="block text-[11px] font-black text-secondary dark:text-slate-500 uppercase tracking-widest pl-1">Confirm Password</label>
             <div className="relative group">
-              <i className="las la-shield-alt absolute left-4 top-1/2 -translate-y-1/2 text-xl text-secondary dark:text-slate-500 group-focus-within:text-indigo-500 transition-colors pointer-events-none"></i>
+              <i className="las la-shield-alt absolute left-4 top-1/2 -translate-y-1/2 text-xl text-secondary dark:text-slate-500 group-focus-within:text-blue-500 transition-colors pointer-events-none"></i>
               <input
                 id="register-confirm-password"
                 type={showConfirmPassword ? "text" : "password"}
                 value={confirmPassword}
                 onChange={(e) => { setConfirmPassword(e.target.value); setFieldErrors(p => ({ ...p, confirmPassword: "" })); }}
-                className={`w-full bg-gray-50 dark:bg-[#16181d] border rounded-2xl pl-12 pr-12 py-4 focus:outline-none focus:ring-4 text-gray-900 dark:text-white transition-all font-semibold placeholder:text-secondary dark:placeholder:text-slate-600 ${fieldErrors.confirmPassword ? "border-rose-400 focus:border-rose-400 focus:ring-rose-500/10" : "border-gray-200 dark:border-slate-700/50 focus:border-indigo-500 focus:ring-indigo-500/10"}`}
+                className={`w-full bg-gray-50 dark:bg-[#16181d] border rounded-2xl pl-12 pr-12 py-4 focus:outline-none focus:ring-4 text-gray-900 dark:text-white transition-all font-semibold placeholder:text-secondary dark:placeholder:text-slate-600 ${fieldErrors.confirmPassword ? "border-rose-400 focus:border-rose-400 focus:ring-rose-500/10" : "border-gray-200 dark:border-slate-700/50 focus:border-blue-500 focus:ring-blue-500/10"}`}
                 placeholder="Re-enter password"
                 autoComplete="new-password"
               />
               <button
                 type="button"
                 onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                className="absolute right-4 top-1/2 -translate-y-1/2 text-secondary dark:text-slate-500 hover:text-indigo-500 transition-colors"
+                className="absolute right-4 top-1/2 -translate-y-1/2 text-secondary dark:text-slate-500 hover:text-blue-500 transition-colors"
                 aria-label={showConfirmPassword ? "Hide password" : "Show password"}
               >
                 <i className={`las ${showConfirmPassword ? "la-eye-slash" : "la-eye"} text-xl`}></i>
@@ -266,7 +262,7 @@ export default function RegisterPage() {
             type="submit"
             id="register-submit"
             disabled={loading}
-            className="w-full bg-gray-900 hover:bg-gray-800 dark:bg-white dark:hover:bg-gray-100 text-primary dark:text-gray-900 font-black py-4 px-4 rounded-2xl shadow-xl hover:shadow-2xl hover:-translate-y-0.5 transition-all disabled:opacity-50 disabled:cursor-not-allowed mt-2 flex items-center justify-center gap-2"
+            className="w-full bg-gray-900 hover:bg-gray-800 dark:bg-white dark:hover:bg-gray-100 text-white dark:text-gray-900 font-black py-4 px-4 rounded-2xl shadow-xl hover:shadow-2xl hover:-translate-y-0.5 transition-all disabled:opacity-50 disabled:cursor-not-allowed mt-2 flex items-center justify-center gap-2"
           >
             {loading ? (
               <><i className="las la-spinner la-spin text-xl"></i> Creating Account...</>
@@ -278,7 +274,7 @@ export default function RegisterPage() {
 
         <div className="mt-8 text-center text-sm font-semibold text-muted dark:text-slate-400">
           Already have an account?{" "}
-          <Link href="/login" className="text-gray-900 dark:text-primary hover:text-indigo-600 dark:hover:text-indigo-400 font-black transition-colors underline decoration-2 underline-offset-4 decoration-indigo-500/30 hover:decoration-indigo-500">
+          <Link href="/login" className="text-gray-900 dark:text-primary hover:text-blue-600 dark:hover:text-blue-400 font-black transition-colors underline decoration-2 underline-offset-4 decoration-blue-500/30 hover:decoration-blue-500">
             Sign in
           </Link>
         </div>

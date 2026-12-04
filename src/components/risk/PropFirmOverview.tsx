@@ -117,7 +117,7 @@ export const PropFirmOverview: React.FC<{ account: AccountDoc, trades: TradeDoc[
           <div className="mt-4 flex items-center justify-between text-sm">
             <span className="text-secondary">Projected Completion:</span>
             <span className="font-bold text-primary">
-              {netGain >= targetGoal ? "Target Hit! 🎉" : (projectedDays ? `~${projectedDays} Trading Days` : "Need more data")}
+              {netGain >= targetGoal ? "Target Hit" : (projectedDays ? `~${projectedDays} Trading Days` : "Need more data")}
             </span>
           </div>
         </div>

@@ -18,7 +18,7 @@ export default function AdminSystemHealthPage() {
 
   const runDiagnostics = () => {
     setIsPinging(true);
-    toast("Running diagnostics...", { icon: '🔍' });
+    toast("Running diagnostics...");
     
     // Simulate ping delay
     setTimeout(() => {
@@ -65,13 +65,13 @@ export default function AdminSystemHealthPage() {
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
         
         {/* Node: Firestore */}
-        <div className="premium-card p-6 relative overflow-hidden group">
+        <div className="premium-card p-4 sm:p-6 relative overflow-hidden group">
           <div className="flex justify-between items-start mb-4">
             <div className="w-10 h-10 rounded-xl bg-orange-500/10 border border-orange-500/20 flex items-center justify-center text-orange-500 text-xl">
               <i className="las la-database"></i>
             </div>
             <div className="flex items-center gap-2">
-              <div className={`w-3 h-3 rounded-full ${getStatusColor(nodes.firestore.status)} shadow-[0_0_10px_currentColor] animate-pulse`}></div>
+              <div className={`w-2.5 h-2.5 rounded-full ${getStatusColor(nodes.firestore.status)} animate-pulse`}></div>
               <span className="text-[10px] font-bold text-secondary uppercase tracking-widest">{nodes.firestore.status}</span>
             </div>
           </div>
@@ -79,18 +79,18 @@ export default function AdminSystemHealthPage() {
           <p className="text-xs text-muted mt-1 mb-4">Primary database cluster</p>
           <div className="premium-inner-box p-3 flex justify-between items-center">
             <span className="text-[10px] font-bold text-muted uppercase tracking-widest">Latency</span>
-            <span className="font-mono text-emerald-400 font-bold text-sm">{nodes.firestore.latency}</span>
+            <span className="font-mono text-emerald-600 dark:text-emerald-400 font-bold text-sm">{nodes.firestore.latency}</span>
           </div>
         </div>
 
         {/* Node: Auth */}
-        <div className="premium-card p-6 relative overflow-hidden group">
+        <div className="premium-card p-4 sm:p-6 relative overflow-hidden group">
           <div className="flex justify-between items-start mb-4">
             <div className="w-10 h-10 rounded-xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-500 text-xl">
               <i className="las la-fingerprint"></i>
             </div>
             <div className="flex items-center gap-2">
-              <div className={`w-3 h-3 rounded-full ${getStatusColor(nodes.auth.status)} shadow-[0_0_10px_currentColor] animate-pulse`}></div>
+              <div className={`w-2.5 h-2.5 rounded-full ${getStatusColor(nodes.auth.status)} animate-pulse`}></div>
               <span className="text-[10px] font-bold text-secondary uppercase tracking-widest">{nodes.auth.status}</span>
             </div>
           </div>
@@ -98,18 +98,18 @@ export default function AdminSystemHealthPage() {
           <p className="text-xs text-muted mt-1 mb-4">Token issuance & JWT verification</p>
           <div className="premium-inner-box p-3 flex justify-between items-center">
             <span className="text-[10px] font-bold text-muted uppercase tracking-widest">Latency</span>
-            <span className="font-mono text-emerald-400 font-bold text-sm">{nodes.auth.latency}</span>
+            <span className="font-mono text-emerald-600 dark:text-emerald-400 font-bold text-sm">{nodes.auth.latency}</span>
           </div>
         </div>
 
         {/* Node: Vision API */}
-        <div className="premium-card p-6 relative overflow-hidden group">
+        <div className="premium-card p-4 sm:p-6 relative overflow-hidden group">
           <div className="flex justify-between items-start mb-4">
-            <div className="w-10 h-10 rounded-xl bg-purple-500/10 border border-purple-500/20 flex items-center justify-center text-purple-500 text-xl">
+            <div className="w-10 h-10 rounded-xl bg-teal-500/10 border border-teal-500/20 flex items-center justify-center text-teal-600 dark:text-teal-400 text-xl">
               <i className="las la-brain"></i>
             </div>
             <div className="flex items-center gap-2">
-              <div className={`w-3 h-3 rounded-full ${getStatusColor(nodes.visionAPI.status)} shadow-[0_0_10px_currentColor] animate-pulse`}></div>
+              <div className={`w-2.5 h-2.5 rounded-full ${getStatusColor(nodes.visionAPI.status)} animate-pulse`}></div>
               <span className="text-[10px] font-bold text-secondary uppercase tracking-widest">{nodes.visionAPI.status}</span>
             </div>
           </div>
@@ -117,18 +117,18 @@ export default function AdminSystemHealthPage() {
           <p className="text-xs text-muted mt-1 mb-4">Google Cloud Vision API inference</p>
           <div className="premium-inner-box p-3 flex justify-between items-center">
             <span className="text-[10px] font-bold text-muted uppercase tracking-widest">Latency</span>
-            <span className={`font-mono font-bold text-sm ${nodes.visionAPI.status === 'degraded' ? 'text-amber-400' : 'text-emerald-400'}`}>{nodes.visionAPI.latency}</span>
+            <span className={`font-mono font-bold text-sm ${nodes.visionAPI.status === 'degraded' ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400'}`}>{nodes.visionAPI.latency}</span>
           </div>
         </div>
 
         {/* Node: Crypto Webhook */}
-        <div className="premium-card p-6 relative overflow-hidden group">
+        <div className="premium-card p-4 sm:p-6 relative overflow-hidden group">
           <div className="flex justify-between items-start mb-4">
             <div className="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-500 text-xl">
               <i className="lab la-bitcoin"></i>
             </div>
             <div className="flex items-center gap-2">
-              <div className={`w-3 h-3 rounded-full ${getStatusColor(nodes.cryptoWebhook.status)} shadow-[0_0_10px_currentColor] animate-pulse`}></div>
+              <div className={`w-2.5 h-2.5 rounded-full ${getStatusColor(nodes.cryptoWebhook.status)} animate-pulse`}></div>
               <span className="text-[10px] font-bold text-secondary uppercase tracking-widest">{nodes.cryptoWebhook.status}</span>
             </div>
           </div>
@@ -136,7 +136,7 @@ export default function AdminSystemHealthPage() {
           <p className="text-xs text-muted mt-1 mb-4">USDT network confirmation listeners</p>
           <div className="premium-inner-box p-3 flex justify-between items-center">
             <span className="text-[10px] font-bold text-muted uppercase tracking-widest">Latency</span>
-            <span className="font-mono text-emerald-400 font-bold text-sm">{nodes.cryptoWebhook.latency}</span>
+            <span className="font-mono text-emerald-600 dark:text-emerald-400 font-bold text-sm">{nodes.cryptoWebhook.latency}</span>
           </div>
         </div>
 

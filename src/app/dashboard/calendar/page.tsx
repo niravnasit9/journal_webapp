@@ -42,19 +42,33 @@ const CustomEconomicNews = () => {
 
   const getImpactIcon = (impact: string) => {
     const imp = String(impact || "").toLowerCase().trim();
-    if (imp.includes("high") || imp === "3") return <span className="text-red-500 text-lg tracking-widest">★★★</span>;
-    if (imp.includes("medium") || imp === "2") return <span className="text-yellow-500 text-lg tracking-widest">★★<span className="text-gray-300 dark:text-gray-600">★</span></span>;
-    if (imp.includes("low") || imp === "1") return <span className="text-emerald-500 text-lg tracking-widest">★<span className="text-gray-300 dark:text-gray-600">★★</span></span>;
-    return <span className="text-gray-300 dark:text-gray-600 text-lg tracking-widest">-</span>;
+    if (imp.includes("high") || imp === "3") {
+      return (
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20">
+          High
+        </span>
+      );
+    }
+    if (imp.includes("medium") || imp === "2") {
+      return (
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
+          Medium
+        </span>
+      );
+    }
+    if (imp.includes("low") || imp === "1") {
+      return (
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+          Low
+        </span>
+      );
+    }
+    return <span className="text-muted text-xs">-</span>;
   };
 
-  const getCountryFlag = (country: string) => {
-    const map: Record<string, string> = {
-      'USD': '🇺🇸', 'EUR': '🇪🇺', 'GBP': '🇬🇧', 'JPY': '🇯🇵', 
-      'AUD': '🇦🇺', 'CAD': '🇨🇦', 'CHF': '🇨🇭', 'NZD': '🇳🇿', 
-      'CNY': '🇨🇳', 'INR': '🇮🇳', 'IN': '🇮🇳'
-    };
-    return map[country] || '🌐';
+  const getCurrencyCode = (country: string, currency?: string) => {
+    const code = (currency || country || "GLB").toUpperCase();
+    return code === "IN" ? "INR" : code;
   };
 
   const formatTime = (dateString: string) => {
@@ -114,14 +128,14 @@ const CustomEconomicNews = () => {
   }
 
   if (loading) {
-    return <div className="w-full h-[300px] rounded-2xl border border-gray-200 dark:border-white/5 bg-white dark:bg-[#111318] flex items-center justify-center mt-6">
+    return <div className="w-full h-[300px] rounded-2xl border border-default bg-surface flex items-center justify-center mt-4">
       <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-500"></div>
     </div>;
   }
 
   if (error) {
-    return <div className="w-full rounded-2xl border border-red-500/20 bg-red-500/5 mt-6 p-6 text-center">
-      <p className="text-red-400 font-bold mb-2">Could not load economic calendar</p>
+    return <div className="w-full rounded-2xl border border-rose-500/20 bg-rose-500/5 mt-4 p-6 text-center">
+      <p className="text-rose-600 dark:text-rose-400 font-bold mb-2">Could not load economic calendar</p>
       <p className="text-sm text-secondary">{error}</p>
       <p className="text-xs text-muted mt-4">Please try refreshing the page in a few minutes if rate limits apply.</p>
     </div>;
@@ -129,145 +143,185 @@ const CustomEconomicNews = () => {
 
 
   return (
-    <div className="w-full mt-6 space-y-4">
+    <div className="w-full space-y-4">
       {/* Top Header Controls */}
       <div className="flex flex-col gap-4">
-        <div className="flex justify-between items-center flex-wrap gap-4">
+        <div className="flex justify-between items-center flex-wrap gap-3">
           <div className="flex flex-wrap gap-2">
             {["Yesterday", "Today", "Tomorrow", "This Week", "Next Week"].map(filter => (
               <button 
                 key={filter}
                 onClick={() => setDateFilter(filter)}
-                className={`px-4 py-1.5 rounded-full text-sm font-medium transition-colors ${
+                className={`px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-medium transition-colors ${
                   dateFilter === filter 
-                    ? "bg-blue-50 dark:bg-blue-500/10 border border-blue-500 text-blue-600 dark:text-blue-400" 
-                    : "bg-gray-100 dark:bg-white/5 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-white/10"
+                    ? "bg-blue-500/10 border border-blue-500 text-blue-600 dark:text-blue-400" 
+                    : "bg-surface border border-default text-secondary hover:text-primary hover:bg-elevated"
                 }`}
               >
                 {filter}
               </button>
             ))}
-            <button className="px-4 py-1.5 rounded-full bg-gray-100 dark:bg-white/5 text-gray-700 dark:text-gray-300 text-sm font-medium flex items-center gap-2 hover:bg-gray-200 dark:hover:bg-white/10 transition-colors opacity-50 cursor-not-allowed">
-              <i className="las la-calendar"></i> Custom dates
-            </button>
           </div>
           <button 
             onClick={() => setShowFilters(!showFilters)}
-            className="px-4 py-1.5 rounded-md border border-gray-200 dark:border-white/10 text-blue-600 dark:text-blue-400 text-sm font-bold flex items-center gap-1 hover:bg-gray-50 dark:hover:bg-white/5 transition-colors relative"
+            className="px-3.5 py-1.5 rounded-lg border border-default bg-surface text-blue-600 dark:text-blue-400 text-xs sm:text-sm font-bold flex items-center gap-1.5 hover:bg-elevated transition-colors"
           >
-            Show Filters <i className={`las la-angle-down transition-transform ${showFilters ? 'rotate-180' : ''}`}></i>
+            Filters <i className={`las la-angle-down transition-transform ${showFilters ? 'rotate-180' : ''}`}></i>
           </button>
         </div>
         
         {/* Filters Dropdown Panel */}
         {showFilters && (
-          <div className="w-full bg-white dark:bg-[#111318] border border-gray-200 dark:border-white/10 rounded-lg p-4 flex flex-wrap gap-6 shadow-lg animate-in fade-in slide-in-from-top-2">
-            <div className="flex flex-col gap-2">
-              <label className="text-xs font-bold text-gray-700 dark:text-gray-300 flex items-center gap-1">Category <i className="las la-info-circle text-secondary"></i></label>
-              <select disabled className="px-3 py-2 rounded-md border border-gray-200 dark:border-white/10 bg-gray-50 dark:bg-black text-sm text-muted w-[200px] cursor-not-allowed">
+          <div className="w-full bg-surface border border-default rounded-xl p-4 flex flex-wrap gap-4 sm:gap-6 shadow-sm animate-in fade-in slide-in-from-top-2">
+            <div className="flex flex-col gap-2 w-full sm:w-auto">
+              <label className="text-xs font-bold text-secondary flex items-center gap-1">Category <i className="las la-info-circle text-muted"></i></label>
+              <select disabled className="px-3 py-2 rounded-lg border border-default bg-base text-sm text-muted w-full sm:w-[200px] cursor-not-allowed">
                 <option>All Categories</option>
               </select>
             </div>
             
-            <div className="flex flex-col gap-2">
-              <label className="text-xs font-bold text-gray-700 dark:text-gray-300">Importance</label>
-              <div className="flex items-center gap-4 bg-gray-50 dark:bg-black px-4 py-2 rounded-md border border-gray-200 dark:border-white/10">
+            <div className="flex flex-col gap-2 w-full sm:w-auto">
+              <label className="text-xs font-bold text-secondary">Importance</label>
+              <div className="flex flex-wrap items-center gap-3 sm:gap-4 bg-base px-4 py-2 rounded-lg border border-default">
                 {["High", "Medium", "Low"].map(imp => (
                   <label key={imp} className="flex items-center gap-2 cursor-pointer group">
                     <input 
                       type="checkbox" 
-                      className="rounded border-gray-300 text-blue-500 focus:ring-blue-500" 
+                      className="rounded border-default text-blue-500 focus:ring-blue-500" 
                       checked={impacts.includes(imp)}
                       onChange={(e) => {
                         if (e.target.checked) setImpacts([...impacts, imp]);
                         else setImpacts(impacts.filter(i => i !== imp));
                       }}
                     />
-                    <span className="text-sm font-medium text-gray-700 dark:text-gray-300 group-hover:text-blue-500 transition-colors">{imp}</span>
+                    <span className="text-sm font-medium text-primary group-hover:text-blue-500 transition-colors">{imp}</span>
                   </label>
                 ))}
               </div>
             </div>
           </div>
         )}
-        
-
       </div>
 
-      {/* Table Section */}
-      <div className="w-full rounded-2xl bg-white dark:bg-[#111318] overflow-hidden">
-        <div className="overflow-x-auto pb-2">
-          <table className="w-full text-left text-sm whitespace-nowrap">
-            <thead>
-              <tr className="text-gray-900 dark:text-primary font-bold text-[13px] border-b border-gray-200 dark:border-white/5">
-                <th className="px-4 py-4 w-24">Time</th>
-                <th className="px-4 py-4 w-24">Cur.</th>
-                <th className="px-4 py-4">Event</th>
-                <th className="px-4 py-4 w-32">Imp.</th>
-                <th className="px-4 py-4 w-28">Actual</th>
-                <th className="px-4 py-4 w-28">Forecast</th>
-                <th className="px-4 py-4 w-28">Previous</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-100 dark:divide-white/5">
-            {filteredNews.length === 0 ? (
-              <tr>
-                <td colSpan={7}>
-                  <div className="w-full mt-2 p-16 flex flex-col items-center justify-center text-center">
-                    <div className="w-16 h-16 bg-blue-50 dark:bg-blue-900/20 rounded-full flex items-center justify-center mb-4">
-                      <i className="las la-globe-asia text-3xl text-blue-500"></i>
-                    </div>
-                    <p className="text-lg font-bold text-gray-900 dark:text-primary mb-2">No Events Found</p>
-                    <p className="text-sm text-muted dark:text-secondary max-w-sm">
-                      {activeWorkspace === "DOMESTIC" 
-                        ? "There are currently no major macroeconomic events scheduled for the Indian market this week." 
-                        : "There are no major global macroeconomic events that match your filters."}
-                    </p>
-                  </div>
-                </td>
-              </tr>
-            ) : filteredNews.map((n, i) => (
-              <React.Fragment key={i}>
+      {/* Empty State */}
+      {filteredNews.length === 0 ? (
+        <div className="w-full rounded-2xl bg-surface border border-default p-8 sm:p-14 flex flex-col items-center justify-center text-center shadow-sm">
+          <div className="w-14 h-14 bg-blue-500/10 border border-blue-500/20 rounded-full flex items-center justify-center mb-4">
+            <i className="las la-globe-asia text-2xl text-blue-500"></i>
+          </div>
+          <p className="text-lg font-bold text-primary mb-2">No Events Found</p>
+          <p className="text-sm text-secondary max-w-sm">
+            {activeWorkspace === "DOMESTIC" 
+              ? "There are currently no major macroeconomic events scheduled for the Indian market in this period." 
+              : "There are no major global macroeconomic events that match your filters."}
+          </p>
+        </div>
+      ) : (
+        <>
+          {/* Mobile Card Layout */}
+          <div className="sm:hidden space-y-3">
+            {filteredNews.map((n, i) => (
+              <React.Fragment key={`m-${i}`}>
                 {i === markerIndex && (
-                  <tr>
-                    <td colSpan={7} className="p-0 relative">
-                      <div className="absolute top-1/2 left-0 w-full h-[1px] bg-blue-500 -translate-y-1/2 z-0"></div>
-                      <div className="relative z-10 w-max px-2 py-0.5 ml-4 text-[10px] font-bold text-blue-500 bg-white dark:bg-[#111318] border border-blue-500 rounded">
-                        {new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit', hour12: false})}
-                      </div>
-                    </td>
-                  </tr>
+                  <div className="flex items-center gap-2 py-1">
+                    <div className="h-px flex-1 bg-blue-500/50"></div>
+                    <span className="px-2 py-0.5 text-[10px] font-bold text-blue-600 dark:text-blue-400 bg-surface border border-blue-500 rounded">
+                      Now • {new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })}
+                    </span>
+                    <div className="h-px flex-1 bg-blue-500/50"></div>
+                  </div>
                 )}
-                <tr className="hover:bg-neutral-50 dark:hover:bg-white/5 transition-colors group">
-                  <td className="px-4 py-3 font-medium text-gray-600 dark:text-secondary w-24">
-                    {formatTime(n.date)}
-                  </td>
-                  <td className="px-4 py-3 font-semibold text-gray-800 dark:text-gray-200 w-24 flex items-center gap-2">
-                    <span className="text-lg">{getCountryFlag(n.country)}</span>
-                    <span>{n.currency}</span>
-                  </td>
-                  <td className="px-4 py-3 text-gray-700 dark:text-gray-300 max-w-[300px] truncate" title={n.event}>
-                    {n.event}
-                  </td>
-                  <td className="px-4 py-3 w-32">
+                <div className="bg-surface border border-default rounded-xl p-4 space-y-3 shadow-sm">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="px-2 py-0.5 rounded bg-elevated border border-default text-[11px] font-mono font-bold text-primary">
+                        {getCurrencyCode(n.country, n.currency)}
+                      </span>
+                      <span className="text-xs font-mono text-secondary">{formatTime(n.date)}</span>
+                    </div>
                     {getImpactIcon(n.impact)}
-                  </td>
-                  <td className="px-4 py-3 font-bold text-gray-900 dark:text-primary w-28">
-                    {n.actual || ""}
-                  </td>
-                  <td className="px-4 py-3 text-muted dark:text-secondary w-28">
-                    {n.estimate || ""}
-                  </td>
-                  <td className="px-4 py-3 text-muted dark:text-secondary w-28">
-                    {n.previous || ""}
-                  </td>
-                </tr>
+                  </div>
+                  <p className="text-sm font-semibold text-primary leading-snug">{n.event}</p>
+                  <div className="grid grid-cols-3 gap-2 pt-2 border-t border-subtle text-xs">
+                    <div>
+                      <span className="block text-[10px] text-muted uppercase font-bold">Actual</span>
+                      <span className="font-mono font-bold text-primary">{n.actual || "-"}</span>
+                    </div>
+                    <div>
+                      <span className="block text-[10px] text-muted uppercase font-bold">Forecast</span>
+                      <span className="font-mono text-secondary">{n.estimate || "-"}</span>
+                    </div>
+                    <div>
+                      <span className="block text-[10px] text-muted uppercase font-bold">Previous</span>
+                      <span className="font-mono text-secondary">{n.previous || "-"}</span>
+                    </div>
+                  </div>
+                </div>
               </React.Fragment>
             ))}
-          </tbody>
-        </table>
-      </div>
-      </div>
+          </div>
+
+          {/* Desktop & Tablet Table Layout */}
+          <div className="hidden sm:block w-full rounded-2xl bg-surface border border-default overflow-hidden shadow-sm">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm whitespace-nowrap">
+                <thead>
+                  <tr className="text-primary font-bold text-xs uppercase tracking-wider border-b border-default bg-elevated/50">
+                    <th className="px-4 py-3.5 w-28">Time</th>
+                    <th className="px-4 py-3.5 w-24">Currency</th>
+                    <th className="px-4 py-3.5">Event</th>
+                    <th className="px-4 py-3.5 w-28">Impact</th>
+                    <th className="px-4 py-3.5 w-28">Actual</th>
+                    <th className="px-4 py-3.5 w-28">Forecast</th>
+                    <th className="px-4 py-3.5 w-28">Previous</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-subtle">
+                  {filteredNews.map((n, i) => (
+                    <React.Fragment key={`d-${i}`}>
+                      {i === markerIndex && (
+                        <tr>
+                          <td colSpan={7} className="p-0 relative">
+                            <div className="absolute top-1/2 left-0 w-full h-[1px] bg-blue-500 -translate-y-1/2 z-0"></div>
+                            <div className="relative z-10 w-max px-2 py-0.5 ml-4 text-[10px] font-bold text-blue-600 dark:text-blue-400 bg-surface border border-blue-500 rounded">
+                              {new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit', hour12: false})}
+                            </div>
+                          </td>
+                        </tr>
+                      )}
+                      <tr className="hover:bg-elevated/40 transition-colors group">
+                        <td className="px-4 py-3 font-mono text-xs font-medium text-secondary w-28">
+                          {formatTime(n.date)}
+                        </td>
+                        <td className="px-4 py-3 w-24">
+                          <span className="px-2 py-0.5 rounded bg-elevated border border-default text-xs font-mono font-bold text-primary">
+                            {getCurrencyCode(n.country, n.currency)}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 text-primary font-medium max-w-[320px] truncate" title={n.event}>
+                          {n.event}
+                        </td>
+                        <td className="px-4 py-3 w-28">
+                          {getImpactIcon(n.impact)}
+                        </td>
+                        <td className="px-4 py-3 font-mono font-bold text-primary w-28">
+                          {n.actual || "-"}
+                        </td>
+                        <td className="px-4 py-3 font-mono text-secondary w-28">
+                          {n.estimate || "-"}
+                        </td>
+                        <td className="px-4 py-3 font-mono text-secondary w-28">
+                          {n.previous || "-"}
+                        </td>
+                      </tr>
+                    </React.Fragment>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </>
+      )}
     </div>
   );
 };
@@ -277,7 +331,7 @@ export default function CalendarPage() {
   const isDomestic = activeWorkspace === "DOMESTIC";
 
   return (
-    <div className="space-y-8 animate-in fade-in duration-500 max-w-7xl mx-auto font-sans">
+    <div className="space-y-6 animate-in fade-in duration-500 max-w-7xl mx-auto font-sans">
       
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
@@ -291,9 +345,6 @@ export default function CalendarPage() {
               <i className="las la-unlock"></i> Free for everyone
             </span>
           </div>
-        </div>
-        <div className="w-full md:w-auto">
-          
         </div>
       </div>
       

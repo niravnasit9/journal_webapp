@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useMemo } from "react";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/Card";
@@ -100,8 +100,8 @@ export function BehavioralRiskEngine({ trades, currencySymbol }: Props) {
       <CardHeader className="border-b border-white/10 bg-black/20 py-4">
         <div className="flex justify-between items-center">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-lg bg-purple-500/20 border border-purple-500/30 flex items-center justify-center">
-              <i className="las la-brain text-xl text-purple-400"></i>
+            <div className="w-10 h-10 rounded-lg bg-teal-500/20 border border-teal-500/30 flex items-center justify-center">
+              <i className="las la-brain text-xl text-teal-400"></i>
             </div>
             <div>
               <CardTitle className="text-lg flex items-center gap-2 text-white">

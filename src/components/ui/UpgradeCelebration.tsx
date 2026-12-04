@@ -39,14 +39,14 @@ export default function UpgradeCelebration({ tier, children }: UpgradeCelebratio
           angle: 60,
           spread: 55,
           origin: { x: 0 },
-          colors: ['#4f46e5', '#10b981', '#f59e0b', '#8b5cf6']
+          colors: ['#2563eb', '#10b981', '#f59e0b', '#0d9488']
         });
         confetti({
           particleCount: 5,
           angle: 120,
           spread: 55,
           origin: { x: 1 },
-          colors: ['#4f46e5', '#10b981', '#f59e0b', '#8b5cf6']
+          colors: ['#2563eb', '#10b981', '#f59e0b', '#0d9488']
         });
 
         if (Date.now() < end) {
@@ -63,22 +63,9 @@ export default function UpgradeCelebration({ tier, children }: UpgradeCelebratio
   }, [tier]);
 
   return (
-    <div className={`relative inline-block transition-all duration-1000 ease-out ${isAnimating ? 'scale-125 z-50' : 'scale-100 z-auto'}`}>
-      
-      {/* Glow Effects during animation */}
-      <div 
-        className={`absolute -inset-4 bg-gradient-to-r from-indigo-500 via-emerald-500 to-purple-500 rounded-lg blur-xl transition-all duration-1000 ease-out z-[-2]
-          ${isAnimating ? 'opacity-70 scale-150 animate-pulse' : 'opacity-0 scale-50'}`} 
-      />
-      
-      {/* Sparkle overlay */}
-      <div 
-        className={`absolute inset-0 bg-white mix-blend-overlay rounded transition-all duration-1000 ease-out z-[-1]
-          ${isAnimating ? 'opacity-80' : 'opacity-0'}`} 
-      />
-
+    <div className={`relative inline-block transition-all duration-700 ease-out ${isAnimating ? 'scale-110 z-50' : 'scale-100 z-auto'}`}>
       {/* The actual Tier Badge Text */}
-      <div className={`relative transition-all duration-1000 ease-out ${isAnimating ? 'text-white drop-shadow-[0_0_15px_rgba(255,255,255,0.8)]' : ''}`}>
+      <div className="relative transition-all duration-700 ease-out">
         {children}
       </div>
 

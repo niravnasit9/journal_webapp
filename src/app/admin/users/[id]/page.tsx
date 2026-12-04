@@ -89,9 +89,9 @@ export default function UserCRMProfile() {
 
   const handleBanUser = async () => {
     if (!user) return;
-    if (!window.confirm("CRITICAL: Are you sure you want to permanently ban this user and wipe their data?")) return;
+    if (!window.confirm("Are you sure you want to permanently ban this user and wipe their data?")) return;
     
-    toast("Banning user...", { icon: '🔨' });
+    toast("Banning user...");
     try {
       // In a real app, we would trigger a cloud function to clean up auth & all sub-collections securely.
       // Here we just delete the user doc for the UI demo.

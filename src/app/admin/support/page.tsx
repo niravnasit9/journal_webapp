@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useState, useEffect } from "react";
 import { collection, getDocs, query, updateDoc, doc, orderBy } from "firebase/firestore";
@@ -98,19 +98,19 @@ export default function AdminSupportPage() {
 
       {/* Top Metric Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
-        <div className="premium-card p-6 shadow-xl relative overflow-hidden group border-amber-500/20 shadow-[0_0_15px_rgba(245,158,11,0.05)]">
+        <div className="premium-card p-6 shadow-xl relative overflow-hidden group border-amber-500/20 shadow-sm">
           <div className="absolute top-0 left-0 w-full h-1 bg-amber-500"></div>
           <div className="text-xs font-bold text-amber-400 uppercase tracking-widest mb-1">Open Tickets</div>
           <div className="text-3xl font-bold text-primary">{openTicketsCount}</div>
         </div>
         
-        <div className="premium-card p-6 shadow-xl relative overflow-hidden group border-emerald-500/20 shadow-[0_0_15px_rgba(16,185,129,0.05)]">
+        <div className="premium-card p-6 shadow-xl relative overflow-hidden group border-emerald-500/20 shadow-sm">
           <div className="absolute top-0 left-0 w-full h-1 bg-emerald-500"></div>
           <div className="text-xs font-bold text-emerald-400 uppercase tracking-widest mb-1">Resolved Today</div>
           <div className="text-3xl font-bold text-primary">{closedToday}</div>
         </div>
         
-        <div className="premium-card p-6 shadow-xl relative overflow-hidden group border-blue-500/20 shadow-[0_0_15px_rgba(59,130,246,0.05)]">
+        <div className="premium-card p-6 shadow-xl relative overflow-hidden group border-blue-500/20 shadow-sm">
           <div className="absolute top-0 left-0 w-full h-1 bg-blue-500"></div>
           <div className="text-xs font-bold text-blue-400 uppercase tracking-widest mb-1">Avg Response Time</div>
           <div className="text-3xl font-bold text-primary">&lt; 2 Hrs</div>

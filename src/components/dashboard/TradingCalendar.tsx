@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useState, useMemo } from "react";
 import { TradeDoc } from "@/lib/firebase/schema";
@@ -474,7 +474,7 @@ const getExpiryForDay = (date: Date) => {
                           </td>
                           <td className="p-3">
                             {isIpo ? (
-                              <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-purple-500/10 text-purple-500 border border-purple-500/20 uppercase">IPO</span>
+                              <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-teal-500/10 text-teal-500 border border-teal-500/20 uppercase">IPO</span>
                             ) : (
                               <span className="text-muted text-xs">{(t as any).domestic_segment || 'Trade'}</span>
                             )}

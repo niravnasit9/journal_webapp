@@ -99,12 +99,12 @@ export default function PricingPage() {
   };
 
   const getButtonAccent = (id: string, isCurrent: boolean) => {
-    if (isCurrent) return 'bg-neutral-800 text-muted cursor-not-allowed';
+    if (isCurrent) return 'bg-elevated border border-default text-muted cursor-not-allowed';
     switch(id) {
-      case 'free': return 'bg-transparent border border-strong text-white hover:bg-neutral-800';
-      case 'pro': return 'bg-blue-600 text-white hover:bg-blue-500 shadow-[0_0_15px_rgba(37,99,235,0.4)] border border-blue-500';
-      case 'elite': return 'bg-transparent border border-strong text-white hover:bg-neutral-800';
-      default: return 'bg-transparent border border-strong text-white hover:bg-neutral-800';
+      case 'free': return 'bg-transparent border border-strong text-primary hover:bg-surface';
+      case 'pro': return 'bg-blue-600 text-white hover:bg-blue-500 shadow-sm border border-blue-500';
+      case 'elite': return 'bg-transparent border border-strong text-primary hover:bg-surface';
+      default: return 'bg-transparent border border-strong text-primary hover:bg-surface';
     }
   };
 
@@ -238,9 +238,9 @@ export default function PricingPage() {
             return (
               <div 
                 key={plan.id}
-                className={`relative flex flex-col bg-elevated rounded-2xl p-8 transition-all duration-200 border ${
+                className={`relative flex flex-col bg-elevated rounded-2xl p-6 sm:p-8 transition-all duration-200 border ${
                   plan.isPopular 
-                    ? 'border-blue-500/50 shadow-[0_0_30px_rgba(37,99,235,0.15)] z-10 scale-105' 
+                    ? 'border-blue-500/50 shadow-md z-10 lg:scale-105' 
                     : 'border-default'
                 }`}
               >

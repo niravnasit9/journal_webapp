@@ -197,34 +197,34 @@ export default function AnalyticsOverview() {
     <div className="space-y-6 animate-in fade-in font-sans">
       
       {/* Top Header & Context Bar */}
-      <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 bg-[#0c121e] border border-slate-800 p-4 rounded-lg">
+      <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 bg-surface border border-default p-4 rounded-xl shadow-sm">
         <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-xl font-bold text-slate-100 font-mono tracking-tight flex items-center gap-2">
-              <i className="las la-chart-bar text-slate-400"></i> Analytics Overview
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-xl font-bold text-primary font-mono tracking-tight flex items-center gap-2">
+              <i className="las la-chart-bar text-secondary"></i> Analytics Overview
             </h1>
-            <span className="text-[10px] uppercase font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">
+            <span className="text-[10px] uppercase font-mono px-2 py-0.5 rounded bg-elevated text-secondary border border-default">
               {isDomestic ? "Domestic Market" : "Global Markets"}
             </span>
           </div>
-          <p className="text-xs text-slate-400 font-mono mt-0.5">
+          <p className="text-xs text-secondary font-mono mt-0.5">
             Institutional performance analysis, expectancy diagnostics, and risk telemetry
           </p>
         </div>
         
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5 w-full md:w-auto">
           {/* Ask AI Analyst Quick Link */}
           <Link
             href="/dashboard/ask-ai"
-            className="h-9 px-3.5 bg-slate-800 hover:bg-slate-700 text-slate-100 font-mono text-xs rounded border border-slate-700 flex items-center gap-1.5 transition-colors"
+            className="h-9 px-3.5 bg-elevated hover:bg-base text-primary font-mono text-xs rounded-lg border border-default flex items-center gap-1.5 transition-colors"
           >
-            <i className="las la-robot text-base text-blue-400"></i>
+            <i className="las la-robot text-base text-blue-500"></i>
             <span>Ask AI Analyst</span>
           </Link>
 
           {/* Account Selector */}
           <select 
-            className="bg-[#090d16] border border-slate-800 text-slate-200 font-mono text-xs rounded px-3 h-9 outline-none focus:border-slate-700 min-w-[180px]"
+            className="bg-base border border-default text-primary font-mono text-xs rounded-lg px-3 h-9 outline-none focus:border-blue-500 w-full sm:w-auto sm:min-w-[180px]"
             value={selectedAccountId}
             onChange={(e) => setSelectedAccountId(e.target.value)}
           >
@@ -237,59 +237,59 @@ export default function AnalyticsOverview() {
       </div>
 
       {/* Primary KPI Summary Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="bg-[#0c121e] border border-slate-800 p-4 rounded-lg">
-          <span className="block text-[11px] font-mono text-slate-500 uppercase tracking-wider mb-1">Net P&L</span>
-          <span className={`text-2xl font-bold font-mono ${stats.totalPnl >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="bg-surface border border-default p-4 rounded-xl shadow-sm">
+          <span className="block text-[11px] font-mono text-muted uppercase tracking-wider mb-1">Net P&L</span>
+          <span className={`text-2xl font-bold font-mono ${stats.totalPnl >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
             {stats.totalPnl >= 0 ? '+' : ''}{formatMoney(stats.totalPnl)}
           </span>
-          <span className="block text-[10px] font-mono text-slate-500 mt-1">
+          <span className="block text-[10px] font-mono text-secondary mt-1">
             Expectancy: {stats.expectancy >= 0 ? '+' : ''}{formatMoney(stats.expectancy)} / trade
           </span>
         </div>
 
-        <div className="bg-[#0c121e] border border-slate-800 p-4 rounded-lg">
-          <span className="block text-[11px] font-mono text-slate-500 uppercase tracking-wider mb-1">Win Rate</span>
-          <span className="text-2xl font-bold font-mono text-slate-100">
+        <div className="bg-surface border border-default p-4 rounded-xl shadow-sm">
+          <span className="block text-[11px] font-mono text-muted uppercase tracking-wider mb-1">Win Rate</span>
+          <span className="text-2xl font-bold font-mono text-primary">
             {stats.winRate.toFixed(1)}%
           </span>
-          <span className="block text-[10px] font-mono text-slate-500 mt-1">
+          <span className="block text-[10px] font-mono text-secondary mt-1">
             {stats.wins} Wins • {stats.losses} Losses ({stats.totalTrades} Total)
           </span>
         </div>
 
-        <div className="bg-[#0c121e] border border-slate-800 p-4 rounded-lg">
-          <span className="block text-[11px] font-mono text-slate-500 uppercase tracking-wider mb-1">Profit Factor</span>
-          <span className={`text-2xl font-bold font-mono ${stats.profitFactor >= 1.5 ? 'text-emerald-400' : 'text-slate-100'}`}>
+        <div className="bg-surface border border-default p-4 rounded-xl shadow-sm">
+          <span className="block text-[11px] font-mono text-muted uppercase tracking-wider mb-1">Profit Factor</span>
+          <span className={`text-2xl font-bold font-mono ${stats.profitFactor >= 1.5 ? 'text-emerald-600 dark:text-emerald-400' : 'text-primary'}`}>
             {stats.profitFactor.toFixed(2)}
           </span>
-          <span className="block text-[10px] font-mono text-slate-500 mt-1">
+          <span className="block text-[10px] font-mono text-secondary mt-1">
             Win/Loss Ratio: {stats.winLossRatio.toFixed(2)}
           </span>
         </div>
 
-        <div className="bg-[#0c121e] border border-slate-800 p-4 rounded-lg">
-          <span className="block text-[11px] font-mono text-slate-500 uppercase tracking-wider mb-1">Average Win / Loss</span>
+        <div className="bg-surface border border-default p-4 rounded-xl shadow-sm">
+          <span className="block text-[11px] font-mono text-muted uppercase tracking-wider mb-1">Average Win / Loss</span>
           <div className="flex items-center gap-2 mt-1">
-            <span className="text-sm font-bold font-mono text-emerald-400">+{formatMoney(stats.avgWin)}</span>
-            <span className="text-xs text-slate-600">/</span>
-            <span className="text-sm font-bold font-mono text-rose-400">-{formatMoney(stats.avgLoss)}</span>
+            <span className="text-sm font-bold font-mono text-emerald-600 dark:text-emerald-400">+{formatMoney(stats.avgWin)}</span>
+            <span className="text-xs text-muted">/</span>
+            <span className="text-sm font-bold font-mono text-rose-600 dark:text-rose-400">-{formatMoney(stats.avgLoss)}</span>
           </div>
-          <span className="block text-[10px] font-mono text-slate-500 mt-1">
+          <span className="block text-[10px] font-mono text-secondary mt-1">
             Max Win: +{formatMoney(stats.largestWin)}
           </span>
         </div>
       </div>
 
       {/* Navigation Tabs */}
-      <div className="flex items-center border-b border-slate-800 gap-1 overflow-x-auto no-scrollbar">
+      <div className="flex items-center border-b border-default gap-1 overflow-x-auto no-scrollbar">
         <button
           type="button"
           onClick={() => setActiveTab("performance")}
           className={`px-4 py-2 text-xs font-mono border-b-2 transition-colors whitespace-nowrap ${
             activeTab === "performance"
-              ? "border-slate-300 text-slate-100 font-semibold"
-              : "border-transparent text-slate-400 hover:text-slate-200"
+              ? "border-blue-500 text-primary font-semibold"
+              : "border-transparent text-secondary hover:text-primary"
           }`}
         >
           Performance & Equity
@@ -299,8 +299,8 @@ export default function AnalyticsOverview() {
           onClick={() => setActiveTab("risk")}
           className={`px-4 py-2 text-xs font-mono border-b-2 transition-colors whitespace-nowrap ${
             activeTab === "risk"
-              ? "border-slate-300 text-slate-100 font-semibold"
-              : "border-transparent text-slate-400 hover:text-slate-200"
+              ? "border-blue-500 text-primary font-semibold"
+              : "border-transparent text-secondary hover:text-primary"
           }`}
         >
           Risk & Drawdown
@@ -310,8 +310,8 @@ export default function AnalyticsOverview() {
           onClick={() => setActiveTab("execution")}
           className={`px-4 py-2 text-xs font-mono border-b-2 transition-colors whitespace-nowrap ${
             activeTab === "execution"
-              ? "border-slate-300 text-slate-100 font-semibold"
-              : "border-transparent text-slate-400 hover:text-slate-200"
+              ? "border-blue-500 text-primary font-semibold"
+              : "border-transparent text-secondary hover:text-primary"
           }`}
         >
           Execution Quality (MAE / MFE)
@@ -321,8 +321,8 @@ export default function AnalyticsOverview() {
           onClick={() => setActiveTab("sessions")}
           className={`px-4 py-2 text-xs font-mono border-b-2 transition-colors whitespace-nowrap ${
             activeTab === "sessions"
-              ? "border-slate-300 text-slate-100 font-semibold"
-              : "border-transparent text-slate-400 hover:text-slate-200"
+              ? "border-blue-500 text-primary font-semibold"
+              : "border-transparent text-secondary hover:text-primary"
           }`}
         >
           Session & Time Distribution

@@ -182,9 +182,9 @@ export default function DeleteTradesModal({ isOpen, onClose, accountId, trades, 
 
             {mode === "all" && (
               <div className="bg-rose-500/10 border border-rose-500/25 rounded-xl p-4">
-                <p className="text-rose-400 text-sm font-bold mb-1">⚠ Danger Zone</p>
+                <p className="text-rose-600 dark:text-rose-400 text-sm font-bold mb-1 flex items-center gap-1.5"><i className="las la-exclamation-triangle"></i> Danger Zone</p>
                 <p className="text-secondary text-xs leading-relaxed">
-                  This will permanently delete <strong className="text-rose-300">all {trades.length} positions</strong> and every raw execution in this account. The account balance will be reset to its initial value.
+                  This will permanently delete <strong className="text-rose-600 dark:text-rose-300">all {trades.length} positions</strong> and every raw execution in this account. The account balance will be reset to its initial value.
                 </p>
               </div>
             )}

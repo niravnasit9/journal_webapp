@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useState, useEffect } from "react";
 import { collection, getDocs, addDoc, query, orderBy, limit } from "firebase/firestore";
@@ -132,7 +132,7 @@ export default function AdminNotificationsPage() {
               <button 
                 type="submit" 
                 disabled={isSubmitting}
-                className="btn-primary w-full py-4 text-base shadow-[0_0_20px_rgba(59,130,246,0.3)] flex justify-center items-center gap-2"
+                className="btn-primary w-full py-4 text-base shadow-sm flex justify-center items-center gap-2"
               >
                 {isSubmitting ? <LoadingSpinner className="w-5 h-5 border-white" /> : <><i className="las la-paper-plane text-xl"></i> Publish Global Alert</>}
               </button>

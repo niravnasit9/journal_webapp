@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
@@ -632,7 +632,7 @@ export default function StrategiesPage() {
                 form="strategy-form"
                 type="submit"
                 disabled={isSaving}
-                className="w-full sm:w-auto px-8 py-3.5 bg-gradient-to-r from-yellow-400 to-yellow-500 hover:from-yellow-300 hover:to-yellow-400 text-black font-black rounded-2xl shadow-[0_0_20px_rgba(234,179,8,0.3)] hover:shadow-[0_0_30px_rgba(234,179,8,0.5)] hover:-translate-y-0.5 transition-all flex items-center justify-center gap-3 disabled:opacity-70 disabled:hover:translate-y-0 order-1 sm:order-2"
+                className="w-full sm:w-auto px-8 py-3.5 bg-gradient-to-r from-yellow-400 to-yellow-500 hover:from-yellow-300 hover:to-yellow-400 text-black font-black rounded-2xl shadow-sm hover:shadow-sm hover:-translate-y-0.5 transition-all flex items-center justify-center gap-3 disabled:opacity-70 disabled:hover:translate-y-0 order-1 sm:order-2"
               >
                 {isSaving ? <LoadingSpinner className="w-5 h-5 border-[2.5px] border-black/30 border-t-black" /> : (isEditing ? "Save Changes" : "Publish Strategy")}
               </button>

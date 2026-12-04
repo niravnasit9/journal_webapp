@@ -177,7 +177,7 @@ export default function AddAccountModal({ isOpen, onClose, onAdded }: AddAccount
             />
           </div>
 
-          <div className="grid grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
               <label className="block text-xs font-black text-muted dark:text-slate-400 uppercase tracking-widest pl-1 mb-2">Account Type</label>
               <CustomSelect
@@ -219,7 +219,7 @@ export default function AddAccountModal({ isOpen, onClose, onAdded }: AddAccount
             <div>
             <label className="block text-xs font-black text-muted dark:text-slate-400 uppercase tracking-widest pl-1 mb-2">
               Prop Firm Challenge Tracker
-              <span className="ml-2 text-purple-500 font-bold normal-case">(Optional)</span>
+              <span className="ml-2 text-teal-500 font-bold normal-case">(Optional)</span>
             </label>
             <CustomSelect
               options={[
@@ -309,7 +309,7 @@ export default function AddAccountModal({ isOpen, onClose, onAdded }: AddAccount
               return (
                 <div className="mt-4 border-t border-gray-200 dark:border-white/10 pt-4 animate-in slide-in-from-top-2 duration-300">
                   <h4 className="text-xs font-black text-muted dark:text-slate-400 uppercase tracking-widest mb-3 flex items-center gap-2">
-                    <i className="las la-list-alt text-purple-500"></i>
+                    <i className="las la-list-alt text-teal-500"></i>
                     Account Rules Summary
                   </h4>
                   <div className="bg-[#fafafa] dark:bg-[#0a0f1c] rounded-xl border border-gray-200 dark:border-white/10 p-4 space-y-3 shadow-inner">

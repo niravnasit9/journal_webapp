@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useMemo } from 'react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell } from 'recharts';
@@ -73,7 +73,7 @@ export const VolumeCorrelation: React.FC<{ trades: TradeDoc[], isDomestic?: bool
           <p className="text-sm text-secondary font-medium mb-6 max-w-sm">
             Upgrade to Pro to mathematically prove if your edge decays when you increase your lot size.
           </p>
-          <Link href="/pricing" className="bg-[#a855f7] hover:bg-purple-500 text-white px-6 py-2 rounded-lg font-bold transition-colors">
+          <Link href="/pricing" className="bg-blue-600 hover:bg-blue-500 text-white px-6 py-2 rounded-lg font-bold transition-colors">
             Upgrade to Pro
           </Link>
         </div>

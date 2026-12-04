@@ -149,19 +149,18 @@ export default function AdminOverview() {
         </div>
 
         {/* Elite Users */}
-        <div className="bg-white dark:bg-[#111] p-6 rounded-2xl border border-purple-200 dark:border-[#523e6b] shadow-[0_0_15px_rgba(168,85,247,0.1)] relative overflow-hidden flex flex-col justify-between">
-          <div className="absolute inset-0 bg-gradient-to-r from-purple-500/5 via-fuchsia-500/5 to-purple-500/5 animate-gradient-x pointer-events-none"></div>
+        <div className="bg-white dark:bg-[#111] p-4 sm:p-6 rounded-2xl border border-amber-200 dark:border-amber-500/20 shadow-sm relative overflow-hidden flex flex-col justify-between">
           <div className="relative z-10 flex items-center gap-3 mb-4">
-            <div className="w-10 h-10 rounded-xl bg-purple-50 dark:bg-purple-500/10 flex items-center justify-center text-purple-500">
-              <i className="las la-crown text-xl animate-pulse"></i>
+            <div className="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-500/10 flex items-center justify-center text-amber-500">
+              <i className="las la-crown text-xl"></i>
             </div>
-            <h3 className="text-sm font-bold text-purple-600 dark:text-purple-400 uppercase tracking-widest">Elite Subscriptions</h3>
+            <h3 className="text-sm font-bold text-amber-600 dark:text-amber-400 uppercase tracking-widest">Elite Subscriptions</h3>
           </div>
-          <p className="relative z-10 text-4xl font-black text-transparent bg-clip-text bg-gradient-to-r from-purple-600 via-fuchsia-500 to-purple-600 animate-gradient-x">{stats.eliteUsers}</p>
+          <p className="relative z-10 text-4xl font-black text-amber-600 dark:text-amber-400">{stats.eliteUsers}</p>
         </div>
 
         {/* Pro Users */}
-        <div className="bg-white dark:bg-[#111] p-6 rounded-2xl border border-yellow-200 dark:border-[#333022] shadow-[0_0_10px_rgba(234,179,8,0.1)] flex flex-col justify-between">
+        <div className="bg-white dark:bg-[#111] p-4 sm:p-6 rounded-2xl border border-teal-200 dark:border-teal-500/20 shadow-sm flex flex-col justify-between">
           <div className="flex items-center gap-3 mb-4">
             <div className="w-10 h-10 rounded-xl bg-yellow-50 dark:bg-yellow-500/10 flex items-center justify-center text-yellow-500">
               <i className="las la-star text-xl"></i>
@@ -223,7 +222,7 @@ export default function AdminOverview() {
         </div>
 
         {/* Estimated MRR */}
-        <div className="bg-white dark:bg-[#111318] p-6 rounded-2xl border border-purple-200 dark:border-[#2a1b3d] shadow-sm flex flex-col justify-between">
+        <div className="bg-white dark:bg-[#111318] p-4 sm:p-6 rounded-2xl border border-emerald-200 dark:border-emerald-500/20 shadow-sm flex flex-col justify-between">
           <div className="flex items-center gap-3 mb-4">
             <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 flex items-center justify-center text-emerald-500">
               <i className="las la-dollar-sign text-xl"></i>
@@ -282,7 +281,7 @@ export default function AdminOverview() {
                       </td>
                       <td className="px-6 py-4">
                         {u.subscription_tier === "elite" ? (
-                          <span className="text-transparent bg-clip-text bg-gradient-to-r from-purple-600 to-fuchsia-500 font-black uppercase tracking-widest text-[10px]">ELITE</span>
+                          <span className="text-amber-600 dark:text-amber-400 font-black uppercase tracking-widest text-[10px]">ELITE</span>
                         ) : u.subscription_tier === "pro" ? (
                           <span className="text-yellow-600 dark:text-yellow-500 font-black uppercase tracking-widest text-[10px]">PRO</span>
                         ) : u.subscription_tier === "starter" ? (

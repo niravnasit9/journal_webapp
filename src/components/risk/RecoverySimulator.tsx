@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useMemo } from 'react';
 import { useTierAccess } from '@/hooks/useTierAccess';
@@ -98,7 +98,7 @@ export const RecoverySimulator: React.FC<RecoverySimulatorProps> = ({ account, t
   }
 
   return (
-    <div className="w-full bg-surface border border-[var(--plan-pro)]/30 rounded-2xl p-6 shadow-[0_0_15px_-3px_var(--plan-pro-bg)]">
+    <div className="w-full bg-surface border border-[var(--plan-pro)]/30 rounded-2xl p-6 shadow-sm">
       <div className="flex items-center gap-3 mb-4 border-b border-subtle pb-4">
         <div className="w-10 h-10 rounded-full bg-[var(--plan-pro-bg)] text-[var(--plan-pro)] flex items-center justify-center">
           <i className="las la-calculator text-2xl"></i>

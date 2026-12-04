@@ -36,13 +36,10 @@ export default function VerifyEmailPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-[#0a0f1c] flex flex-col items-center justify-center text-gray-900 dark:text-white p-6 font-sans transition-colors duration-300">
-      <div className="max-w-md w-full bg-white dark:bg-[#111318] rounded-[24px] p-8 border-2 border-indigo-500/20 shadow-2xl text-center relative overflow-hidden">
-        {/* Glow effect */}
-        <div className="absolute top-[-50%] right-[-50%] w-[100%] h-[100%] bg-indigo-600/5 dark:bg-indigo-600/10 rounded-full blur-[80px] pointer-events-none" />
-        
-        <div className="relative z-10 w-20 h-20 bg-indigo-50 dark:bg-indigo-500/10 rounded-full flex items-center justify-center mx-auto mb-6 shadow-inner">
-          <i className="las la-envelope-open-text text-4xl text-indigo-500"></i>
+    <div className="min-h-screen bg-gray-50 dark:bg-[#0a0f1c] flex flex-col items-center justify-center text-gray-900 dark:text-white p-4 sm:p-6 font-sans transition-colors duration-300">
+      <div className="max-w-md w-full bg-white dark:bg-[#111318] rounded-[24px] p-6 sm:p-8 border border-blue-500/20 shadow-lg text-center relative overflow-hidden">
+        <div className="relative z-10 w-20 h-20 bg-blue-50 dark:bg-blue-500/10 rounded-full flex items-center justify-center mx-auto mb-6 shadow-inner">
+          <i className="las la-envelope-open-text text-4xl text-blue-500"></i>
         </div>
         
         <h1 className="relative z-10 text-3xl font-black mb-3 tracking-tight">Check your email</h1>
@@ -66,7 +63,7 @@ export default function VerifyEmailPage() {
               setIsReloading(false);
             }}
             disabled={isReloading}
-            className="w-full flex items-center justify-center gap-2 py-3.5 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-xl transition-all shadow-[0_0_20px_rgba(79,70,229,0.3)] disabled:opacity-70"
+            className="w-full flex items-center justify-center gap-2 py-3.5 bg-blue-600 hover:bg-blue-500 text-white font-bold rounded-xl transition-colors shadow-sm disabled:opacity-70"
           >
             {isReloading ? <LoadingSpinner className="w-5 h-5 border-[2px]" /> : "I've verified my email"}
           </button>

@@ -129,21 +129,17 @@ export default function LoginPage() {
 
   return (
     <div className="min-h-screen flex flex-col items-center justify-center bg-[#fafafa] dark:bg-[#0a0f1c] text-gray-900 dark:text-white relative overflow-hidden font-sans transition-colors duration-500 px-4">
-      {/* Background glow */}
-      <div className="absolute top-[-20%] left-[-10%] w-[50vw] h-[50vw] bg-indigo-600/5 dark:bg-indigo-600/10 rounded-full blur-[120px] pointer-events-none" />
-      <div className="absolute bottom-[-20%] right-[-10%] w-[50vw] h-[50vw] bg-amber-400/5 dark:bg-amber-400/5 rounded-full blur-[120px] pointer-events-none" />
-
       {/* Brand */}
       <div className="mb-8 relative z-10 flex items-center gap-3">
         <div className="w-12 h-12 rounded-xl bg-gray-900 dark:bg-white flex items-center justify-center shadow-xl">
-          <i className="las la-chart-bar text-2xl text-primary dark:text-gray-900"></i>
+          <i className="las la-chart-bar text-2xl text-white dark:text-gray-900"></i>
         </div>
         <h1 className="text-2xl font-black tracking-tighter">
-          Profit<span className="text-indigo-600 dark:text-indigo-400">Pulse</span>
+          Profit<span className="text-blue-600 dark:text-blue-400">Pulse</span>
         </h1>
       </div>
 
-      <div className="bg-white/90 dark:bg-[#111318]/90 backdrop-blur-2xl p-8 sm:p-10 rounded-[2.5rem] shadow-[0_20px_60px_rgba(0,0,0,0.06)] dark:shadow-[0_20px_60px_rgba(0,0,0,0.4)] w-full max-w-[440px] border border-gray-100 dark:border-slate-800/50 relative z-10">
+      <div className="bg-white/90 dark:bg-[#111318]/90 backdrop-blur-2xl p-6 sm:p-10 rounded-[2.5rem] shadow-[0_20px_60px_rgba(0,0,0,0.06)] dark:shadow-[0_20px_60px_rgba(0,0,0,0.4)] w-full max-w-[440px] border border-gray-100 dark:border-slate-800/50 relative z-10">
 
         {!resetMode ? (
           <>
@@ -164,13 +160,13 @@ export default function LoginPage() {
               <div className="space-y-2">
                 <label className="block text-[11px] font-black text-secondary dark:text-slate-500 uppercase tracking-widest pl-1">Email Address</label>
                 <div className="relative group">
-                  <i className="las la-envelope absolute left-4 top-1/2 -translate-y-1/2 text-xl text-secondary dark:text-slate-500 group-focus-within:text-indigo-500 transition-colors pointer-events-none"></i>
+                  <i className="las la-envelope absolute left-4 top-1/2 -translate-y-1/2 text-xl text-secondary dark:text-slate-500 group-focus-within:text-blue-500 transition-colors pointer-events-none"></i>
                   <input
                     id="login-email"
                     type="email"
                     value={email}
                     onChange={(e) => { setEmail(e.target.value); setError(""); }}
-                    className="w-full bg-gray-50 dark:bg-[#16181d] border border-gray-200 dark:border-slate-700/50 rounded-2xl pl-12 pr-4 py-4 focus:outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 text-gray-900 dark:text-white transition-all font-semibold placeholder:text-secondary dark:placeholder:text-slate-600"
+                    className="w-full bg-gray-50 dark:bg-[#16181d] border border-gray-200 dark:border-slate-700/50 rounded-2xl pl-12 pr-4 py-4 focus:outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 text-gray-900 dark:text-white transition-all font-semibold placeholder:text-secondary dark:placeholder:text-slate-600"
                     placeholder="you@example.com"
                     autoComplete="email"
                   />
@@ -184,26 +180,26 @@ export default function LoginPage() {
                   <button
                     type="button"
                     onClick={() => { setResetMode(true); setError(""); setResetEmail(email); }}
-                    className="text-[11px] font-bold text-indigo-500 hover:text-indigo-600 dark:text-indigo-400 transition-colors"
+                    className="text-[11px] font-bold text-blue-500 hover:text-blue-600 dark:text-blue-400 transition-colors"
                   >
                     Forgot Password?
                   </button>
                 </div>
                 <div className="relative group">
-                  <i className="las la-lock absolute left-4 top-1/2 -translate-y-1/2 text-xl text-secondary dark:text-slate-500 group-focus-within:text-indigo-500 transition-colors pointer-events-none"></i>
+                  <i className="las la-lock absolute left-4 top-1/2 -translate-y-1/2 text-xl text-secondary dark:text-slate-500 group-focus-within:text-blue-500 transition-colors pointer-events-none"></i>
                   <input
                     id="login-password"
                     type={showPassword ? "text" : "password"}
                     value={password}
                     onChange={(e) => { setPassword(e.target.value); setError(""); }}
-                    className="w-full bg-gray-50 dark:bg-[#16181d] border border-gray-200 dark:border-slate-700/50 rounded-2xl pl-12 pr-12 py-4 focus:outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 text-gray-900 dark:text-white transition-all font-semibold placeholder:text-secondary dark:placeholder:text-slate-600"
+                    className="w-full bg-gray-50 dark:bg-[#16181d] border border-gray-200 dark:border-slate-700/50 rounded-2xl pl-12 pr-12 py-4 focus:outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 text-gray-900 dark:text-white transition-all font-semibold placeholder:text-secondary dark:placeholder:text-slate-600"
                     placeholder="••••••••"
                     autoComplete="current-password"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-4 top-1/2 -translate-y-1/2 text-secondary dark:text-slate-500 hover:text-indigo-500 transition-colors"
+                    className="absolute right-4 top-1/2 -translate-y-1/2 text-secondary dark:text-slate-500 hover:text-blue-500 transition-colors"
                     aria-label={showPassword ? "Hide password" : "Show password"}
                   >
                     <i className={`las ${showPassword ? "la-eye-slash" : "la-eye"} text-xl`}></i>
@@ -215,7 +211,7 @@ export default function LoginPage() {
                 type="submit"
                 id="login-submit"
                 disabled={loading}
-                className="w-full bg-gray-900 hover:bg-gray-800 dark:bg-white dark:hover:bg-gray-100 text-primary dark:text-gray-900 font-black py-4 px-4 rounded-2xl shadow-xl hover:shadow-2xl hover:-translate-y-0.5 transition-all disabled:opacity-50 disabled:cursor-not-allowed mt-2 flex items-center justify-center gap-2"
+                className="w-full bg-gray-900 hover:bg-gray-800 dark:bg-white dark:hover:bg-gray-100 text-white dark:text-gray-900 font-black py-4 px-4 rounded-2xl shadow-xl hover:shadow-2xl hover:-translate-y-0.5 transition-all disabled:opacity-50 disabled:cursor-not-allowed mt-2 flex items-center justify-center gap-2"
               >
                 {loading ? (
                   <><i className="las la-spinner la-spin text-xl"></i> Signing in...</>
@@ -227,7 +223,7 @@ export default function LoginPage() {
 
             <div className="mt-8 text-center text-sm font-semibold text-muted dark:text-slate-400">
               Don&apos;t have an account?{" "}
-              <Link href="/register" className="text-gray-900 dark:text-primary hover:text-indigo-600 dark:hover:text-indigo-400 font-black transition-colors underline decoration-2 underline-offset-4 decoration-indigo-500/30 hover:decoration-indigo-500">
+              <Link href="/register" className="text-gray-900 dark:text-primary hover:text-blue-600 dark:hover:text-blue-400 font-black transition-colors underline decoration-2 underline-offset-4 decoration-blue-500/30 hover:decoration-blue-500">
                 Create one now
               </Link>
             </div>
@@ -235,8 +231,8 @@ export default function LoginPage() {
         ) : (
           <>
             <div className="text-center mb-8">
-              <div className="w-14 h-14 bg-indigo-100 dark:bg-indigo-500/10 rounded-2xl flex items-center justify-center mx-auto mb-4">
-                <i className="las la-envelope text-3xl text-indigo-500"></i>
+              <div className="w-14 h-14 bg-blue-100 dark:bg-blue-500/10 rounded-2xl flex items-center justify-center mx-auto mb-4">
+                <i className="las la-envelope text-3xl text-blue-500"></i>
               </div>
               <h2 className="text-2xl font-black mb-2 text-gray-900 dark:text-primary tracking-tight">Reset Password</h2>
               <p className="text-muted dark:text-slate-400 text-sm font-medium">Enter your email and we&apos;ll send you a reset link</p>
@@ -259,13 +255,13 @@ export default function LoginPage() {
               <div className="space-y-2">
                 <label className="block text-[11px] font-black text-secondary dark:text-slate-500 uppercase tracking-widest pl-1">Email Address</label>
                 <div className="relative group">
-                  <i className="las la-envelope absolute left-4 top-1/2 -translate-y-1/2 text-xl text-secondary dark:text-slate-500 group-focus-within:text-indigo-500 transition-colors pointer-events-none"></i>
+                  <i className="las la-envelope absolute left-4 top-1/2 -translate-y-1/2 text-xl text-secondary dark:text-slate-500 group-focus-within:text-blue-500 transition-colors pointer-events-none"></i>
                   <input
                     id="reset-email"
                     type="email"
                     value={resetEmail}
                     onChange={(e) => { setResetEmail(e.target.value); setError(""); }}
-                    className="w-full bg-gray-50 dark:bg-[#16181d] border border-gray-200 dark:border-slate-700/50 rounded-2xl pl-12 pr-4 py-4 focus:outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 text-gray-900 dark:text-white transition-all font-semibold placeholder:text-secondary dark:placeholder:text-slate-600"
+                    className="w-full bg-gray-50 dark:bg-[#16181d] border border-gray-200 dark:border-slate-700/50 rounded-2xl pl-12 pr-4 py-4 focus:outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 text-gray-900 dark:text-white transition-all font-semibold placeholder:text-secondary dark:placeholder:text-slate-600"
                     placeholder="you@example.com"
                     autoComplete="email"
                   />
@@ -276,7 +272,7 @@ export default function LoginPage() {
                 type="submit"
                 id="reset-submit"
                 disabled={resetLoading}
-                className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-black py-4 px-4 rounded-2xl shadow-xl hover:-translate-y-0.5 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                className="w-full bg-blue-600 hover:bg-blue-700 text-white font-black py-4 px-4 rounded-2xl shadow-xl hover:-translate-y-0.5 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
               >
                 {resetLoading ? (
                   <><i className="las la-spinner la-spin text-xl"></i> Sending...</>
@@ -288,7 +284,7 @@ export default function LoginPage() {
 
             <button
               onClick={() => { setResetMode(false); setError(""); setSuccessMsg(""); }}
-              className="mt-6 w-full text-center text-sm font-bold text-muted dark:text-slate-400 hover:text-indigo-500 transition-colors flex items-center justify-center gap-1"
+              className="mt-6 w-full text-center text-sm font-bold text-muted dark:text-slate-400 hover:text-blue-500 transition-colors flex items-center justify-center gap-1"
             >
               <i className="las la-arrow-left"></i> Back to Sign In
             </button>

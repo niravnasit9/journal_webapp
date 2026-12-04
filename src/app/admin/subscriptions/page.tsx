@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useState, useEffect } from "react";
 import { collection, getDocs, query, doc, updateDoc } from "firebase/firestore";
@@ -143,19 +143,19 @@ export default function AdminSubscriptionsPage() {
 
       {/* Top Metric Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
-        <div className="premium-card p-6 shadow-xl relative overflow-hidden group border-emerald-500/20 shadow-[0_0_15px_rgba(16,185,129,0.05)]">
+        <div className="premium-card p-6 shadow-xl relative overflow-hidden group border-emerald-500/20 shadow-sm">
           <div className="absolute top-0 left-0 w-full h-1 bg-emerald-500"></div>
           <div className="text-xs font-bold text-emerald-400 uppercase tracking-widest mb-1">Active Subscriptions</div>
           <div className="text-3xl font-bold text-primary">{activeSubs}</div>
         </div>
         
-        <div className="premium-card p-6 shadow-xl relative overflow-hidden group border-amber-500/20 shadow-[0_0_15px_rgba(245,158,11,0.05)]">
+        <div className="premium-card p-6 shadow-xl relative overflow-hidden group border-amber-500/20 shadow-sm">
           <div className="absolute top-0 left-0 w-full h-1 bg-amber-500"></div>
           <div className="text-xs font-bold text-amber-400 uppercase tracking-widest mb-1">Expiring Soon (≤ 7 Days)</div>
           <div className="text-3xl font-bold text-primary">{expiringSoon}</div>
         </div>
         
-        <div className="premium-card p-6 shadow-xl relative overflow-hidden group border-rose-500/20 shadow-[0_0_15px_rgba(244,63,94,0.05)]">
+        <div className="premium-card p-6 shadow-xl relative overflow-hidden group border-rose-500/20 shadow-sm">
           <div className="absolute top-0 left-0 w-full h-1 bg-rose-500"></div>
           <div className="text-xs font-bold text-rose-400 uppercase tracking-widest mb-1">Expired Accounts</div>
           <div className="text-3xl font-bold text-primary">{expiredSubs}</div>
@@ -234,8 +234,8 @@ export default function AdminSubscriptionsPage() {
                       <td className="px-6 py-4">
                         {user.subscription_tier === "free" && <span className="bg-neutral-800 text-neutral-300 px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-widest">Free</span>}
                         {user.subscription_tier === "starter" && <span className="bg-blue-500/10 text-blue-400 border border-blue-500/20 px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-widest">Starter</span>}
-                        {user.subscription_tier === "pro" && <span className="bg-purple-500/10 text-purple-400 border border-purple-500/20 px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-widest">Pro</span>}
-                        {user.subscription_tier === "elite" && <span className="bg-amber-500/10 text-amber-400 border border-amber-500/20 px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-widest shadow-[0_0_10px_rgba(245,158,11,0.2)]">Elite</span>}
+                        {user.subscription_tier === "pro" && <span className="bg-teal-500/10 text-teal-400 border border-teal-500/20 px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-widest">Pro</span>}
+                        {user.subscription_tier === "elite" && <span className="bg-amber-500/10 text-amber-400 border border-amber-500/20 px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-widest shadow-sm">Elite</span>}
                       </td>
                       <td className="px-6 py-4">
                         {status === "FREE" && <span className="text-muted font-bold text-xs">—</span>}
@@ -300,8 +300,8 @@ export default function AdminSubscriptionsPage() {
                         selectedTier === tier 
                           ? tier === "FREE" ? "bg-neutral-800 text-white border-neutral-600" 
                           : tier === "STARTER" ? "bg-blue-500/20 text-blue-400 border-blue-500" 
-                          : tier === "PRO" ? "bg-purple-500/20 text-purple-400 border-purple-500" 
-                          : "bg-amber-500/20 text-amber-400 border-amber-500 shadow-[0_0_15px_rgba(245,158,11,0.2)]"
+                          : tier === "PRO" ? "bg-teal-500/20 text-teal-400 border-teal-500" 
+                          : "bg-amber-500/20 text-amber-400 border-amber-500 shadow-sm"
                           : "bg-elevated text-muted border-default hover:border-strong"
                       }`}
                     >

@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useState, useEffect } from "react";
 import { collection, getDocs, query, doc, addDoc, updateDoc, deleteDoc } from "firebase/firestore";
@@ -196,19 +196,19 @@ export default function AdminPropFirmsPage() {
 
       {/* Top Metric Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
-        <div className="premium-card p-6 shadow-xl relative overflow-hidden group border-purple-500/20 shadow-[0_0_15px_rgba(168,85,247,0.05)]">
-          <div className="absolute top-0 left-0 w-full h-1 bg-purple-500"></div>
-          <div className="text-xs font-bold text-purple-400 uppercase tracking-widest mb-1">Total Tracked Firms</div>
+        <div className="premium-card p-6 shadow-xl relative overflow-hidden group border-teal-500/20 shadow-sm">
+          <div className="absolute top-0 left-0 w-full h-1 bg-teal-500"></div>
+          <div className="text-xs font-bold text-teal-400 uppercase tracking-widest mb-1">Total Tracked Firms</div>
           <div className="text-3xl font-bold text-primary">{totalFirms}</div>
         </div>
         
-        <div className="premium-card p-6 shadow-xl relative overflow-hidden group border-blue-500/20 shadow-[0_0_15px_rgba(59,130,246,0.05)]">
+        <div className="premium-card p-6 shadow-xl relative overflow-hidden group border-blue-500/20 shadow-sm">
           <div className="absolute top-0 left-0 w-full h-1 bg-blue-500"></div>
           <div className="text-xs font-bold text-blue-400 uppercase tracking-widest mb-1">Global Pass Rate</div>
           <div className="text-3xl font-bold text-primary">{globalPassRate}%</div>
         </div>
         
-        <div className="premium-card p-6 shadow-xl relative overflow-hidden group border-emerald-500/20 shadow-[0_0_15px_rgba(16,185,129,0.05)]">
+        <div className="premium-card p-6 shadow-xl relative overflow-hidden group border-emerald-500/20 shadow-sm">
           <div className="absolute top-0 left-0 w-full h-1 bg-emerald-500"></div>
           <div className="text-xs font-bold text-emerald-400 uppercase tracking-widest mb-1">Estimated Funded Capital</div>
           <div className="text-3xl font-bold text-primary">${totalFundedCapital.toLocaleString()}</div>

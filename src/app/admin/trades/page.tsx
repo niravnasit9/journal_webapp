@@ -159,7 +159,7 @@ export default function AdminTradesPage() {
           <div className="text-3xl font-bold text-primary">{totalVolume.toLocaleString(undefined, { maximumFractionDigits: 2 })} Lots</div>
         </div>
         
-        <div className="premium-card p-6 shadow-xl relative overflow-hidden group border-emerald-500/20 shadow-[0_0_15px_rgba(16,185,129,0.05)]">
+        <div className="premium-card p-6 shadow-xl relative overflow-hidden group border-emerald-500/20 shadow-sm">
           <div className="absolute top-0 left-0 w-full h-1 bg-emerald-500"></div>
           <div className="text-xs font-bold text-emerald-400 uppercase tracking-widest mb-1">Global Net PnL</div>
           <div className={`text-3xl font-bold ${globalNetPnl >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
@@ -167,7 +167,7 @@ export default function AdminTradesPage() {
           </div>
         </div>
         
-        <div className="premium-card p-6 shadow-xl relative overflow-hidden group border-amber-500/20 shadow-[0_0_15px_rgba(245,158,11,0.05)]">
+        <div className="premium-card p-6 shadow-xl relative overflow-hidden group border-amber-500/20 shadow-sm">
           <div className="absolute top-0 left-0 w-full h-1 bg-amber-500"></div>
           <div className="text-xs font-bold text-amber-400 uppercase tracking-widest mb-1">Active Open Trades</div>
           <div className="text-3xl font-bold text-primary">{activeOpenTrades}</div>
@@ -444,7 +444,7 @@ export default function AdminTradesPage() {
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-3 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div>
                       <label className="text-[10px] font-bold text-muted uppercase tracking-widest block mb-2">Pips</label>
                       <input 

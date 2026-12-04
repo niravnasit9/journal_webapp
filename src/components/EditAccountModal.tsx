@@ -194,7 +194,7 @@ export default function EditAccountModal({ isOpen, onClose, account, onUpdated }
             />
           </div>
 
-          <div className="grid grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="space-y-2">
               <label className="block text-[10px] font-bold text-secondary uppercase tracking-widest pl-1">
                 Account Type

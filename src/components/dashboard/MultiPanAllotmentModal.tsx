@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { createPortal } from "react-dom";
 import { useAuth } from "@/lib/firebase/authContext";
@@ -585,7 +585,7 @@ export default function MultiPanAllotmentModal({
       ).length;
 
       if (allottedCount > 0) {
-        toast.success(`🎉 Allotted in ${allottedCount} of your account(s)!`);
+        toast.success(`Allotted in ${allottedCount} of your account(s)!`);
       } else {
         toast("Checked all accounts live from registrar", { icon: "ℹ️" });
       }
@@ -759,7 +759,7 @@ export default function MultiPanAllotmentModal({
         {/* Header */}
         <div className="px-4 py-3 sm:px-6 sm:py-4 border-b border-default flex items-center justify-between bg-elevated shrink-0">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-purple-500/10 border border-purple-500/20 flex items-center justify-center text-purple-600 dark:text-purple-400 text-lg shadow-xs">
+            <div className="w-9 h-9 rounded-xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-600 dark:text-blue-400 text-lg shadow-xs">
               <i className="las la-poll-h"></i>
             </div>
             <div>
@@ -786,7 +786,7 @@ export default function MultiPanAllotmentModal({
                 type="button"
                 onClick={() => setActiveTab("CHECK")}
                 className={`px-2.5 py-1 rounded-md transition-all ${activeTab === "CHECK"
-                    ? "bg-surface text-purple-600 dark:text-purple-400 shadow-xs"
+                    ? "bg-surface text-blue-600 dark:text-blue-400 shadow-xs"
                     : "text-secondary hover:text-primary"
                   }`}
               >
@@ -796,12 +796,12 @@ export default function MultiPanAllotmentModal({
                 type="button"
                 onClick={() => setActiveTab("MANAGE_PANS")}
                 className={`px-2.5 py-1 rounded-md transition-all flex items-center gap-1 ${activeTab === "MANAGE_PANS"
-                    ? "bg-surface text-purple-600 dark:text-purple-400 shadow-xs"
+                    ? "bg-surface text-blue-600 dark:text-blue-400 shadow-xs"
                     : "text-secondary hover:text-primary"
                   }`}
               >
                 <span>Accounts</span>
-                <span className="text-[10px] bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20 px-1 rounded-full font-bold">
+                <span className="text-[10px] bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 px-1 rounded-full font-bold">
                   {profiles.length}
                 </span>
               </button>
@@ -824,8 +824,8 @@ export default function MultiPanAllotmentModal({
             <>
               {/* If no PANs saved, show friendly prompt to add PANs */}
               {profiles.length === 0 && !loadingProfiles && (
-                <div className="p-4 rounded-xl bg-purple-500/5 border border-purple-500/20 text-xs space-y-2.5 text-center">
-                  <div className="w-9 h-9 rounded-xl bg-purple-500/10 text-purple-600 dark:text-purple-400 flex items-center justify-center text-lg mx-auto border border-purple-500/20">
+                <div className="p-4 rounded-xl bg-blue-500/5 border border-blue-500/20 text-xs space-y-2.5 text-center">
+                  <div className="w-9 h-9 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center text-lg mx-auto border border-blue-500/20">
                     <i className="las la-id-card"></i>
                   </div>
                   <div>
@@ -838,7 +838,7 @@ export default function MultiPanAllotmentModal({
                   </div>
                   <Button
                     onClick={() => setActiveTab("MANAGE_PANS")}
-                    className="py-1.5 px-4 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs font-bold shadow-xs"
+                    className="py-1.5 px-4 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-xs"
                   >
                     <i className="las la-plus mr-1"></i> Add My First PAN
                   </Button>
@@ -852,7 +852,7 @@ export default function MultiPanAllotmentModal({
                     <span>Select Live Issue</span>
                     {loadingCompanies && (
                       <span className="text-muted font-normal lowercase flex items-center gap-1">
-                        <LoadingSpinner className="w-3 h-3 text-purple-500" /> fetching...
+                        <LoadingSpinner className="w-3 h-3 text-blue-500" /> fetching...
                       </span>
                     )}
                   </label>
@@ -870,7 +870,7 @@ export default function MultiPanAllotmentModal({
                             setSavedPanRecords({});
                           }}
                           className={`px-2.5 py-0.5 rounded-full whitespace-nowrap transition-all border ${registrar === reg
-                              ? "bg-purple-600 text-white border-purple-600"
+                              ? "bg-blue-600 text-white border-blue-600"
                               : "bg-elevated text-secondary border-default hover:border-strong"
                             }`}
                         >
@@ -890,7 +890,7 @@ export default function MultiPanAllotmentModal({
                 {/* Dropdown with Quick Next/Prev controls */}
                 <div className="flex items-center gap-1.5">
                   <select
-                    className="flex-1 bg-elevated border border-default rounded-xl px-3 py-2.5 text-xs sm:text-sm font-semibold text-primary focus:outline-none focus:border-purple-500 cursor-pointer transition-colors truncate"
+                    className="flex-1 bg-elevated border border-default rounded-xl px-3 py-2.5 text-xs sm:text-sm font-semibold text-primary focus:outline-none focus:border-blue-500 cursor-pointer transition-colors truncate"
                     value={selectedIpoKey}
                     onChange={(e) => {
                       setSelectedIpoKey(e.target.value);
@@ -943,7 +943,7 @@ export default function MultiPanAllotmentModal({
                     type="button"
                     onClick={() => handleNextPrevIpo("next", true)}
                     disabled={filteredIpos.length <= 1 || checking || profiles.length === 0}
-                    className="hidden sm:flex items-center gap-1.5 h-10 px-3 bg-purple-500/10 hover:bg-purple-500/20 text-purple-600 dark:text-purple-400 border border-purple-500/30 rounded-xl text-xs font-bold transition-all disabled:opacity-40 shrink-0"
+                    className="hidden sm:flex items-center gap-1.5 h-10 px-3 bg-blue-500/10 hover:bg-blue-500/20 text-blue-600 dark:text-blue-400 border border-blue-500/30 rounded-xl text-xs font-bold transition-all disabled:opacity-40 shrink-0"
                     title="Switch to next IPO and immediately check all saved PAN accounts"
                   >
                     <i className="las la-forward text-sm"></i>
@@ -963,7 +963,7 @@ export default function MultiPanAllotmentModal({
                       <button
                         type="button"
                         onClick={() => setShowQuickAdd((prev) => !prev)}
-                        className="text-purple-600 dark:text-purple-400 hover:underline flex items-center gap-1 font-semibold"
+                        className="text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-1 font-semibold"
                       >
                         <i className={`las ${showQuickAdd ? "la-times" : "la-plus-circle"}`}></i>
                         <span>{showQuickAdd ? "Close" : "+ Add PAN"}</span>
@@ -972,7 +972,7 @@ export default function MultiPanAllotmentModal({
                       <button
                         type="button"
                         onClick={() => setActiveTab("MANAGE_PANS")}
-                        className="text-purple-600 dark:text-purple-400 hover:underline flex items-center gap-1 font-semibold"
+                        className="text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-1 font-semibold"
                       >
                         <i className="las la-user-friends"></i> {profiles.length} Account{profiles.length !== 1 ? "s" : ""}
                       </button>
@@ -984,11 +984,11 @@ export default function MultiPanAllotmentModal({
                 {showQuickAdd && (
                   <form
                     onSubmit={handleQuickAddPan}
-                    className="p-3 bg-purple-500/5 border border-purple-500/20 rounded-xl space-y-2 animate-fade-in text-xs"
+                    className="p-3 bg-blue-500/5 border border-blue-500/20 rounded-xl space-y-2 animate-fade-in text-xs"
                   >
                     <div className="flex items-center justify-between">
                       <span className="font-bold text-primary flex items-center gap-1">
-                        <i className="las la-user-plus text-purple-600"></i>
+                        <i className="las la-user-plus text-blue-600"></i>
                         <span>Add Account (Saved to Firebase for all IPOs)</span>
                       </span>
                       <button
@@ -1003,7 +1003,7 @@ export default function MultiPanAllotmentModal({
                       <input
                         type="text"
                         placeholder="Account / Member Name (e.g. Dad)"
-                        className="bg-surface border border-default rounded-lg px-2.5 py-1.5 text-xs text-primary placeholder:text-muted focus:outline-none focus:border-purple-500"
+                        className="bg-surface border border-default rounded-lg px-2.5 py-1.5 text-xs text-primary placeholder:text-muted focus:outline-none focus:border-blue-500"
                         value={quickName}
                         onChange={(e) => setQuickName(e.target.value)}
                         required
@@ -1012,7 +1012,7 @@ export default function MultiPanAllotmentModal({
                         type="text"
                         placeholder="PAN (10 chars, e.g. ABCDE1234F)"
                         maxLength={10}
-                        className="bg-surface border border-default rounded-lg px-2.5 py-1.5 text-xs font-mono uppercase text-primary placeholder:text-muted focus:outline-none focus:border-purple-500"
+                        className="bg-surface border border-default rounded-lg px-2.5 py-1.5 text-xs font-mono uppercase text-primary placeholder:text-muted focus:outline-none focus:border-blue-500"
                         value={quickPan}
                         onChange={(e) => setQuickPan(e.target.value.toUpperCase())}
                         required
@@ -1021,7 +1021,7 @@ export default function MultiPanAllotmentModal({
                         <select
                           value={quickRelation}
                           onChange={(e) => setQuickRelation(e.target.value)}
-                          className="flex-1 bg-surface border border-default rounded-lg px-2 py-1.5 text-xs text-primary focus:outline-none focus:border-purple-500"
+                          className="flex-1 bg-surface border border-default rounded-lg px-2 py-1.5 text-xs text-primary focus:outline-none focus:border-blue-500"
                         >
                           <option value="Self">Self</option>
                           <option value="Father">Father</option>
@@ -1033,7 +1033,7 @@ export default function MultiPanAllotmentModal({
                         <Button
                           type="submit"
                           disabled={savingQuickPan}
-                          className="py-1.5 px-3 bg-purple-600 hover:bg-purple-700 text-white rounded-lg text-xs font-bold shrink-0"
+                          className="py-1.5 px-3 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold shrink-0"
                         >
                           {savingQuickPan ? <LoadingSpinner className="w-3 h-3 text-white" /> : "Save"}
                         </Button>
@@ -1048,7 +1048,7 @@ export default function MultiPanAllotmentModal({
                 <Button
                   onClick={() => handleCheck()}
                   disabled={checking || !selectedIpoKey || profiles.length === 0}
-                  className="sm:col-span-3 py-3 bg-purple-600 hover:bg-purple-700 active:bg-purple-800 text-white font-bold rounded-xl shadow-md shadow-purple-600/20 text-xs sm:text-sm flex items-center justify-center gap-2 transition-all min-h-[44px]"
+                  className="sm:col-span-3 py-3 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-bold rounded-xl shadow-md shadow-blue-600/20 text-xs sm:text-sm flex items-center justify-center gap-2 transition-all min-h-[44px]"
                 >
                   {checking ? (
                     <>
@@ -1085,8 +1085,8 @@ export default function MultiPanAllotmentModal({
                 <div className="space-y-3 pt-3 border-t border-default animate-fade-in">
                   {/* Informative Banner when Registrar Allotment is Not Declared Yet */}
                   {selectedIpo?.registrar === "CUSTOM" && (
-                    <div className="p-3.5 rounded-xl bg-purple-500/10 border border-purple-500/20 text-xs flex items-start gap-2.5">
-                      <div className="w-7 h-7 rounded-lg bg-purple-500/20 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0 mt-0.5">
+                    <div className="p-3.5 rounded-xl bg-blue-500/10 border border-blue-500/20 text-xs flex items-start gap-2.5">
+                      <div className="w-7 h-7 rounded-lg bg-blue-500/20 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0 mt-0.5">
                         <i className="las la-clock text-base"></i>
                       </div>
                       <div className="flex-1">
@@ -1094,7 +1094,7 @@ export default function MultiPanAllotmentModal({
                           <h4 className="font-bold text-primary text-xs sm:text-sm">
                             Registrar Allotment Pending
                           </h4>
-                          <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-600 dark:text-purple-400">
+                          <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-600 dark:text-blue-400">
                             Basis Not Published Yet
                           </span>
                         </div>
@@ -1114,7 +1114,7 @@ export default function MultiPanAllotmentModal({
                         {results.filter((r) => r.status === "ALLOTTED").length} Allotted
                       </span>
                       {results.some((r) => r.status === "APPLIED_PENDING") && (
-                        <span className="px-2 py-0.5 rounded-md text-[11px] font-bold bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20">
+                        <span className="px-2 py-0.5 rounded-md text-[11px] font-bold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
                           {results.filter((r) => r.status === "APPLIED_PENDING").length} Applied (Pending)
                         </span>
                       )}
@@ -1139,10 +1139,10 @@ export default function MultiPanAllotmentModal({
                           type="button"
                           onClick={handleSaveAllResults}
                           disabled={savingAppPan === "ALL"}
-                          className="self-start sm:self-auto text-xs font-bold px-3 py-1.5 rounded-lg bg-purple-500/10 hover:bg-purple-500/20 text-purple-600 dark:text-purple-400 border border-purple-500/20 flex items-center gap-1.5 transition-colors disabled:opacity-50"
+                          className="self-start sm:self-auto text-xs font-bold px-3 py-1.5 rounded-lg bg-blue-500/10 hover:bg-blue-500/20 text-blue-600 dark:text-blue-400 border border-blue-500/20 flex items-center gap-1.5 transition-colors disabled:opacity-50"
                         >
                           {savingAppPan === "ALL" ? (
-                            <LoadingSpinner className="w-3.5 h-3.5 text-purple-600" />
+                            <LoadingSpinner className="w-3.5 h-3.5 text-blue-600" />
                           ) : (
                             <i className="las la-cloud-upload-alt text-base"></i>
                           )}
@@ -1171,7 +1171,7 @@ export default function MultiPanAllotmentModal({
                               : isNotAllotted
                                 ? "bg-rose-500/5 border-rose-500/30"
                                 : isAppliedPending
-                                  ? "bg-purple-500/5 border-purple-500/30 shadow-xs"
+                                  ? "bg-blue-500/5 border-blue-500/30 shadow-xs"
                                   : isRejected
                                     ? "bg-amber-500/5 border-amber-500/30"
                                     : isNotApplied
@@ -1203,7 +1203,7 @@ export default function MultiPanAllotmentModal({
                                     : isNotAllotted
                                       ? "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20"
                                       : isAppliedPending
-                                        ? "bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/20"
+                                        ? "bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20"
                                         : isRejected
                                           ? "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20"
                                           : isNotApplied
@@ -1277,7 +1277,7 @@ export default function MultiPanAllotmentModal({
                             )}
 
                             {isAppliedPending && (
-                              <div className="space-y-2 pt-2 border-t border-purple-500/20">
+                              <div className="space-y-2 pt-2 border-t border-blue-500/20">
                                 <div className="grid grid-cols-2 gap-2">
                                   <div>
                                     <span className="text-[10px] uppercase font-bold text-muted block">
@@ -1288,15 +1288,15 @@ export default function MultiPanAllotmentModal({
                                     </span>
                                   </div>
                                   <div>
-                                    <span className="text-[10px] uppercase font-bold text-purple-600 dark:text-purple-400 block">
+                                    <span className="text-[10px] uppercase font-bold text-blue-600 dark:text-blue-400 block">
                                       Allotment Status
                                     </span>
-                                    <span className="font-mono font-bold text-xs text-purple-600 dark:text-purple-400 flex items-center gap-1">
+                                    <span className="font-mono font-bold text-xs text-blue-600 dark:text-blue-400 flex items-center gap-1">
                                       <i className="las la-clock"></i> Pending Release
                                     </span>
                                   </div>
                                 </div>
-                                <div className="bg-purple-500/10 border border-purple-500/20 p-2 rounded-lg text-[11px] text-purple-700 dark:text-purple-300">
+                                <div className="bg-blue-500/10 border border-blue-500/20 p-2 rounded-lg text-[11px] text-blue-700 dark:text-blue-300">
                                   <div className="flex items-center gap-1 font-bold mb-0.5">
                                     <i className="las la-check-circle"></i>
                                     <span>Application Active in Portfolio</span>
@@ -1424,7 +1424,7 @@ export default function MultiPanAllotmentModal({
             <div className="space-y-4 animate-fade-in">
               <div className="bg-elevated border border-default p-4 rounded-xl">
                 <h3 className="text-xs sm:text-sm font-bold text-primary mb-1 flex items-center gap-1.5">
-                  <i className="las la-user-plus text-purple-600 dark:text-purple-400 text-base"></i>{" "}
+                  <i className="las la-user-plus text-blue-600 dark:text-blue-400 text-base"></i>{" "}
                   Add Account / Family Member
                 </h3>
                 <p className="text-[11px] text-secondary mb-3">
@@ -1436,7 +1436,7 @@ export default function MultiPanAllotmentModal({
                     <input
                       type="text"
                       placeholder="Account Name (e.g. Dad, Mom, Self)"
-                      className="bg-surface border border-default rounded-lg px-3 py-2 text-xs text-primary placeholder:text-muted focus:outline-none focus:border-purple-500"
+                      className="bg-surface border border-default rounded-lg px-3 py-2 text-xs text-primary placeholder:text-muted focus:outline-none focus:border-blue-500"
                       value={newName}
                       onChange={(e) => setNewName(e.target.value)}
                     />
@@ -1444,14 +1444,14 @@ export default function MultiPanAllotmentModal({
                       type="text"
                       placeholder="PAN (10 chars, e.g. ABCDE1234F)"
                       maxLength={10}
-                      className="bg-surface border border-default rounded-lg px-3 py-2 text-xs font-mono uppercase text-primary placeholder:text-muted focus:outline-none focus:border-purple-500"
+                      className="bg-surface border border-default rounded-lg px-3 py-2 text-xs font-mono uppercase text-primary placeholder:text-muted focus:outline-none focus:border-blue-500"
                       value={newPan}
                       onChange={(e) => setNewPan(e.target.value.toUpperCase())}
                     />
                     <select
                       value={newRelation}
                       onChange={(e) => setNewRelation(e.target.value)}
-                      className="bg-surface border border-default rounded-lg px-3 py-2 text-xs text-primary focus:outline-none focus:border-purple-500 cursor-pointer"
+                      className="bg-surface border border-default rounded-lg px-3 py-2 text-xs text-primary focus:outline-none focus:border-blue-500 cursor-pointer"
                     >
                       <option value="Self">Self</option>
                       <option value="Father">Father</option>
@@ -1467,7 +1467,7 @@ export default function MultiPanAllotmentModal({
                     <Button
                       type="submit"
                       disabled={savingPan || !newPan.trim()}
-                      className="text-xs py-2 px-4 bg-purple-600 hover:bg-purple-700 text-white rounded-xl font-bold flex items-center gap-1.5"
+                      className="text-xs py-2 px-4 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold flex items-center gap-1.5"
                     >
                       {savingPan ? (
                         <>
@@ -1490,8 +1490,8 @@ export default function MultiPanAllotmentModal({
                 <div className="flex items-center justify-between text-xs text-secondary font-bold uppercase tracking-wider px-1">
                   <span>Saved Accounts ({profiles.length})</span>
                   {loadingProfiles && (
-                    <span className="text-[10px] text-purple-600 flex items-center gap-1 lowercase">
-                      <LoadingSpinner className="w-3 h-3 text-purple-600" /> loading...
+                    <span className="text-[10px] text-blue-600 flex items-center gap-1 lowercase">
+                      <LoadingSpinner className="w-3 h-3 text-blue-600" /> loading...
                     </span>
                   )}
                 </div>
@@ -1513,7 +1513,7 @@ export default function MultiPanAllotmentModal({
                         className="p-3.5 flex items-center justify-between gap-3 hover:bg-elevated transition-colors"
                       >
                         <div className="flex items-center gap-3">
-                          <div className="w-9 h-9 rounded-xl bg-purple-500/10 border border-purple-500/20 flex items-center justify-center font-bold text-xs text-purple-600 dark:text-purple-400 shrink-0">
+                          <div className="w-9 h-9 rounded-xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center font-bold text-xs text-blue-600 dark:text-blue-400 shrink-0">
                             {p.name.charAt(0).toUpperCase()}
                           </div>
                           <div>
@@ -1527,7 +1527,7 @@ export default function MultiPanAllotmentModal({
                                 </span>
                               )}
                             </div>
-                            <p className="text-[11px] font-mono font-bold text-purple-600 dark:text-purple-400">
+                            <p className="text-[11px] font-mono font-bold text-blue-600 dark:text-blue-400">
                               {p.pan}
                             </p>
                           </div>
@@ -1550,7 +1550,7 @@ export default function MultiPanAllotmentModal({
               <div className="pt-2 flex justify-end">
                 <Button
                   onClick={() => setActiveTab("CHECK")}
-                  className="text-xs py-2 px-4 bg-purple-600 hover:bg-purple-700 text-white rounded-xl font-bold"
+                  className="text-xs py-2 px-4 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold"
                 >
                   Back to Check Allotment <i className="las la-arrow-right ml-1"></i>
                 </Button>
@@ -1567,7 +1567,7 @@ export default function MultiPanAllotmentModal({
           </span>
           <button
             onClick={onClose}
-            className="text-primary hover:text-purple-600 font-semibold transition-colors shrink-0 ml-2"
+            className="text-primary hover:text-blue-600 font-semibold transition-colors shrink-0 ml-2"
           >
             Done
           </button>

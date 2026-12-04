@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useState } from "react";
 import { useUiStore } from "@/store/useUiStore";
@@ -243,7 +243,7 @@ export default function AccountOverview({ account, trades }: AccountOverviewProp
                <p className="text-[11px] font-bold text-secondary uppercase tracking-widest">Profit Factor</p>
                <p className="text-2xl font-black tracking-tight text-primary mt-1">{profitFactor.toFixed(2)}</p>
              </div>
-             <div className="w-12 h-12 rounded-xl bg-purple-500/10 flex items-center justify-center text-purple-500">
+             <div className="w-12 h-12 rounded-xl bg-teal-500/10 flex items-center justify-center text-teal-500">
                <i className="las la-balance-scale text-2xl"></i>
              </div>
           </div>

@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
@@ -16,7 +16,7 @@ export function Tier4Elite({ hasAccess }: Props) {
     <div className="mt-12 space-y-4">
       <div>
         <h2 className="text-xl font-bold text-primary flex items-center gap-2">
-          <i className="las la-crown text-purple-500"></i> Institutional System
+          <i className="las la-crown text-amber-500"></i> Institutional System
         </h2>
         <p className="text-sm text-secondary">Statistical processing engines and deep server-side logic.</p>
       </div>
@@ -25,9 +25,9 @@ export function Tier4Elite({ hasAccess }: Props) {
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           
           {/* Statistical Analysis Dashboard */}
-          <Card className="border-default shadow-sm border-purple-500/20">
-            <CardHeader className="py-4 border-b border-subtle bg-purple-500/5">
-              <CardTitle className="text-sm uppercase tracking-widest flex items-center gap-2 text-purple-500">
+          <Card className="border-default shadow-sm border-amber-500/20">
+            <CardHeader className="py-4 border-b border-subtle bg-amber-500/5">
+              <CardTitle className="text-sm uppercase tracking-widest flex items-center gap-2 text-amber-500">
                 <i className="las la-chart-area text-lg"></i> Statistical Analysis
               </CardTitle>
             </CardHeader>
@@ -54,7 +54,7 @@ export function Tier4Elite({ hasAccess }: Props) {
                   <span className="text-xs font-bold text-secondary bg-surface px-2 py-1 rounded">Monte Carlo Ruin Curve (Mock)</span>
                 </div>
                 {/* SVG mock of a downward curve */}
-                <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="w-full h-full stroke-purple-500 fill-purple-500/10 stroke-2">
+                <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="w-full h-full stroke-amber-500 fill-amber-500/10 stroke-2">
                   <path d="M0,10 C20,15 40,30 60,70 C80,90 90,95 100,98 L100,100 L0,100 Z"></path>
                 </svg>
               </div>
@@ -62,10 +62,10 @@ export function Tier4Elite({ hasAccess }: Props) {
           </Card>
 
           {/* The "Kill-Switch" Component */}
-          <Card className="border-default shadow-sm border-purple-500/20 overflow-hidden relative">
+          <Card className="border-default shadow-sm border-amber-500/20 overflow-hidden relative">
             <div className="absolute top-0 right-0 w-32 h-32 bg-rose-500/10 rounded-bl-full -z-10"></div>
-            <CardHeader className="py-4 border-b border-subtle bg-purple-500/5">
-              <CardTitle className="text-sm uppercase tracking-widest flex items-center gap-2 text-purple-500">
+            <CardHeader className="py-4 border-b border-subtle bg-amber-500/5">
+              <CardTitle className="text-sm uppercase tracking-widest flex items-center gap-2 text-amber-500">
                 <i className="las la-power-off text-lg"></i> Automated Account Lockout
               </CardTitle>
             </CardHeader>

@@ -177,11 +177,10 @@ export default function UserDashboardCommandCenter() {
         </div>
 
         {/* Win Rate Card */}
-        <div className="premium-card p-6 border-t-2 border-t-purple-500 relative overflow-hidden group">
-          <div className="absolute inset-0 bg-gradient-to-br from-purple-500/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500"></div>
+        <div className="premium-card p-4 sm:p-6 border-t-2 border-t-blue-500 relative overflow-hidden group">
           <div className="relative z-10">
             <h3 className="text-xs font-bold text-muted uppercase tracking-widest">Win Rate</h3>
-            <p className="text-3xl font-black text-purple-600 dark:text-purple-400 mt-2 drop-shadow-md">
+            <p className="text-2xl sm:text-3xl font-black text-blue-600 dark:text-blue-400 mt-2">
               {metrics.winRate.toFixed(1)}%
             </p>
             <div className="text-xs font-bold text-muted mt-2 border-t border-default pt-2">From {metrics.totalTradesCount} total trades</div>

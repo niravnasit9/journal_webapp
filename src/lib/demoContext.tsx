@@ -43,9 +43,9 @@ export const DemoProvider = ({ children }: { children: React.ReactNode }) => {
     localStorage.setItem('isDemoMode', String(newVal));
     
     if (newVal) {
-      toast.success("Demo Mode Activated: Viewing dummy data", { icon: '🎮' });
+      toast.success("Demo Mode Activated: Viewing dummy data");
     } else {
-      toast.success("Demo Mode Disabled: Viewing live data", { icon: '🟢' });
+      toast.success("Demo Mode Disabled: Viewing live data");
     }
     
     setTimeout(() => {

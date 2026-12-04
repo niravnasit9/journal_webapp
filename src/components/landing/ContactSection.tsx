@@ -2,20 +2,20 @@
 
 export default function ContactSection() {
   return (
-    <section id="contact" className="py-24 relative overflow-hidden bg-slate-50 dark:bg-base transition-colors duration-300">
-      <div className="absolute top-0 inset-x-0 h-px bg-gradient-to-r from-transparent via-slate-200 dark:via-white/10 to-transparent"></div>
+    <section id="contact" className="py-16 sm:py-24 relative overflow-hidden bg-slate-50 dark:bg-base transition-colors duration-300">
+      <div className="absolute top-0 inset-x-0 h-px bg-slate-200 dark:bg-white/10"></div>
       
-      <div className="max-w-4xl mx-auto px-6 relative z-10">
-        <div className="text-center max-w-2xl mx-auto mb-16">
+      <div className="max-w-4xl mx-auto px-4 sm:px-6 relative z-10">
+        <div className="text-center max-w-2xl mx-auto mb-12 sm:mb-16">
           <h2 className="text-3xl md:text-5xl font-bold tracking-tight mb-4 text-slate-900 dark:text-white">
-            Get in <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-indigo-600 dark:from-blue-400 dark:to-indigo-400">touch</span>.
+            Get in <span className="text-blue-600 dark:text-blue-400">touch</span>.
           </h2>
           <p className="text-slate-600 dark:text-slate-400 text-lg">
             Have questions about our enterprise plans, need support, or just want to say hi? We'd love to hear from you.
           </p>
         </div>
 
-        <div className="bg-white dark:bg-surface/50 border border-slate-200 dark:border-white/10 rounded-3xl p-8 md:p-12 shadow-xl">
+        <div className="bg-white dark:bg-surface/50 border border-slate-200 dark:border-white/10 rounded-3xl p-6 sm:p-8 md:p-12 shadow-sm">
           <form className="space-y-6" onSubmit={(e) => e.preventDefault()}>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div className="space-y-2">
@@ -54,7 +54,7 @@ export default function ContactSection() {
               ></textarea>
             </div>
             
-            <button className="w-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-bold py-4 rounded-xl transition-all shadow-[0_0_20px_rgba(59,130,246,0.3)] hover:shadow-[0_0_30px_rgba(59,130,246,0.5)]">
+            <button className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 rounded-xl transition-colors shadow-sm">
               Send Message
             </button>
           </form>

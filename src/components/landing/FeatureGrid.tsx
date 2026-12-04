@@ -12,17 +12,17 @@ export default function FeatureGrid() {
       title: "Advanced MFE/MAE Analysis",
       description: "Identify trades that were in profit but closed for a loss. Uncover your hidden flaws and optimize your exit strategies instantly.",
       icon: "la-chart-bar",
-      color: "text-indigo-400",
-      bg: "bg-indigo-500/10",
-      border: "border-indigo-500/20"
+      color: "text-sky-500",
+      bg: "bg-sky-500/10",
+      border: "border-sky-500/20"
     },
     {
       title: "Interactive Equity Curves",
       description: "Visualize your portfolio's growth over time with interactive, brushable charts. Zoom into specific drawdowns and analyze performance.",
       icon: "la-chart-area",
-      color: "text-purple-400",
-      bg: "bg-purple-500/10",
-      border: "border-purple-500/20"
+      color: "text-teal-500",
+      bg: "bg-teal-500/10",
+      border: "border-teal-500/20"
     },
     {
       title: "Strategic Playbooks",
@@ -51,13 +51,13 @@ export default function FeatureGrid() {
   ];
 
   return (
-    <section id="features" className="py-24 relative overflow-hidden bg-slate-50 dark:bg-base transition-colors duration-300">
-      <div className="absolute top-0 inset-x-0 h-px bg-gradient-to-r from-transparent via-slate-200 dark:via-white/10 to-transparent"></div>
+    <section id="features" className="py-16 sm:py-24 relative overflow-hidden bg-slate-50 dark:bg-base transition-colors duration-300">
+      <div className="absolute top-0 inset-x-0 h-px bg-slate-200 dark:bg-white/10"></div>
       
-      <div className="max-w-7xl mx-auto px-6 relative z-10">
-        <div className="text-center max-w-2xl mx-auto mb-16">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 relative z-10">
+        <div className="text-center max-w-2xl mx-auto mb-12 sm:mb-16">
           <h2 className="text-3xl md:text-5xl font-bold tracking-tight mb-4 text-slate-900 dark:text-white">
-            Everything you need to <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-indigo-600 dark:from-blue-400 dark:to-indigo-400">master the markets</span>.
+            Everything you need to <span className="text-blue-600 dark:text-blue-400">master the markets</span>.
           </h2>
           <p className="text-slate-600 dark:text-slate-400 text-lg">
             Built by traders, for traders. ProfitPulse provides institutional-grade analytics wrapped in a beautiful, intuitive interface.
@@ -75,11 +75,8 @@ export default function FeatureGrid() {
             return (
               <div 
                 key={i} 
-                className={`group ${spanClass} bg-white dark:bg-surface/50 border border-slate-200 dark:border-white/10 p-8 rounded-3xl transition-all duration-300 hover:shadow-2xl hover:shadow-blue-900/5 dark:hover:shadow-[0_0_30px_rgba(30,58,138,0.2)] hover:-translate-y-1 flex flex-col justify-between overflow-hidden relative`}
+                className={`group ${spanClass} bg-white dark:bg-surface/50 border border-slate-200 dark:border-white/10 p-6 sm:p-8 rounded-3xl transition-all duration-300 hover:shadow-lg hover:-translate-y-1 flex flex-col justify-between overflow-hidden relative`}
               >
-                {/* Subtle background gradient glow on hover */}
-                <div className={`absolute inset-0 bg-gradient-to-br ${feature.bg} opacity-0 group-hover:opacity-10 transition-opacity duration-500 pointer-events-none`}></div>
-                
                 <div className="relative z-10">
                   <div className={`w-12 h-12 rounded-xl flex items-center justify-center mb-6 ${feature.bg} ${feature.border} border transition-transform group-hover:scale-110 group-hover:rotate-3`}>
                     <i className={`las ${feature.icon} text-2xl ${feature.color}`}></i>
