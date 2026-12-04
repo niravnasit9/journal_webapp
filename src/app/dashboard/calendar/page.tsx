@@ -13,7 +13,7 @@ const CustomEconomicNews = () => {
   const [dateFilter, setDateFilter] = useState("Today");
   const [showFilters, setShowFilters] = useState(false);
   const [timeMode, setTimeMode] = useState<"absolute"|"remaining">("remaining");
-  const [impacts, setImpacts] = useState<string[]>(["High", "Medium", "Low", "Non-Economic"]);
+  const [impacts, setImpacts] = useState<string[]>(["High"]);
 
   const { activeWorkspace } = useUiStore();
 
@@ -215,6 +215,15 @@ const CustomEconomicNews = () => {
               ? "There are currently no major macroeconomic events scheduled for the Indian market in this period." 
               : "There are no major global macroeconomic events that match your filters."}
           </p>
+          {dateFilter !== "This Week" && news.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setDateFilter("This Week")}
+              className="mt-4 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold transition-colors"
+            >
+              View This Week&apos;s Events
+            </button>
+          )}
         </div>
       ) : (
         <>
@@ -331,7 +340,7 @@ export default function CalendarPage() {
   const isDomestic = activeWorkspace === "DOMESTIC";
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-500 max-w-7xl mx-auto font-sans">
+    <div className="w-full space-y-6 animate-in fade-in duration-500 max-w-7xl mx-auto font-sans">
       
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>

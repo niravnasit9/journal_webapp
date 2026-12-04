@@ -65,42 +65,13 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     fetchGlobalSettings();
   }, []);
 
+  // Default workspace is always GLOBAL on initial load; users can toggle to DOMESTIC manually
   useEffect(() => {
-    const setInitialWorkspace = async () => {
-      if (!user || role === "admin" || isDemoMode) return;
-      try {
-        const accQuery = query(collection(db, "accounts"), where("owner_uid", "==", user.uid));
-        const accSnap = await getDocs(accQuery);
-        
-        let domesticTradeCount = 0;
-        let globalTradeCount = 0;
-
-        for (const docSnap of accSnap.docs) {
-          const acc = docSnap.data();
-          const tQuery = query(collection(db, "trades"), where("account_id", "==", docSnap.id));
-          const tSnap = await getDocs(tQuery);
-          if (acc.market_type === "DOMESTIC") {
-            domesticTradeCount += tSnap.size;
-          } else {
-            globalTradeCount += tSnap.size;
-          }
-        }
-
-        // Only switch if there's a clear majority to avoid unnecessary switching
-        if (domesticTradeCount > globalTradeCount && activeWorkspace !== "DOMESTIC") {
-          setWorkspace("DOMESTIC");
-        } else if (globalTradeCount > domesticTradeCount && activeWorkspace !== "GLOBAL") {
-          setWorkspace("GLOBAL");
-        }
-        
-      } catch (e) {
-        console.error("Failed to set initial workspace", e);
-      }
-    };
-
-    setInitialWorkspace();
+    if (activeWorkspace !== "GLOBAL") {
+      setWorkspace("GLOBAL");
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user, role, isDemoMode]); // Removed setWorkspace from dependencies to prevent infinite loops
+  }, []);
 
   useEffect(() => {
     if (isMobileMenuOpen) {
