@@ -33,6 +33,7 @@ export default function NeedsReviewModal({ isOpen, onClose, trades, onComplete }
 
   // Form State
   const [selectedStrategyId, setSelectedStrategyId] = useState("");
+  const [indicatorName, setIndicatorName] = useState("");
   const [emotion, setEmotion] = useState("Calm");
   const [grade, setGrade] = useState("B");
   const [notes, setNotes] = useState("");
@@ -60,6 +61,7 @@ export default function NeedsReviewModal({ isOpen, onClose, trades, onComplete }
 
   const resetForm = () => {
     setSelectedStrategyId("");
+    setIndicatorName("");
     setEmotion("Calm");
     setGrade("B");
     setNotes("");
@@ -71,7 +73,11 @@ export default function NeedsReviewModal({ isOpen, onClose, trades, onComplete }
   const handleSave = async () => {
     if (!currentTrade) return;
     if (!selectedStrategyId) {
-      toast.error("Please select a Strategy.");
+      toast.error("Please select a Strategy option.");
+      return;
+    }
+    if (selectedStrategyId === "__INDICATOR_ONLY__" && !indicatorName.trim()) {
+      toast.error("Please enter the Indicator name.");
       return;
     }
 
@@ -81,6 +87,10 @@ export default function NeedsReviewModal({ isOpen, onClose, trades, onComplete }
       await updateDoc(tradeRef, {
         is_reviewed: true,
         strategy_id: selectedStrategyId,
+        indicator_name:
+          selectedStrategyId === "__NO_STRATEGY__"
+            ? null
+            : indicatorName.trim() || null,
         emotion: emotion,
         setup_grade: grade,
         review_notes: notes,
@@ -162,11 +172,46 @@ export default function NeedsReviewModal({ isOpen, onClose, trades, onComplete }
                     className="w-full bg-white dark:bg-slate-900 border border-default rounded-lg p-2.5 text-sm text-primary focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none transition-all"
                   >
                     <option value="">-- Select Strategy --</option>
+                    <option value="__NO_STRATEGY__">No Strategy (Entered Without Confirmation)</option>
+                    <option value="__INDICATOR_ONLY__">Only Indicator (No Playbook)</option>
                     {strategies.map(s => (
                       <option key={s.id} value={s.id}>{s.name}</option>
                     ))}
                   </select>
                 </div>
+
+                {selectedStrategyId && selectedStrategyId !== "__NO_STRATEGY__" && (
+                  <div>
+                    <label className="block text-xs font-bold text-muted uppercase tracking-widest mb-2">
+                      {selectedStrategyId === "__INDICATOR_ONLY__"
+                        ? "Indicator Used (Required)"
+                        : "Indicator + Strategy (Optional)"}
+                    </label>
+                    <input
+                      type="text"
+                      value={indicatorName}
+                      onChange={(e) => setIndicatorName(e.target.value)}
+                      placeholder="e.g. VWAP, RSI Divergence, 20 EMA, Supertrend..."
+                      className="w-full bg-surface border border-default rounded-lg p-2.5 text-sm text-primary focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none transition-all"
+                    />
+                    <div className="flex flex-wrap gap-1.5 mt-2">
+                      {["VWAP", "RSI", "20 EMA", "Supertrend", "MACD"].map((ind) => (
+                        <button
+                          key={ind}
+                          type="button"
+                          onClick={() => setIndicatorName(ind)}
+                          className={`px-2 py-0.5 rounded text-[11px] font-semibold border transition-colors cursor-pointer ${
+                            indicatorName === ind
+                              ? "bg-blue-600 text-white border-blue-600"
+                              : "bg-base text-secondary border-default hover:text-primary"
+                          }`}
+                        >
+                          {ind}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

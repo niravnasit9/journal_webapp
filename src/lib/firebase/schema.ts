@@ -111,6 +111,7 @@ export interface TradeDoc {
   emotion?: "FOMO" | "Revenge" | "Confident" | "Bored" | "Tilted" | "Neutral";
   setup_grade?: "A+" | "A" | "B" | "C";
   strategy_id?: string | null;
+  indicator_name?: string | null;
   notes: string;
   screenshot_url: string;
   entry_chart_url?: string;

@@ -20,7 +20,7 @@ interface StrategyEdgeLeaderboardProps {
   isDomestic: boolean;
   currencySymbol: string;
   onEditStrategy: (strategy: StrategyDoc) => void;
-  onTradeTagged: (tradeId: string, strategyId: string) => void;
+  onTradeTagged: (tradeId: string, strategyId: string, indicatorName?: string | null) => void;
 }
 
 type TimeframeKey = "ALL" | "30D" | "MONTH" | "WEEK";
@@ -46,6 +46,9 @@ interface StrategyRow {
   dayPnl: { day: string; pnl: number; count: number }[];
   highGrade: { count: number; wins: number; pnl: number };
   lowGrade: { count: number; wins: number; pnl: number };
+  indicatorCount: number;
+  topIndicator: string | null;
+  isVirtual?: boolean;
 }
 
 function MiniSparkline({ data, positive }: { data: number[]; positive: boolean }) {
@@ -112,6 +115,7 @@ export default function StrategyEdgeLeaderboard({
   // Quick-tagger modal state
   const [isTagModalOpen, setIsTagModalOpen] = useState(false);
   const [pendingTags, setPendingTags] = useState<Record<string, string>>({});
+  const [pendingIndicators, setPendingIndicators] = useState<Record<string, string>>({});
   const [savingTags, setSavingTags] = useState(false);
 
   const getNet = (t: TradeDoc) =>
@@ -145,6 +149,8 @@ export default function StrategyEdgeLeaderboard({
 
   const untaggedTrades = useMemo(() => {
     const validIds = new Set(strategies.map((s) => s.id));
+    validIds.add("__NO_STRATEGY__");
+    validIds.add("__INDICATOR_ONLY__");
     return scopedTrades
       .filter((t) => !t.strategy_id || !validIds.has(t.strategy_id))
       .sort((a, b) => new Date(b.close_time).getTime() - new Date(a.close_time).getTime());
@@ -153,10 +159,38 @@ export default function StrategyEdgeLeaderboard({
   const rows = useMemo<StrategyRow[]>(() => {
     const dayOrder = ["Mon", "Tue", "Wed", "Thu", "Fri"];
 
-    return strategies.map((strategy) => {
+    const virtualBuckets: StrategyDoc[] = [
+      {
+        id: "__NO_STRATEGY__",
+        owner_uid: "",
+        name: "No Strategy (No Confirmation)",
+        description: "Trades entered without a confirmed playbook setup",
+        rules: [],
+        created_at: "",
+        updated_at: "",
+      },
+      {
+        id: "__INDICATOR_ONLY__",
+        owner_uid: "",
+        name: "Only Indicator",
+        description: "Trades taken solely from a single indicator signal",
+        rules: [],
+        created_at: "",
+        updated_at: "",
+      },
+    ];
+
+    const allBuckets = [...strategies, ...virtualBuckets];
+
+    return allBuckets.map((strategy) => {
+      const isVirtual =
+        strategy.id === "__NO_STRATEGY__" || strategy.id === "__INDICATOR_ONLY__";
       const sTrades = scopedTrades
         .filter((t) => t.strategy_id === strategy.id)
         .sort((a, b) => new Date(a.close_time).getTime() - new Date(b.close_time).getTime());
+
+      const indMap = new Map<string, number>();
+      let indicatorCount = 0;
 
       let wins = 0;
       let losses = 0;
@@ -232,7 +266,21 @@ export default function StrategyEdgeLeaderboard({
           if (pnl > 0) lowGrade.wins++;
           lowGrade.pnl += pnl;
         }
+
+        if (t.indicator_name) {
+          indicatorCount++;
+          indMap.set(t.indicator_name, (indMap.get(t.indicator_name) || 0) + 1);
+        }
       });
+
+      let topIndicator: string | null = null;
+      let topIndCount = 0;
+      for (const [ind, cnt] of Array.from(indMap.entries())) {
+        if (cnt > topIndCount) {
+          topIndCount = cnt;
+          topIndicator = ind;
+        }
+      }
 
       const tradesCount = sTrades.length;
       const winRate = tradesCount > 0 ? (wins / tradesCount) * 100 : 0;
@@ -281,6 +329,9 @@ export default function StrategyEdgeLeaderboard({
         dayPnl,
         highGrade,
         lowGrade,
+        indicatorCount,
+        topIndicator,
+        isVirtual,
       };
     });
   }, [strategies, scopedTrades, isDomestic]);
@@ -315,10 +366,17 @@ export default function StrategyEdgeLeaderboard({
   }, [rows, sortBy, sortDir]);
 
   const topEdge = useMemo(() => {
-    const active = rows.filter((r) => r.tradesCount > 0);
+    const active = rows.filter(
+      (r) => r.tradesCount > 0 && r.strategy.id !== "__NO_STRATEGY__"
+    );
     if (active.length === 0) return null;
     return [...active].sort((a, b) => b.netPnl - a.netPnl)[0];
   }, [rows]);
+
+  const noStrategyRow = useMemo(
+    () => rows.find((r) => r.strategy.id === "__NO_STRATEGY__") || null,
+    [rows]
+  );
 
   const edgeStats = useMemo(() => {
     const active = rows.filter((r) => r.tradesCount > 0);
@@ -351,13 +409,28 @@ export default function StrategyEdgeLeaderboard({
     setSavingTags(true);
     try {
       await Promise.all(
-        entries.map(([tradeId, strategyId]) =>
-          setDoc(doc(db, "trades", tradeId), { strategy_id: strategyId }, { merge: true })
-        )
+        entries.map(([tradeId, strategyId]) => {
+          const ind =
+            strategyId === "__NO_STRATEGY__"
+              ? null
+              : (pendingIndicators[tradeId] || "").trim() || null;
+          return setDoc(
+            doc(db, "trades", tradeId),
+            { strategy_id: strategyId, indicator_name: ind },
+            { merge: true }
+          );
+        })
       );
-      entries.forEach(([tradeId, strategyId]) => onTradeTagged(tradeId, strategyId));
+      entries.forEach(([tradeId, strategyId]) => {
+        const ind =
+          strategyId === "__NO_STRATEGY__"
+            ? null
+            : (pendingIndicators[tradeId] || "").trim() || null;
+        onTradeTagged(tradeId, strategyId, ind);
+      });
       toast.success(`Tagged ${entries.length} trade${entries.length > 1 ? "s" : ""}!`);
       setPendingTags({});
+      setPendingIndicators({});
       setIsTagModalOpen(false);
     } catch (err) {
       console.error("Error tagging trades:", err);
@@ -503,7 +576,11 @@ export default function StrategyEdgeLeaderboard({
               </span>
             </p>
             <p className="text-xs text-secondary mt-1 truncate">
-              {untaggedTrades.length > 0
+              {noStrategyRow && noStrategyRow.tradesCount > 0
+                ? `No confirmation: ${noStrategyRow.tradesCount} trade${noStrategyRow.tradesCount > 1 ? "s" : ""} (${
+                    noStrategyRow.netPnl >= 0 ? "+" : "-"
+                  }${formatMoney(noStrategyRow.netPnl)})`
+                : untaggedTrades.length > 0
                 ? "Assign strategies for exact ranking"
                 : "All trades in period are tagged!"}
             </p>
@@ -705,16 +782,18 @@ export default function StrategyEdgeLeaderboard({
                         ))}
                       </div>
 
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onEditStrategy(row.strategy);
-                        }}
-                        className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
-                      >
-                        Edit Playbook Rules →
-                      </button>
+                      {!row.isVirtual && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onEditStrategy(row.strategy);
+                          }}
+                          className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                        >
+                          Edit Playbook Rules →
+                        </button>
+                      )}
                     </div>
                   )}
                 </div>
@@ -808,7 +887,15 @@ export default function StrategyEdgeLeaderboard({
                                 {row.strategy.name}
                               </p>
                               <p className="text-[11px] text-muted">
-                                {row.strategy.rules?.length || 0} rules
+                                {row.isVirtual
+                                  ? row.topIndicator
+                                    ? `Top Indicator: ${row.topIndicator}`
+                                    : "Discipline & Confirmation Tracker"
+                                  : `${row.strategy.rules?.length || 0} rules${
+                                      row.topIndicator
+                                        ? ` · + ${row.topIndicator} (${row.indicatorCount}x)`
+                                        : ""
+                                    }`}
                               </p>
                             </div>
                           </div>
@@ -1012,16 +1099,18 @@ export default function StrategyEdgeLeaderboard({
                                     <p className="text-xs text-muted">No rules defined.</p>
                                   )}
                                 </div>
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    onEditStrategy(row.strategy);
-                                  }}
-                                  className="mt-3 text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline text-left cursor-pointer"
-                                >
-                                  Edit Playbook Rules →
-                                </button>
+                                {!row.isVirtual && (
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      onEditStrategy(row.strategy);
+                                    }}
+                                    className="mt-3 text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline text-left cursor-pointer"
+                                  >
+                                    Edit Playbook Rules →
+                                  </button>
+                                )}
                               </div>
                             </div>
                           </td>
@@ -1095,20 +1184,39 @@ export default function StrategyEdgeLeaderboard({
                       </span>
                     </div>
 
-                    <select
-                      value={pendingTags[t.id] || ""}
-                      onChange={(e) =>
-                        setPendingTags((prev) => ({ ...prev, [t.id]: e.target.value }))
-                      }
-                      className="bg-base border border-default rounded-xl px-3 py-1.5 text-xs font-semibold text-primary focus:outline-none focus:border-blue-500 sm:w-52"
-                    >
-                      <option value="">Select strategy...</option>
-                      {strategies.map((s) => (
-                        <option key={s.id} value={s.id}>
-                          {s.name}
-                        </option>
-                      ))}
-                    </select>
+                    <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
+                      <select
+                        value={pendingTags[t.id] || ""}
+                        onChange={(e) =>
+                          setPendingTags((prev) => ({ ...prev, [t.id]: e.target.value }))
+                        }
+                        className="bg-base border border-default rounded-xl px-3 py-1.5 text-xs font-semibold text-primary focus:outline-none focus:border-blue-500 sm:w-52"
+                      >
+                        <option value="">Select strategy...</option>
+                        <option value="__NO_STRATEGY__">No Strategy (No Confirmation)</option>
+                        <option value="__INDICATOR_ONLY__">Only Indicator</option>
+                        {strategies.map((s) => (
+                          <option key={s.id} value={s.id}>
+                            {s.name}
+                          </option>
+                        ))}
+                      </select>
+
+                      {pendingTags[t.id] && pendingTags[t.id] !== "__NO_STRATEGY__" && (
+                        <input
+                          type="text"
+                          value={pendingIndicators[t.id] || ""}
+                          onChange={(e) =>
+                            setPendingIndicators((prev) => ({
+                              ...prev,
+                              [t.id]: e.target.value,
+                            }))
+                          }
+                          placeholder="Indicator (e.g. VWAP, RSI)"
+                          className="bg-base border border-default rounded-xl px-3 py-1.5 text-xs text-primary placeholder:text-muted focus:outline-none focus:border-blue-500 sm:w-40"
+                        />
+                      )}
+                    </div>
                   </div>
                 );
               })}
