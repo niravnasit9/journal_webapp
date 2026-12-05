@@ -281,21 +281,21 @@ export default function StrategiesPage() {
   };
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto font-sans pb-16 animate-in fade-in">
+    <div className="w-full space-y-4 sm:space-y-6 max-w-7xl mx-auto font-sans pb-16 animate-in fade-in overflow-x-hidden">
       {/* Cockpit Hero Card */}
       <div className="rounded-2xl bg-surface border border-default overflow-hidden shadow-sm">
         <div className="h-1 w-full bg-blue-600" />
-        <div className="p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="flex items-start gap-4">
-            <div className="w-12 h-12 rounded-2xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center shrink-0 text-blue-600 dark:text-blue-400">
-              <i className="las la-chess-knight text-2xl" />
+        <div className="p-4 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="flex items-start gap-3 sm:gap-4 min-w-0">
+            <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center shrink-0 text-blue-600 dark:text-blue-400">
+              <i className="las la-chess-knight text-xl sm:text-2xl" />
             </div>
-            <div>
-              <div className="flex flex-wrap items-center gap-2.5">
-                <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-primary">
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="text-lg sm:text-2xl font-extrabold tracking-tight text-primary">
                   Strategies &amp; Playbooks
                 </h1>
-                <span className="text-[11px] font-mono font-semibold px-2.5 py-0.5 rounded-full bg-elevated border border-subtle text-secondary">
+                <span className="text-[11px] font-mono font-semibold px-2.5 py-0.5 rounded-full bg-elevated border border-subtle text-secondary shrink-0">
                   {strategies.length}
                   {maxStrategies === Infinity ? " / ∞" : ` / ${maxStrategies}`} used
                 </span>
@@ -306,12 +306,12 @@ export default function StrategiesPage() {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-            <div className="inline-flex bg-base p-1 rounded-xl border border-default">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2.5 w-full lg:w-auto shrink-0">
+            <div className="grid grid-cols-2 sm:inline-flex bg-base p-1 rounded-xl border border-default w-full sm:w-auto">
               <button
                 type="button"
                 onClick={() => setViewMode("leaderboard")}
-                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer text-center ${
                   viewMode === "leaderboard"
                     ? "bg-blue-600 text-white shadow-sm"
                     : "text-secondary hover:text-primary"
@@ -322,7 +322,7 @@ export default function StrategiesPage() {
               <button
                 type="button"
                 onClick={() => setViewMode("playbook")}
-                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer text-center ${
                   viewMode === "playbook"
                     ? "bg-blue-600 text-white shadow-sm"
                     : "text-secondary hover:text-primary"
@@ -333,8 +333,8 @@ export default function StrategiesPage() {
             </div>
 
             {limitReached ? (
-              <Link href="/pricing">
-                <Button variant="primary" size="sm" className="font-semibold">
+              <Link href="/pricing" className="w-full sm:w-auto">
+                <Button variant="primary" size="sm" className="font-semibold w-full sm:w-auto justify-center">
                   <i className="las la-lock mr-1.5" />
                   Upgrade for More ({maxStrategies}/{maxStrategies})
                 </Button>
@@ -344,7 +344,7 @@ export default function StrategiesPage() {
                 onClick={openCreateModal}
                 variant="primary"
                 size="sm"
-                className="font-semibold"
+                className="font-semibold w-full sm:w-auto justify-center"
                 leftIcon={<i className="las la-plus text-base" />}
               >
                 Create Strategy

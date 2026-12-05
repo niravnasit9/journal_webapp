@@ -395,31 +395,31 @@ export default function StrategyEdgeLeaderboard({
   return (
     <div className="space-y-5">
       {/* Timeframe Filter Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 bg-surface border border-default rounded-2xl px-4 py-3">
-        <div className="flex items-center gap-2">
-          <i className="las la-trophy text-amber-500 text-lg" />
-          <span className="text-xs sm:text-sm font-bold text-primary">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-surface border border-default rounded-2xl p-3.5 sm:px-4 sm:py-3">
+        <div className="flex items-center gap-2 min-w-0">
+          <i className="las la-trophy text-amber-500 text-lg shrink-0" />
+          <span className="text-xs sm:text-sm font-bold text-primary truncate">
             Strategy Edge Ranking
           </span>
-          <span className="text-xs text-muted hidden sm:inline">
+          <span className="text-xs text-muted hidden lg:inline">
             · Click any column to re-rank or click a row to inspect setup breakdown
           </span>
         </div>
 
-        <div className="inline-flex bg-base p-1 rounded-xl border border-default">
+        <div className="grid grid-cols-4 sm:inline-flex bg-base p-1 rounded-xl border border-default w-full sm:w-auto">
           {(
             [
-              { key: "WEEK", label: "This Week" },
-              { key: "30D", label: "Last 30D" },
-              { key: "MONTH", label: "This Month" },
-              { key: "ALL", label: "All Time" },
+              { key: "WEEK", label: "Week" },
+              { key: "30D", label: "30D" },
+              { key: "MONTH", label: "Month" },
+              { key: "ALL", label: "All" },
             ] as { key: TimeframeKey; label: string }[]
           ).map((tf) => (
             <button
               key={tf.key}
               type="button"
               onClick={() => setTimeframe(tf.key)}
-              className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+              className={`px-2 sm:px-3 py-1.5 sm:py-1 rounded-lg text-[11px] sm:text-xs font-semibold transition-all cursor-pointer text-center ${
                 timeframe === tf.key
                   ? "bg-blue-600 text-white shadow-sm"
                   : "text-secondary hover:text-primary"
@@ -432,9 +432,9 @@ export default function StrategyEdgeLeaderboard({
       </div>
 
       {/* Top 3 Summary Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 sm:gap-4">
         {/* #1 Top Edge */}
-        <div className="rounded-2xl bg-surface border border-default border-t-2 border-t-emerald-500 p-5">
+        <div className="rounded-2xl bg-surface border border-default border-t-2 border-t-emerald-500 p-4 sm:p-5 min-w-0">
           <span className="text-[11px] font-bold uppercase tracking-wider text-muted block">
             #1 Top Edge Setup
           </span>
@@ -470,7 +470,7 @@ export default function StrategyEdgeLeaderboard({
         </div>
 
         {/* Edge vs Bleeding Split */}
-        <div className="rounded-2xl bg-surface border border-default border-t-2 border-t-blue-500 p-5">
+        <div className="rounded-2xl bg-surface border border-default border-t-2 border-t-blue-500 p-4 sm:p-5 min-w-0">
           <span className="text-[11px] font-bold uppercase tracking-wider text-muted block">
             Winning vs. Bleeding Setups
           </span>
@@ -491,7 +491,7 @@ export default function StrategyEdgeLeaderboard({
         </div>
 
         {/* Untagged Trades */}
-        <div className="rounded-2xl bg-surface border border-default border-t-2 border-t-amber-500 p-5 flex items-center justify-between gap-3">
+        <div className="rounded-2xl bg-surface border border-default border-t-2 border-t-amber-500 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 min-w-0">
           <div className="min-w-0">
             <span className="text-[11px] font-bold uppercase tracking-wider text-muted block">
               Untagged Trades
@@ -522,7 +522,7 @@ export default function StrategyEdgeLeaderboard({
         </div>
       </div>
 
-      {/* Leaderboard Table (Desktop) */}
+      {/* Leaderboard (Mobile Cards + Desktop Table) */}
       {strategies.length === 0 ? (
         <div className="rounded-2xl bg-surface border border-default p-12 text-center">
           <p className="text-sm font-semibold text-primary">
@@ -530,7 +530,200 @@ export default function StrategyEdgeLeaderboard({
           </p>
         </div>
       ) : (
-        <div className="rounded-2xl bg-surface border border-default overflow-hidden">
+        <>
+          {/* Mobile Sort Bar + Stacked Cards */}
+          <div className="md:hidden space-y-3">
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
+              <span className="text-[11px] font-bold uppercase text-muted shrink-0 mr-1">
+                Sort:
+              </span>
+              {(
+                [
+                  { key: "netPnl", label: "Net P&L" },
+                  { key: "winRate", label: "Win %" },
+                  { key: "profitFactor", label: "PF" },
+                  { key: "expectancy", label: "Expectancy" },
+                  { key: "trades", label: "Trades" },
+                ] as { key: SortKey; label: string }[]
+              ).map((s) => (
+                <button
+                  key={s.key}
+                  type="button"
+                  onClick={() => handleSort(s.key)}
+                  className={`shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
+                    sortBy === s.key
+                      ? "bg-blue-600 text-white border-blue-600"
+                      : "bg-surface text-secondary border-default"
+                  }`}
+                >
+                  {s.label} {sortBy === s.key ? (sortDir === "desc" ? "↓" : "↑") : ""}
+                </button>
+              ))}
+            </div>
+
+            {sortedRows.map((row, idx) => {
+              const badge = getBadge(row);
+              const isExpanded = expandedId === row.strategy.id;
+              return (
+                <div
+                  key={row.strategy.id}
+                  onClick={() => setExpandedId(isExpanded ? null : row.strategy.id)}
+                  className="rounded-2xl bg-surface border border-default p-4 space-y-3 cursor-pointer"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span
+                          className={`w-6 h-6 rounded-lg text-xs font-mono font-extrabold flex items-center justify-center shrink-0 ${
+                            idx === 0 && row.tradesCount > 0
+                              ? "bg-amber-500/15 text-amber-600 dark:text-amber-400"
+                              : "bg-base text-secondary"
+                          }`}
+                        >
+                          #{idx + 1}
+                        </span>
+                        <span
+                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full border shrink-0 ${badge.cls}`}
+                        >
+                          {badge.label}
+                        </span>
+                      </div>
+                      <p className="text-sm font-bold text-primary mt-1.5 truncate">
+                        {row.strategy.name}
+                      </p>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <span
+                        className={`text-base font-mono font-extrabold block ${
+                          row.netPnl >= 0
+                            ? "text-emerald-600 dark:text-emerald-400"
+                            : "text-rose-600 dark:text-rose-400"
+                        }`}
+                      >
+                        {row.tradesCount === 0
+                          ? "—"
+                          : `${row.netPnl >= 0 ? "+" : "-"}${formatMoney(row.netPnl)}`}
+                      </span>
+                      <span className="text-[10px] text-muted">
+                        {isExpanded ? "Hide details ▲" : "Tap for details ▼"}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-4 gap-2 pt-2 border-t border-subtle text-center">
+                    <div className="min-w-0">
+                      <span className="text-[10px] text-muted block">Trades</span>
+                      <span className="text-xs font-mono font-bold text-primary">
+                        {row.tradesCount}
+                      </span>
+                    </div>
+                    <div className="min-w-0">
+                      <span className="text-[10px] text-muted block">Win %</span>
+                      <span className="text-xs font-mono font-bold text-primary">
+                        {row.winRate.toFixed(0)}%
+                      </span>
+                    </div>
+                    <div className="min-w-0">
+                      <span className="text-[10px] text-muted block">PF</span>
+                      <span className="text-xs font-mono font-bold text-primary">
+                        {row.tradesCount === 0
+                          ? "—"
+                          : row.profitFactor === Infinity
+                          ? "∞"
+                          : row.profitFactor.toFixed(2)}
+                      </span>
+                    </div>
+                    <div className="min-w-0">
+                      <span className="text-[10px] text-muted block">Exp</span>
+                      <span
+                        className={`text-xs font-mono font-bold truncate block ${
+                          row.expectancy >= 0
+                            ? "text-emerald-600 dark:text-emerald-400"
+                            : "text-rose-600 dark:text-rose-400"
+                        }`}
+                      >
+                        {row.tradesCount === 0
+                          ? "—"
+                          : `${row.expectancy >= 0 ? "+" : "-"}${Math.round(
+                              Math.abs(row.expectancy)
+                            )}`}
+                      </span>
+                    </div>
+                  </div>
+
+                  {isExpanded && (
+                    <div className="pt-3 border-t border-subtle space-y-3">
+                      <div className="grid grid-cols-2 gap-2">
+                        <div className="rounded-xl bg-base border border-subtle p-2.5">
+                          <span className="text-[10px] font-bold uppercase text-muted block">
+                            Avg Win / Loss
+                          </span>
+                          <p className="text-[11px] font-mono font-bold text-emerald-600 dark:text-emerald-400 mt-0.5">
+                            +{formatMoney(row.avgWin)}
+                          </p>
+                          <p className="text-[11px] font-mono font-bold text-rose-600 dark:text-rose-400">
+                            -{formatMoney(row.avgLoss)}
+                          </p>
+                        </div>
+                        <div className="rounded-xl bg-base border border-subtle p-2.5">
+                          <span className="text-[10px] font-bold uppercase text-muted block">
+                            Best Session
+                          </span>
+                          <p className="text-[11px] font-bold text-primary mt-0.5 truncate">
+                            {row.bestSession ? row.bestSession.name : "—"}
+                          </p>
+                          {row.bestSession && (
+                            <p className="text-[11px] font-mono text-emerald-600 dark:text-emerald-400">
+                              {row.bestSession.pnl >= 0 ? "+" : "-"}
+                              {formatMoney(row.bestSession.pnl)}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-5 gap-1.5">
+                        {row.dayPnl.map((dp) => (
+                          <div
+                            key={dp.day}
+                            className={`rounded-lg p-1.5 text-center border ${
+                              dp.count === 0
+                                ? "bg-base border-subtle text-muted"
+                                : dp.pnl >= 0
+                                ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-600 dark:text-emerald-400"
+                                : "bg-rose-500/10 border-rose-500/20 text-rose-600 dark:text-rose-400"
+                            }`}
+                          >
+                            <span className="text-[9px] font-bold block">{dp.day}</span>
+                            <span className="text-[10px] font-mono font-bold block truncate">
+                              {dp.count === 0
+                                ? "—"
+                                : `${dp.pnl >= 0 ? "+" : "-"}${Math.round(
+                                    Math.abs(dp.pnl)
+                                  )}`}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onEditStrategy(row.strategy);
+                        }}
+                        className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                      >
+                        Edit Playbook Rules →
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Desktop Table */}
+          <div className="hidden md:block rounded-2xl bg-surface border border-default overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
@@ -841,6 +1034,7 @@ export default function StrategyEdgeLeaderboard({
             </table>
           </div>
         </div>
+        </>
       )}
 
       {/* Quick Untagged Trades Modal */}
