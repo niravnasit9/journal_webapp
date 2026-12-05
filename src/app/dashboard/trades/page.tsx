@@ -6,6 +6,8 @@ import { useAuth } from "@/lib/firebase/authContext";
 import { useTierTheme } from "@/hooks/useTierTheme";
 import { db } from "@/lib/firebase/config";
 import { collection, query, where, getDocs } from "firebase/firestore";
+import toast from "react-hot-toast";
+import { combineTradesGroup } from "@/lib/tradeCombine";
 import { AccountDoc, TradeDoc } from "@/lib/firebase/schema";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
@@ -31,6 +33,8 @@ export default function TradesPage() {
   const [selectedAccountId, setSelectedAccountId] = useState("ALL");
   const [includeIpos, setIncludeIpos] = useState(true);
   const [shareTrade, setShareTrade] = useState<TradeDoc | null>(null);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [combining, setCombining] = useState(false);
   const { activeWorkspace, setWorkspace } = useUiStore();
   const isDomestic = activeWorkspace === "DOMESTIC";
   const currencySymbol = isDomestic ? "₹" : "$";
@@ -122,6 +126,36 @@ export default function TradesPage() {
     (isDomestic && a.market_type === "DOMESTIC") || 
     (!isDomestic && a.market_type !== "DOMESTIC")
   );
+
+  const toggleSelectTrade = (id: string) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+  };
+
+  const handleCombineTrades = async () => {
+    const picked = trades.filter((t) => selectedIds.includes(t.id));
+    setCombining(true);
+    try {
+      const { updatedPrimary, deletedIds } = await combineTradesGroup(
+        picked,
+        isDomestic,
+        isDemoMode || role === "admin"
+      );
+      const otherIds = new Set(deletedIds);
+      setTrades((prev) =>
+        prev
+          .filter((t) => !otherIds.has(t.id))
+          .map((t) => (t.id === updatedPrimary.id ? updatedPrimary : t))
+      );
+      setSelectedIds([]);
+      toast.success(`Combined ${picked.length} pyramided trades into 1!`);
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to combine trades.");
+    } finally {
+      setCombining(false);
+    }
+  };
 
   const isProOrElite = tier === 'pro' || tier === 'elite';
 
@@ -291,6 +325,46 @@ export default function TradesPage() {
         </div>
       </div>
 
+      {/* Combine Pyramided Trades Bar */}
+      {selectedIds.length > 0 && (
+        <div className="rounded-2xl bg-surface border border-blue-500/40 p-3.5 sm:px-5 flex flex-wrap items-center justify-between gap-3 shadow-sm">
+          <div className="flex items-center gap-2.5">
+            <span className="w-7 h-7 rounded-lg bg-blue-600 text-white text-xs font-mono font-bold flex items-center justify-center">
+              {selectedIds.length}
+            </span>
+            <div>
+              <p className="text-xs sm:text-sm font-bold text-primary">
+                {selectedIds.length === 1
+                  ? "Select 1+ more pyramided entry (same symbol & direction) to combine"
+                  : `${selectedIds.length} pyramided trades selected`}
+              </p>
+              <p className="text-[11px] text-muted">
+                Merges size, P&amp;L, fees, and calculates weighted-average entry/exit price into 1 trade.
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => setSelectedIds([])}
+            >
+              Clear
+            </Button>
+            <Button
+              type="button"
+              variant="primary"
+              size="sm"
+              disabled={selectedIds.length < 2 || combining}
+              onClick={handleCombineTrades}
+            >
+              {combining ? "Combining..." : `Combine ${selectedIds.length} into 1`}
+            </Button>
+          </div>
+        </div>
+      )}
+
       {/* Mobile Card List (md:hidden) */}
       <div className="md:hidden space-y-3">
         {loading ? (
@@ -315,16 +389,25 @@ export default function TradesPage() {
               >
                 <div className={`absolute top-0 left-0 w-1 h-full ${isWin ? "bg-emerald-500" : "bg-rose-500"}`} />
                 <div className="flex items-start justify-between gap-2 pl-2">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="font-bold text-base text-primary truncate">{trade.symbol}</span>
-                      <Badge variant={trade.direction === "BUY" ? "info" : "danger"} size="sm">
-                        {trade.direction}
-                      </Badge>
+                  <div className="flex items-start gap-2.5 min-w-0">
+                    <input
+                      type="checkbox"
+                      checked={selectedIds.includes(trade.id)}
+                      onChange={() => toggleSelectTrade(trade.id)}
+                      className="mt-1 rounded border-default text-blue-600 focus:ring-blue-500 cursor-pointer shrink-0"
+                      aria-label={`Select ${trade.symbol} trade`}
+                    />
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="font-bold text-base text-primary truncate">{trade.symbol}</span>
+                        <Badge variant={trade.direction === "BUY" ? "info" : "danger"} size="sm">
+                          {trade.direction}
+                        </Badge>
+                      </div>
+                      <p className="text-[11px] font-mono text-muted mt-0.5">
+                        {account?.label || "Account"} · {formatTradeDate(trade.close_time)}
+                      </p>
                     </div>
-                    <p className="text-[11px] font-mono text-muted mt-0.5">
-                      {account?.label || "Account"} · {formatTradeDate(trade.close_time)}
-                    </p>
                   </div>
                   <span
                     className={`text-base font-mono font-extrabold shrink-0 ${
@@ -369,6 +452,9 @@ export default function TradesPage() {
           <table className="w-full text-sm text-left">
             <thead className="bg-elevated text-xs uppercase text-secondary font-bold tracking-wider border-b border-subtle">
               <tr>
+                <th className="pl-5 pr-2 py-4 w-10">
+                  <span className="sr-only">Select</span>
+                </th>
                 <th className="px-6 py-4 hidden md:table-cell">Account</th>
                 <th className="px-6 py-4 hidden sm:table-cell">Open Date & Time</th>
                 <th className="px-6 py-4">Close Date & Time</th>
@@ -384,11 +470,11 @@ export default function TradesPage() {
             <tbody className="divide-y divide-subtle">
               {loading ? (
                 <tr>
-                  <td colSpan={9} className="px-6 py-12"><LoadingSpinner /></td>
+                  <td colSpan={11} className="px-6 py-12"><LoadingSpinner /></td>
                 </tr>
               ) : filteredTrades.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="px-6 py-12 text-center text-secondary font-medium">No trades found.</td>
+                  <td colSpan={11} className="px-6 py-12 text-center text-secondary font-medium">No trades found.</td>
                 </tr>
               ) : (
                 filteredTrades.map((trade) => {
@@ -398,6 +484,15 @@ export default function TradesPage() {
                   
                   return (
                     <tr key={trade.id} className="hover:bg-elevated transition-colors group">
+                      <td className="pl-5 pr-2 py-4 whitespace-nowrap">
+                        <input
+                          type="checkbox"
+                          checked={selectedIds.includes(trade.id)}
+                          onChange={() => toggleSelectTrade(trade.id)}
+                          className="rounded border-default text-blue-600 focus:ring-blue-500 cursor-pointer"
+                          aria-label={`Select ${trade.symbol} trade`}
+                        />
+                      </td>
                       <td className="px-6 py-4 whitespace-nowrap hidden md:table-cell">
                         <div className="flex items-center gap-2">
                           <div className={`w-2 h-2 rounded-full ${account?.account_type === 'real' ? 'bg-success' : 'bg-info'}`}></div>

@@ -20,7 +20,7 @@ interface StrategyEdgeLeaderboardProps {
   isDomestic: boolean;
   currencySymbol: string;
   onEditStrategy: (strategy: StrategyDoc) => void;
-  onTradeTagged: (tradeId: string, strategyId: string, indicatorName?: string | null) => void;
+  onTradeTagged: (tradeId: string, strategyId: string, usedIndicator?: boolean) => void;
 }
 
 type TimeframeKey = "ALL" | "30D" | "MONTH" | "WEEK";
@@ -115,7 +115,8 @@ export default function StrategyEdgeLeaderboard({
   // Quick-tagger modal state
   const [isTagModalOpen, setIsTagModalOpen] = useState(false);
   const [pendingTags, setPendingTags] = useState<Record<string, string>>({});
-  const [pendingIndicators, setPendingIndicators] = useState<Record<string, string>>({});
+  const [pendingLinkedSetup, setPendingLinkedSetup] = useState<Record<string, string>>({});
+  const [pendingWithIndicator, setPendingWithIndicator] = useState<Record<string, boolean>>({});
   const [savingTags, setSavingTags] = useState(false);
 
   const getNet = (t: TradeDoc) =>
@@ -151,6 +152,7 @@ export default function StrategyEdgeLeaderboard({
     const validIds = new Set(strategies.map((s) => s.id));
     validIds.add("__NO_STRATEGY__");
     validIds.add("__INDICATOR_ONLY__");
+    validIds.add("__INDICATOR_PLUS_SETUP__");
     return scopedTrades
       .filter((t) => !t.strategy_id || !validIds.has(t.strategy_id))
       .sort((a, b) => new Date(b.close_time).getTime() - new Date(a.close_time).getTime());
@@ -173,7 +175,16 @@ export default function StrategyEdgeLeaderboard({
         id: "__INDICATOR_ONLY__",
         owner_uid: "",
         name: "Only Indicator",
-        description: "Trades taken solely from a single indicator signal",
+        description: "Trades taken solely from an indicator signal",
+        rules: [],
+        created_at: "",
+        updated_at: "",
+      },
+      {
+        id: "__INDICATOR_PLUS_SETUP__",
+        owner_uid: "",
+        name: "Indicator + Any Setup",
+        description: "Trades combining an indicator with any setup",
         rules: [],
         created_at: "",
         updated_at: "",
@@ -184,7 +195,9 @@ export default function StrategyEdgeLeaderboard({
 
     return allBuckets.map((strategy) => {
       const isVirtual =
-        strategy.id === "__NO_STRATEGY__" || strategy.id === "__INDICATOR_ONLY__";
+        strategy.id === "__NO_STRATEGY__" ||
+        strategy.id === "__INDICATOR_ONLY__" ||
+        strategy.id === "__INDICATOR_PLUS_SETUP__";
       const sTrades = scopedTrades
         .filter((t) => t.strategy_id === strategy.id)
         .sort((a, b) => new Date(a.close_time).getTime() - new Date(b.close_time).getTime());
@@ -267,9 +280,11 @@ export default function StrategyEdgeLeaderboard({
           lowGrade.pnl += pnl;
         }
 
-        if (t.indicator_name) {
+        if (t.used_indicator || t.indicator_name) {
           indicatorCount++;
-          indMap.set(t.indicator_name, (indMap.get(t.indicator_name) || 0) + 1);
+          if (t.indicator_name) {
+            indMap.set(t.indicator_name, (indMap.get(t.indicator_name) || 0) + 1);
+          }
         }
       });
 
@@ -409,28 +424,41 @@ export default function StrategyEdgeLeaderboard({
     setSavingTags(true);
     try {
       await Promise.all(
-        entries.map(([tradeId, strategyId]) => {
-          const ind =
-            strategyId === "__NO_STRATEGY__"
-              ? null
-              : (pendingIndicators[tradeId] || "").trim() || null;
+        entries.map(([tradeId, stratId]) => {
+          const finalStrategyId =
+            stratId === "__INDICATOR_PLUS_SETUP__" && pendingLinkedSetup[tradeId]
+              ? pendingLinkedSetup[tradeId]
+              : stratId;
+          const usedInd =
+            stratId === "__NO_STRATEGY__"
+              ? false
+              : stratId === "__INDICATOR_ONLY__" ||
+                stratId === "__INDICATOR_PLUS_SETUP__" ||
+                Boolean(pendingWithIndicator[tradeId]);
           return setDoc(
             doc(db, "trades", tradeId),
-            { strategy_id: strategyId, indicator_name: ind },
+            { strategy_id: finalStrategyId, used_indicator: usedInd },
             { merge: true }
           );
         })
       );
-      entries.forEach(([tradeId, strategyId]) => {
-        const ind =
-          strategyId === "__NO_STRATEGY__"
-            ? null
-            : (pendingIndicators[tradeId] || "").trim() || null;
-        onTradeTagged(tradeId, strategyId, ind);
+      entries.forEach(([tradeId, stratId]) => {
+        const finalStrategyId =
+          stratId === "__INDICATOR_PLUS_SETUP__" && pendingLinkedSetup[tradeId]
+            ? pendingLinkedSetup[tradeId]
+            : stratId;
+        const usedInd =
+          stratId === "__NO_STRATEGY__"
+            ? false
+            : stratId === "__INDICATOR_ONLY__" ||
+              stratId === "__INDICATOR_PLUS_SETUP__" ||
+              Boolean(pendingWithIndicator[tradeId]);
+        onTradeTagged(tradeId, finalStrategyId, usedInd);
       });
       toast.success(`Tagged ${entries.length} trade${entries.length > 1 ? "s" : ""}!`);
       setPendingTags({});
-      setPendingIndicators({});
+      setPendingLinkedSetup({});
+      setPendingWithIndicator({});
       setIsTagModalOpen(false);
     } catch (err) {
       console.error("Error tagging trades:", err);
@@ -888,12 +916,10 @@ export default function StrategyEdgeLeaderboard({
                               </p>
                               <p className="text-[11px] text-muted">
                                 {row.isVirtual
-                                  ? row.topIndicator
-                                    ? `Top Indicator: ${row.topIndicator}`
-                                    : "Discipline & Confirmation Tracker"
+                                  ? "Discipline & Confirmation Tracker"
                                   : `${row.strategy.rules?.length || 0} rules${
-                                      row.topIndicator
-                                        ? ` · + ${row.topIndicator} (${row.indicatorCount}x)`
+                                      row.indicatorCount > 0
+                                        ? ` · ${row.indicatorCount} with Indicator`
                                         : ""
                                     }`}
                               </p>
@@ -1184,7 +1210,7 @@ export default function StrategyEdgeLeaderboard({
                       </span>
                     </div>
 
-                    <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full sm:w-auto">
                       <select
                         value={pendingTags[t.id] || ""}
                         onChange={(e) =>
@@ -1195,6 +1221,7 @@ export default function StrategyEdgeLeaderboard({
                         <option value="">Select strategy...</option>
                         <option value="__NO_STRATEGY__">No Strategy (No Confirmation)</option>
                         <option value="__INDICATOR_ONLY__">Only Indicator</option>
+                        <option value="__INDICATOR_PLUS_SETUP__">Indicator + Any Setup</option>
                         {strategies.map((s) => (
                           <option key={s.id} value={s.id}>
                             {s.name}
@@ -1202,20 +1229,45 @@ export default function StrategyEdgeLeaderboard({
                         ))}
                       </select>
 
-                      {pendingTags[t.id] && pendingTags[t.id] !== "__NO_STRATEGY__" && (
-                        <input
-                          type="text"
-                          value={pendingIndicators[t.id] || ""}
+                      {pendingTags[t.id] === "__INDICATOR_PLUS_SETUP__" && strategies.length > 0 && (
+                        <select
+                          value={pendingLinkedSetup[t.id] || ""}
                           onChange={(e) =>
-                            setPendingIndicators((prev) => ({
+                            setPendingLinkedSetup((prev) => ({
                               ...prev,
                               [t.id]: e.target.value,
                             }))
                           }
-                          placeholder="Indicator (e.g. VWAP, RSI)"
-                          className="bg-base border border-default rounded-xl px-3 py-1.5 text-xs text-primary placeholder:text-muted focus:outline-none focus:border-blue-500 sm:w-40"
-                        />
+                          className="bg-base border border-default rounded-xl px-3 py-1.5 text-xs font-semibold text-primary focus:outline-none focus:border-blue-500 sm:w-44"
+                        >
+                          <option value="">Any Setup (General)</option>
+                          {strategies.map((s) => (
+                            <option key={s.id} value={s.id}>
+                              {s.name}
+                            </option>
+                          ))}
+                        </select>
                       )}
+
+                      {pendingTags[t.id] &&
+                        pendingTags[t.id] !== "__NO_STRATEGY__" &&
+                        pendingTags[t.id] !== "__INDICATOR_ONLY__" &&
+                        pendingTags[t.id] !== "__INDICATOR_PLUS_SETUP__" && (
+                          <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-secondary cursor-pointer whitespace-nowrap">
+                            <input
+                              type="checkbox"
+                              checked={Boolean(pendingWithIndicator[t.id])}
+                              onChange={(e) =>
+                                setPendingWithIndicator((prev) => ({
+                                  ...prev,
+                                  [t.id]: e.target.checked,
+                                }))
+                              }
+                              className="rounded border-default text-blue-600 focus:ring-blue-500"
+                            />
+                            + Indicator
+                          </label>
+                        )}
                     </div>
                   </div>
                 );

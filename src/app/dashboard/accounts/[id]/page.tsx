@@ -339,7 +339,19 @@ export default function AccountDetailView() {
       case "performance":
         return <TradingOverview trades={trades} />;
       case "positions":
-        return <PositionsTable positions={trades} />;
+        return (
+          <PositionsTable
+            positions={trades}
+            onTradesCombined={(updatedPrimary, deletedIds) => {
+              const delSet = new Set(deletedIds);
+              const nextTrades = trades
+                .filter((t) => !delSet.has(t.id))
+                .map((t) => (t.id === updatedPrimary.id ? updatedPrimary : t));
+              setTrades(nextTrades);
+              setRawExecutions(buildMergedExecutions(nextTrades, []));
+            }}
+          />
+        );
       case "history":
         return (
           <TradingHistory

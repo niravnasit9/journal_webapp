@@ -415,11 +415,11 @@ export default function StrategiesPage() {
           isDomestic={isDomestic}
           currencySymbol={currencySymbol}
           onEditStrategy={openEditModal}
-          onTradeTagged={(tradeId, strategyId, indicatorName) =>
+          onTradeTagged={(tradeId, strategyId, usedIndicator) =>
             setTrades((prev) =>
               prev.map((t) =>
                 t.id === tradeId
-                  ? { ...t, strategy_id: strategyId, indicator_name: indicatorName ?? null }
+                  ? { ...t, strategy_id: strategyId, used_indicator: Boolean(usedIndicator) }
                   : t
               )
             )

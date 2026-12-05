@@ -6,12 +6,20 @@ import { TradeDoc } from "@/lib/firebase/schema";
 import { format } from "date-fns";
 import { DateRangePicker, DateRangePreset, DateRange } from "@/components/ui/DateRangePicker";
 import ShareTradeModal from "@/components/dashboard/ShareTradeModal";
+import { Button } from "@/components/ui/Button";
+import { useAuth } from "@/lib/firebase/authContext";
+import { useDemo } from "@/lib/demoContext";
+import { combineTradesGroup } from "@/lib/tradeCombine";
+import toast from "react-hot-toast";
 
 interface PositionsTableProps {
   positions: TradeDoc[];
+  onTradesCombined?: (updatedPrimary: TradeDoc, deletedIds: string[]) => void;
 }
 
-export default function PositionsTable({ positions }: PositionsTableProps) {
+export default function PositionsTable({ positions, onTradesCombined }: PositionsTableProps) {
+  const { role } = useAuth();
+  const { isDemoMode } = useDemo();
   const { activeWorkspace } = useUiStore();
   const isDomestic = activeWorkspace === "DOMESTIC";
 
@@ -24,6 +32,33 @@ export default function PositionsTable({ positions }: PositionsTableProps) {
   const [pnlFilter, setPnlFilter] = useState("ALL");
   const [collapsedDates, setCollapsedDates] = useState<Record<string, boolean>>({});
   const [shareTrade, setShareTrade] = useState<TradeDoc | null>(null);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [combining, setCombining] = useState(false);
+
+  const toggleSelect = (id: string) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+  };
+
+  const handleCombine = async () => {
+    const picked = positions.filter((p) => selectedIds.includes(p.id));
+    setCombining(true);
+    try {
+      const { updatedPrimary, deletedIds } = await combineTradesGroup(
+        picked,
+        isDomestic,
+        isDemoMode || role === "admin"
+      );
+      onTradesCombined?.(updatedPrimary, deletedIds);
+      setSelectedIds([]);
+      toast.success(`Combined ${picked.length} pyramided trades into 1!`);
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to combine trades.");
+    } finally {
+      setCombining(false);
+    }
+  };
 
   const formatCurrency = (val: number) =>
     new Intl.NumberFormat("en-IN", {
@@ -280,6 +315,46 @@ export default function PositionsTable({ positions }: PositionsTableProps) {
         </div>
       </div>
 
+      {/* Combine Pyramided Trades Bar */}
+      {selectedIds.length > 0 && (
+        <div className="rounded-2xl bg-surface border border-blue-500/40 p-3.5 sm:px-5 flex flex-wrap items-center justify-between gap-3 shadow-sm">
+          <div className="flex items-center gap-2.5">
+            <span className="w-7 h-7 rounded-lg bg-blue-600 text-white text-xs font-mono font-bold flex items-center justify-center">
+              {selectedIds.length}
+            </span>
+            <div>
+              <p className="text-xs sm:text-sm font-bold text-primary">
+                {selectedIds.length === 1
+                  ? "Select 1+ more pyramided entry (same symbol & direction) to combine"
+                  : `${selectedIds.length} pyramided trades selected`}
+              </p>
+              <p className="text-[11px] text-muted">
+                Merges size, P&amp;L, fees, and weighted-average entry/exit price into 1 trade.
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => setSelectedIds([])}
+            >
+              Clear
+            </Button>
+            <Button
+              type="button"
+              variant="primary"
+              size="sm"
+              disabled={selectedIds.length < 2 || combining}
+              onClick={handleCombine}
+            >
+              {combining ? "Combining..." : `Combine ${selectedIds.length} into 1`}
+            </Button>
+          </div>
+        </div>
+      )}
+
       {/* Day Session Cards */}
       {groupedByDate.length === 0 ? (
         <div className="rounded-2xl bg-surface border border-dashed border-default p-12 text-center">
@@ -372,6 +447,13 @@ export default function PositionsTable({ positions }: PositionsTableProps) {
                           className="px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-elevated/30 transition-colors"
                         >
                           <div className="flex items-start sm:items-center gap-3 min-w-0">
+                            <input
+                              type="checkbox"
+                              checked={selectedIds.includes(t.id)}
+                              onChange={() => toggleSelect(t.id)}
+                              className="mt-1 sm:mt-0 rounded border-default text-blue-600 focus:ring-blue-500 cursor-pointer shrink-0"
+                              aria-label={`Select ${assetLabel}`}
+                            />
                             <span
                               className={`text-[10px] font-bold px-2 py-0.5 rounded uppercase shrink-0 ${
                                 t.direction === "BUY"
