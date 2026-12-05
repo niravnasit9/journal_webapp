@@ -15,6 +15,7 @@ import { DEMO_ACCOUNTS, DEMO_TRADES } from "@/lib/adminDemoData";
 import { useUiStore } from "@/store/useUiStore";
 
 import { useDemo } from "@/lib/demoContext";
+import WeeklyScorecard from "@/components/dashboard/WeeklyScorecard";
 
 export default function ReportsPage() {
   const { user, role } = useAuth();
@@ -22,6 +23,7 @@ export default function ReportsPage() {
   const [accounts, setAccounts] = useState<AccountDoc[]>([]);
   const [trades, setTrades] = useState<TradeDoc[]>([]);
   const [loading, setLoading] = useState(true);
+  const [viewMode, setViewMode] = useState<"scorecard" | "export">("scorecard");
 
   // Filters
   const [selectedAccountId, setSelectedAccountId] = useState("ALL");
@@ -154,13 +156,45 @@ export default function ReportsPage() {
         <div>
           <h1 className="text-2xl font-bold text-primary tracking-tight flex items-center gap-2">
             <i className="las la-file-alt text-3xl text-info"></i>
-            {isDomestic ? 'Domestic' : 'Global'} Reports
+            {isDomestic ? 'Domestic' : 'Global'} Reports &amp; Weekly Review
           </h1>
-          <p className="text-secondary text-sm mt-1">Export customized statements for taxes or funding verification.</p>
+          <p className="text-secondary text-sm mt-1">Review your weekly performance scorecard or export customized CSV statements.</p>
         </div>
-        
+
+        <div className="flex items-center bg-surface border border-default rounded-xl p-1">
+          <button
+            type="button"
+            onClick={() => setViewMode("scorecard")}
+            className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+              viewMode === "scorecard"
+                ? "bg-blue-600 text-white"
+                : "text-secondary hover:text-primary"
+            }`}
+          >
+            Weekly Scorecard
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode("export")}
+            className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+              viewMode === "export"
+                ? "bg-blue-600 text-white"
+                : "text-secondary hover:text-primary"
+            }`}
+          >
+            CSV Export
+          </button>
+        </div>
       </div>
 
+      {viewMode === "scorecard" ? (
+        <WeeklyScorecard
+          uid={user?.uid || "demo"}
+          trades={trades}
+          isDomestic={isDomestic}
+          currencySymbol={currencySymbol}
+        />
+      ) : (
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
         {/* Filters Sidebar */}
         <Card className="lg:col-span-1 p-5 shadow-sm border-default h-fit">
@@ -293,6 +327,7 @@ export default function ReportsPage() {
         </div>
 
       </div>
+      )}
     </div>
   );
 }

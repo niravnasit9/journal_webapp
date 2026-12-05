@@ -364,34 +364,34 @@ export default function AccountDetailView() {
   };
 
   return (
-    <div className="max-w-7xl mx-auto space-y-6 animate-in fade-in font-sans pb-8">
+    <div className="w-full max-w-7xl mx-auto space-y-4 sm:space-y-6 animate-in fade-in font-sans pb-8 overflow-x-hidden">
       {/* Top Breadcrumb + Action Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div className="flex items-center gap-2 min-w-0">
           <Link
             href="/dashboard/accounts"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface border border-default text-xs font-semibold text-secondary hover:text-primary hover:bg-elevated transition-colors"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface border border-default text-xs font-semibold text-secondary hover:text-primary hover:bg-elevated transition-colors shrink-0"
           >
             <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
             </svg>
             Accounts
           </Link>
-          <span className="text-xs text-muted">/</span>
-          <span className="text-xs font-semibold text-primary truncate max-w-[200px] sm:max-w-xs">
+          <span className="text-xs text-muted shrink-0">/</span>
+          <span className="text-xs font-semibold text-primary truncate min-w-0">
             {account.label}
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full lg:w-auto">
           {account.market_type !== "DOMESTIC" && (
             <Button
               variant="outline"
               size="sm"
               onClick={() => setIsMt5ModalOpen(true)}
-              className="gap-1.5"
+              className="gap-1.5 w-full sm:w-auto justify-center"
             >
-              <svg className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+              <svg className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
               </svg>
               Connect MT5
@@ -401,9 +401,9 @@ export default function AccountDetailView() {
             variant="outline"
             size="sm"
             onClick={() => setIsImportModalOpen(true)}
-            className="gap-1.5"
+            className="gap-1.5 w-full sm:w-auto justify-center"
           >
-            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+            <svg className="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
             </svg>
             Import
@@ -412,9 +412,9 @@ export default function AccountDetailView() {
             variant="primary"
             size="sm"
             onClick={() => setIsAddModalOpen(true)}
-            className="gap-1.5"
+            className="gap-1.5 col-span-2 sm:col-span-1 w-full sm:w-auto justify-center"
           >
-            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+            <svg className="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
             </svg>
             Log Trade
@@ -423,9 +423,9 @@ export default function AccountDetailView() {
             variant="outline"
             size="sm"
             onClick={isDemoMode ? handleDemoDeleteAll : () => setIsDeleteModalOpen(true)}
-            className="gap-1.5 text-rose-600 dark:text-rose-400 border-rose-500/30 hover:bg-rose-500/10"
+            className="gap-1.5 w-full sm:w-auto justify-center text-rose-600 dark:text-rose-400 border-rose-500/30 hover:bg-rose-500/10"
           >
-            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+            <svg className="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
             </svg>
             Clear Trades
@@ -434,10 +434,10 @@ export default function AccountDetailView() {
             variant="outline"
             size="sm"
             onClick={() => setIsDeleteAccountOpen(true)}
-            className="gap-1.5 text-rose-600 dark:text-rose-400 border-rose-500/30 hover:bg-rose-500/10"
+            className="gap-1.5 w-full sm:w-auto justify-center text-rose-600 dark:text-rose-400 border-rose-500/30 hover:bg-rose-500/10"
             title="Delete Account"
           >
-            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+            <svg className="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
             </svg>
             Delete
@@ -448,31 +448,31 @@ export default function AccountDetailView() {
       {/* Cockpit Hero Card */}
       <div className="rounded-2xl bg-surface border border-default overflow-hidden shadow-sm">
         <div className={`h-1 w-full ${isDomestic ? "bg-emerald-600" : "bg-blue-600"}`} />
-        <div className="p-5 sm:p-6 flex flex-col xl:flex-row xl:items-center justify-between gap-6">
+        <div className="p-4 sm:p-6 flex flex-col xl:flex-row xl:items-center justify-between gap-4 sm:gap-6">
           {/* Account Identity */}
-          <div className="flex items-start gap-4">
+          <div className="flex items-start gap-3 sm:gap-4 min-w-0">
             <div
-              className={`w-12 h-12 rounded-2xl border flex items-center justify-center shrink-0 ${
+              className={`w-10 h-10 sm:w-12 sm:h-12 rounded-2xl border flex items-center justify-center shrink-0 ${
                 isDomestic
                   ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-600 dark:text-emerald-400"
                   : "bg-blue-500/10 border-blue-500/20 text-blue-600 dark:text-blue-400"
               }`}
             >
-              <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+              <svg className="w-5 h-5 sm:w-6 sm:h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
               </svg>
             </div>
-            <div className="space-y-1.5">
+            <div className="space-y-1.5 min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-xl sm:text-2xl font-extrabold text-primary tracking-tight">
+                <h1 className="text-lg sm:text-2xl font-extrabold text-primary tracking-tight break-words">
                   {account.label}
                 </h1>
-                <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 shrink-0">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                   Active
                 </span>
               </div>
-              <div className="flex flex-wrap items-center gap-2 text-xs text-secondary">
+              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 text-xs text-secondary">
                 <span className="font-medium text-primary">{account.broker || "Personal"}</span>
                 {account.mt5_login && (
                   <>
@@ -492,16 +492,16 @@ export default function AccountDetailView() {
           </div>
 
           {/* 4 Live Snapshot Metrics */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 xl:min-w-[520px]">
-            <div className="rounded-xl bg-base border border-subtle p-3.5">
-              <span className="text-[10px] font-bold text-muted uppercase tracking-wider block">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3 xl:min-w-[520px]">
+            <div className="rounded-xl bg-base border border-subtle p-3 sm:p-3.5 min-w-0">
+              <span className="text-[10px] font-bold text-muted uppercase tracking-wider block truncate">
                 Current Equity
               </span>
-              <span className="text-base sm:text-lg font-extrabold font-mono text-primary mt-1 block truncate">
+              <span className="text-sm sm:text-lg font-extrabold font-mono text-primary mt-1 block truncate">
                 {formatMoney(snapshotStats.equity)}
               </span>
               <span
-                className={`text-[11px] font-mono font-semibold ${
+                className={`text-[11px] font-mono font-semibold block truncate ${
                   snapshotStats.returnPct >= 0
                     ? "text-emerald-600 dark:text-emerald-400"
                     : "text-rose-600 dark:text-rose-400"
@@ -512,12 +512,12 @@ export default function AccountDetailView() {
               </span>
             </div>
 
-            <div className="rounded-xl bg-base border border-subtle p-3.5">
-              <span className="text-[10px] font-bold text-muted uppercase tracking-wider block">
+            <div className="rounded-xl bg-base border border-subtle p-3 sm:p-3.5 min-w-0">
+              <span className="text-[10px] font-bold text-muted uppercase tracking-wider block truncate">
                 Net P&amp;L
               </span>
               <span
-                className={`text-base sm:text-lg font-extrabold font-mono mt-1 block truncate ${
+                className={`text-sm sm:text-lg font-extrabold font-mono mt-1 block truncate ${
                   snapshotStats.netPnl >= 0
                     ? "text-emerald-600 dark:text-emerald-400"
                     : "text-rose-600 dark:text-rose-400"
@@ -526,31 +526,31 @@ export default function AccountDetailView() {
                 {snapshotStats.netPnl >= 0 ? "+" : "-"}
                 {formatMoney(snapshotStats.netPnl)}
               </span>
-              <span className="text-[11px] text-muted">
+              <span className="text-[11px] text-muted block truncate">
                 Start {formatMoney(account.initial_balance || 0)}
               </span>
             </div>
 
-            <div className="rounded-xl bg-base border border-subtle p-3.5">
-              <span className="text-[10px] font-bold text-muted uppercase tracking-wider block">
+            <div className="rounded-xl bg-base border border-subtle p-3 sm:p-3.5 min-w-0">
+              <span className="text-[10px] font-bold text-muted uppercase tracking-wider block truncate">
                 Win Rate
               </span>
-              <span className="text-base sm:text-lg font-extrabold font-mono text-blue-600 dark:text-blue-400 mt-1 block">
+              <span className="text-sm sm:text-lg font-extrabold font-mono text-blue-600 dark:text-blue-400 mt-1 block truncate">
                 {snapshotStats.winRate.toFixed(1)}%
               </span>
-              <span className="text-[11px] font-mono text-muted">
+              <span className="text-[11px] font-mono text-muted block truncate">
                 {snapshotStats.wins}W / {snapshotStats.losses}L
               </span>
             </div>
 
-            <div className="rounded-xl bg-base border border-subtle p-3.5">
-              <span className="text-[10px] font-bold text-muted uppercase tracking-wider block">
+            <div className="rounded-xl bg-base border border-subtle p-3 sm:p-3.5 min-w-0">
+              <span className="text-[10px] font-bold text-muted uppercase tracking-wider block truncate">
                 Trades / PF
               </span>
-              <span className="text-base sm:text-lg font-extrabold font-mono text-primary mt-1 block">
+              <span className="text-sm sm:text-lg font-extrabold font-mono text-primary mt-1 block truncate">
                 {trades.length}
               </span>
-              <span className="text-[11px] font-mono text-secondary">
+              <span className="text-[11px] font-mono text-secondary block truncate">
                 PF {snapshotStats.pf === Infinity ? "∞" : snapshotStats.pf.toFixed(2)}
               </span>
             </div>
@@ -559,7 +559,7 @@ export default function AccountDetailView() {
       </div>
 
       {/* Modern Segmented Pill Navigation */}
-      <div className="bg-surface border border-default rounded-2xl p-1.5 flex overflow-x-auto no-scrollbar gap-1.5">
+      <div className="bg-surface border border-default rounded-2xl p-1.5 flex overflow-x-auto no-scrollbar gap-1.5 max-w-full">
         {WORKSPACE_TABS.map((tab) => {
           const isActive = activeTab === tab.id;
           return (
@@ -567,13 +567,13 @@ export default function AccountDetailView() {
               key={tab.id}
               type="button"
               onClick={() => setActiveTab(tab.id)}
-              className={`flex-1 min-w-[120px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition-all cursor-pointer ${
+              className={`shrink-0 sm:flex-1 inline-flex items-center justify-center gap-1.5 sm:gap-2 px-3 py-2 sm:px-4 sm:py-2.5 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition-all cursor-pointer ${
                 isActive
                   ? "bg-blue-600 text-white shadow-sm"
                   : "text-secondary hover:text-primary hover:bg-elevated"
               }`}
             >
-              <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+              <svg className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                 <path strokeLinecap="round" strokeLinejoin="round" d={tab.iconPath} />
               </svg>
               <span>{tab.label}</span>
@@ -583,7 +583,7 @@ export default function AccountDetailView() {
       </div>
 
       {/* Active Tab Content */}
-      <div>{renderActiveTab()}</div>
+      <div className="min-w-0 w-full">{renderActiveTab()}</div>
 
       {/* Modals */}
       <ImportTradesModal

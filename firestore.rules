@@ -43,6 +43,11 @@ service cloud.firestore {
       allow create: if isAdmin() || (request.auth != null && request.resource.data.owner_uid == request.auth.uid);
     }
 
+    match /weekly_reviews/{reviewId} {
+      allow read, update, delete: if isAdmin() || (request.auth != null && resource.data.owner_uid == request.auth.uid);
+      allow create: if isAdmin() || (request.auth != null && request.resource.data.owner_uid == request.auth.uid);
+    }
+
     match /support_tickets/{ticketId} {
       allow read, update, delete: if isAdmin() || (request.auth != null && resource.data.user_id == request.auth.uid);
       allow create: if isAdmin() || (request.auth != null && request.resource.data.user_id == request.auth.uid);

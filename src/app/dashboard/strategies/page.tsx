@@ -6,12 +6,14 @@ import { useAuth } from "@/lib/firebase/authContext";
 import { useTierAccess } from "@/hooks/useTierAccess";
 import { db } from "@/lib/firebase/config";
 import { collection, query, where, getDocs, doc, setDoc, deleteDoc } from "firebase/firestore";
-import { StrategyDoc } from "@/lib/firebase/schema";
+import { StrategyDoc, TradeDoc, AccountDoc } from "@/lib/firebase/schema";
 import LoadingSpinner from "@/components/ui/LoadingSpinner";
 import { Button } from "@/components/ui/Button";
 import toast from "react-hot-toast";
-import { DEMO_STRATEGIES } from "@/lib/adminDemoData";
+import { DEMO_STRATEGIES, DEMO_TRADES } from "@/lib/adminDemoData";
 import { useDemo } from "@/lib/demoContext";
+import { useUiStore } from "@/store/useUiStore";
+import StrategyEdgeLeaderboard from "@/components/dashboard/StrategyEdgeLeaderboard";
 
 export default function StrategiesPage() {
   const { user, role } = useAuth();
@@ -19,9 +21,15 @@ export default function StrategiesPage() {
   const { maxStrategies, hasReachedLimit } = useTierAccess();
 
   const [strategies, setStrategies] = useState<StrategyDoc[]>([]);
+  const [trades, setTrades] = useState<TradeDoc[]>([]);
   const [loading, setLoading] = useState(true);
+  const [viewMode, setViewMode] = useState<"leaderboard" | "playbook">("leaderboard");
   const [searchQuery, setSearchQuery] = useState("");
   const [visibilityFilter, setVisibilityFilter] = useState<"ALL" | "PUBLIC" | "PRIVATE">("ALL");
+
+  const { activeWorkspace } = useUiStore();
+  const isDomestic = activeWorkspace === "DOMESTIC";
+  const currencySymbol = isDomestic ? "₹" : "$";
 
   // Modal state
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -44,7 +52,7 @@ export default function StrategiesPage() {
     if (user) {
       fetchStrategies();
     }
-  }, [user, role, isDemoMode]);
+  }, [user, role, isDemoMode, isDomestic]);
 
   const fetchStrategies = async () => {
     if (!user) return;
@@ -53,17 +61,36 @@ export default function StrategiesPage() {
 
       if (role === "admin") {
         setStrategies(DEMO_STRATEGIES);
+        setTrades(DEMO_TRADES);
         setLoading(false);
         return;
       }
 
-      const q = query(collection(db, "strategies"), where("owner_uid", "==", user.uid));
-      const snap = await getDocs(q);
-      const docs = snap.docs.map((d) => ({ ...d.data(), id: d.id } as StrategyDoc));
+      const [stratSnap, accSnap] = await Promise.all([
+        getDocs(query(collection(db, "strategies"), where("owner_uid", "==", user.uid))),
+        getDocs(query(collection(db, "accounts"), where("owner_uid", "==", user.uid))),
+      ]);
+
+      const docs = stratSnap.docs.map((d) => ({ ...d.data(), id: d.id } as StrategyDoc));
       docs.sort(
         (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
       );
       setStrategies(docs);
+
+      const accDocs = accSnap.docs.map((d) => ({ id: d.id, ...d.data() } as AccountDoc));
+      const workspaceAccounts = accDocs.filter((a) =>
+        isDomestic ? a.market_type === "DOMESTIC" : a.market_type !== "DOMESTIC"
+      );
+
+      let allTrades: TradeDoc[] = [];
+      for (const acc of workspaceAccounts) {
+        const tSnap = await getDocs(
+          query(collection(db, "trades"), where("account_id", "==", acc.id))
+        );
+        const tDocs = tSnap.docs.map((d) => ({ id: d.id, ...d.data() } as TradeDoc));
+        allTrades = [...allTrades, ...tDocs];
+      }
+      setTrades(allTrades);
     } catch (error) {
       console.error("Failed to fetch strategies", error);
       toast.error("Failed to load strategies.");
@@ -280,6 +307,31 @@ export default function StrategiesPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <div className="inline-flex bg-base p-1 rounded-xl border border-default">
+              <button
+                type="button"
+                onClick={() => setViewMode("leaderboard")}
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                  viewMode === "leaderboard"
+                    ? "bg-blue-600 text-white shadow-sm"
+                    : "text-secondary hover:text-primary"
+                }`}
+              >
+                Edge Leaderboard
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode("playbook")}
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                  viewMode === "playbook"
+                    ? "bg-blue-600 text-white shadow-sm"
+                    : "text-secondary hover:text-primary"
+                }`}
+              >
+                Playbook
+              </button>
+            </div>
+
             {limitReached ? (
               <Link href="/pricing">
                 <Button variant="primary" size="sm" className="font-semibold">
@@ -302,8 +354,8 @@ export default function StrategiesPage() {
         </div>
       </div>
 
-      {/* Filter & Search Bar */}
-      {strategies.length > 0 && (
+      {/* Filter & Search Bar (Playbook Mode) */}
+      {viewMode === "playbook" && strategies.length > 0 && (
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-surface border border-default rounded-2xl p-4">
           <div className="relative flex-1 sm:max-w-xs">
             <i className="las la-search absolute left-3 top-1/2 -translate-y-1/2 text-muted text-sm" />
@@ -356,6 +408,19 @@ export default function StrategiesPage() {
             Draft Your First Strategy
           </Button>
         </div>
+      ) : viewMode === "leaderboard" ? (
+        <StrategyEdgeLeaderboard
+          strategies={strategies}
+          trades={trades}
+          isDomestic={isDomestic}
+          currencySymbol={currencySymbol}
+          onEditStrategy={openEditModal}
+          onTradeTagged={(tradeId, strategyId) =>
+            setTrades((prev) =>
+              prev.map((t) => (t.id === tradeId ? { ...t, strategy_id: strategyId } : t))
+            )
+          }
+        />
       ) : filteredStrategies.length === 0 ? (
         <div className="rounded-2xl bg-surface border border-dashed border-default p-12 text-center">
           <p className="text-sm font-bold text-primary mb-1">No matching playbooks</p>
