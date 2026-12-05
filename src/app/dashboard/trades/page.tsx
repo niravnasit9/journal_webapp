@@ -20,6 +20,7 @@ import { useDemo } from "@/lib/demoContext";
 import { formatTradeDate, getTradeDuration } from "@/lib/dateUtils";
 import { useUiStore } from "@/store/useUiStore";
 import ShareTradeModal from "@/components/dashboard/ShareTradeModal";
+import CombinedTradeModal from "@/components/dashboard/CombinedTradeModal";
 
 
 export default function TradesPage() {
@@ -33,6 +34,7 @@ export default function TradesPage() {
   const [selectedAccountId, setSelectedAccountId] = useState("ALL");
   const [includeIpos, setIncludeIpos] = useState(true);
   const [shareTrade, setShareTrade] = useState<TradeDoc | null>(null);
+  const [inspectedCombinedTrade, setInspectedCombinedTrade] = useState<TradeDoc | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [combining, setCombining] = useState(false);
   const { activeWorkspace, setWorkspace } = useUiStore();
@@ -385,7 +387,14 @@ export default function TradesPage() {
             return (
               <div
                 key={trade.id}
-                className="rounded-2xl bg-surface border border-default p-4 space-y-3 relative overflow-hidden"
+                onClick={() => {
+                  if (trade.combined_entries && trade.combined_entries.length > 1) {
+                    setInspectedCombinedTrade(trade);
+                  }
+                }}
+                className={`rounded-2xl bg-surface border border-default p-4 space-y-3 relative overflow-hidden ${
+                  trade.combined_entries && trade.combined_entries.length > 1 ? "cursor-pointer" : ""
+                }`}
               >
                 <div className={`absolute top-0 left-0 w-1 h-full ${isWin ? "bg-emerald-500" : "bg-rose-500"}`} />
                 <div className="flex items-start justify-between gap-2 pl-2">
@@ -393,19 +402,31 @@ export default function TradesPage() {
                     <input
                       type="checkbox"
                       checked={selectedIds.includes(trade.id)}
+                      onClick={(e) => e.stopPropagation()}
                       onChange={() => toggleSelectTrade(trade.id)}
                       className="mt-1 rounded border-default text-blue-600 focus:ring-blue-500 cursor-pointer shrink-0"
                       aria-label={`Select ${trade.symbol} trade`}
                     />
                     <div className="min-w-0">
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         <span className="font-bold text-base text-primary truncate">{trade.symbol}</span>
                         <Badge variant={trade.direction === "BUY" ? "info" : "danger"} size="sm">
                           {trade.direction}
                         </Badge>
+                        {trade.combined_entries && trade.combined_entries.length > 1 && (
+                          <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
+                            Combined ({trade.combined_entries.length})
+                          </span>
+                        )}
                       </div>
                       <p className="text-[11px] font-mono text-muted mt-0.5">
-                        {account?.label || "Account"} · {formatTradeDate(trade.close_time)}
+                        {account?.label || "Account"}
+                      </p>
+                      <p className="text-[11px] font-mono text-secondary mt-0.5">
+                        Open: {formatTradeDate(trade.open_time)}
+                      </p>
+                      <p className="text-[11px] font-mono text-secondary">
+                        Close: {formatTradeDate(trade.close_time)}
                       </p>
                     </div>
                   </div>
@@ -433,7 +454,10 @@ export default function TradesPage() {
                   </span>
                   <button
                     type="button"
-                    onClick={() => setShareTrade(trade)}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setShareTrade(trade);
+                    }}
                     className="px-2.5 py-1 rounded-lg bg-base border border-default text-secondary hover:text-blue-600 dark:hover:text-blue-400 flex items-center gap-1 cursor-pointer"
                   >
                     <i className="las la-share-alt text-sm" />
@@ -483,11 +507,22 @@ export default function TradesPage() {
                   const qty = (trade as any).units ?? trade.quantity ?? (trade as any).lots ?? trade.lot_size ?? 0;
                   
                   return (
-                    <tr key={trade.id} className="hover:bg-elevated transition-colors group">
+                    <tr
+                      key={trade.id}
+                      onClick={() => {
+                        if (trade.combined_entries && trade.combined_entries.length > 1) {
+                          setInspectedCombinedTrade(trade);
+                        }
+                      }}
+                      className={`hover:bg-elevated transition-colors group ${
+                        trade.combined_entries && trade.combined_entries.length > 1 ? "cursor-pointer" : ""
+                      }`}
+                    >
                       <td className="pl-5 pr-2 py-4 whitespace-nowrap">
                         <input
                           type="checkbox"
                           checked={selectedIds.includes(trade.id)}
+                          onClick={(e) => e.stopPropagation()}
                           onChange={() => toggleSelectTrade(trade.id)}
                           className="rounded border-default text-blue-600 focus:ring-blue-500 cursor-pointer"
                           aria-label={`Select ${trade.symbol} trade`}
@@ -508,8 +543,15 @@ export default function TradesPage() {
                       <td className="px-6 py-4 whitespace-nowrap hidden lg:table-cell">
                         <div className="text-secondary font-medium">{getTradeDuration(trade.open_time, trade.close_time)}</div>
                       </td>
-                      <td className="px-6 py-4 whitespace-normal break-words min-w-[120px]">
-                        <span className="font-bold text-primary tracking-tight">{trade.symbol}</span>
+                      <td className="px-6 py-4 whitespace-normal break-words min-w-[140px]">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="font-bold text-primary tracking-tight">{trade.symbol}</span>
+                          {trade.combined_entries && trade.combined_entries.length > 1 && (
+                            <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
+                              Combined ({trade.combined_entries.length})
+                            </span>
+                          )}
+                        </div>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
                         <Badge variant={trade.direction === 'BUY' ? 'info' : 'danger'} size="sm">
@@ -532,7 +574,10 @@ export default function TradesPage() {
                       <td className="px-4 py-4 whitespace-nowrap text-right">
                         <button
                           type="button"
-                          onClick={() => setShareTrade(trade)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setShareTrade(trade);
+                          }}
                           className="w-8 h-8 rounded-lg bg-base border border-subtle hover:border-blue-500/40 text-secondary hover:text-blue-600 dark:hover:text-blue-400 inline-flex items-center justify-center transition-colors cursor-pointer"
                           title="Share trade"
                         >
@@ -558,6 +603,12 @@ export default function TradesPage() {
             prev.map((t) => (t.id === tradeId ? { ...t, is_public: isPublic } : t))
           );
         }}
+      />
+
+      <CombinedTradeModal
+        trade={inspectedCombinedTrade}
+        isDomestic={isDomestic}
+        onClose={() => setInspectedCombinedTrade(null)}
       />
     </div>
   );

@@ -67,6 +67,19 @@ export interface RawExecutionDoc {
   stamp_duty: number;
 }
 
+export interface CombinedTradeEntry {
+  id: string;
+  open_time: string;
+  close_time: string;
+  open_price: number;
+  close_price: number;
+  size: number;
+  profit_loss: number;
+  net_pnl?: number;
+  commission?: number;
+  notes?: string;
+}
+
 export interface TradeDoc {
   id: string;
   account_id: string;
@@ -113,6 +126,7 @@ export interface TradeDoc {
   strategy_id?: string | null;
   indicator_name?: string | null;
   used_indicator?: boolean;
+  combined_entries?: CombinedTradeEntry[];
   notes: string;
   screenshot_url: string;
   entry_chart_url?: string;

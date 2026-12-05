@@ -186,11 +186,11 @@ export default function UserDashboardCommandCenter() {
           </p>
         </div>
 
-        <div className="flex items-center bg-surface border border-default rounded-xl p-0.5">
+        <div className="grid grid-cols-2 sm:flex items-center bg-surface border border-default rounded-xl p-0.5 w-full sm:w-auto">
           <button
             type="button"
             onClick={() => setWorkspace("GLOBAL")}
-            className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
+            className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer text-center ${
               !isDomestic
                 ? "bg-blue-600 text-white"
                 : "text-secondary hover:text-primary"
@@ -201,7 +201,7 @@ export default function UserDashboardCommandCenter() {
           <button
             type="button"
             onClick={() => setWorkspace("DOMESTIC")}
-            className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
+            className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer text-center ${
               isDomestic
                 ? "bg-emerald-600 text-white"
                 : "text-secondary hover:text-primary"
@@ -213,25 +213,25 @@ export default function UserDashboardCommandCenter() {
       </div>
 
       {/* 4 Clean KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="rounded-xl bg-surface border border-default p-5">
-          <span className="text-xs font-semibold text-muted uppercase tracking-wider">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div className="rounded-xl bg-surface border border-default p-3.5 sm:p-5 min-w-0">
+          <span className="text-[11px] sm:text-xs font-semibold text-muted uppercase tracking-wider">
             Balance
           </span>
-          <p className="text-2xl font-extrabold font-mono text-primary mt-1.5 truncate">
+          <p className="text-lg sm:text-2xl font-extrabold font-mono text-primary mt-1.5 truncate">
             {formatMoney(metrics.totalBalance, currencySymbol)}
           </p>
-          <p className="text-xs text-secondary mt-1.5">
+          <p className="text-[11px] sm:text-xs text-secondary mt-1.5 truncate">
             {activeAccounts.length} active {activeAccounts.length === 1 ? "account" : "accounts"}
           </p>
         </div>
 
-        <div className="rounded-xl bg-surface border border-default p-5">
-          <span className="text-xs font-semibold text-muted uppercase tracking-wider">
+        <div className="rounded-xl bg-surface border border-default p-3.5 sm:p-5 min-w-0">
+          <span className="text-[11px] sm:text-xs font-semibold text-muted uppercase tracking-wider">
             Net P&amp;L
           </span>
           <p
-            className={`text-2xl font-extrabold font-mono mt-1.5 truncate ${
+            className={`text-lg sm:text-2xl font-extrabold font-mono mt-1.5 truncate ${
               metrics.totalPnL >= 0
                 ? "text-emerald-600 dark:text-emerald-400"
                 : "text-rose-600 dark:text-rose-400"
@@ -240,15 +240,15 @@ export default function UserDashboardCommandCenter() {
             {metrics.totalPnL >= 0 ? "+" : "-"}
             {formatMoney(metrics.totalPnL, currencySymbol)}
           </p>
-          <p className="text-xs text-secondary mt-1.5">All-time net realized</p>
+          <p className="text-[11px] sm:text-xs text-secondary mt-1.5 truncate">All-time net realized</p>
         </div>
 
-        <div className="rounded-xl bg-surface border border-default p-5">
-          <span className="text-xs font-semibold text-muted uppercase tracking-wider">
+        <div className="rounded-xl bg-surface border border-default p-3.5 sm:p-5 min-w-0">
+          <span className="text-[11px] sm:text-xs font-semibold text-muted uppercase tracking-wider">
             Today&apos;s P&amp;L
           </span>
           <p
-            className={`text-2xl font-extrabold font-mono mt-1.5 truncate ${
+            className={`text-lg sm:text-2xl font-extrabold font-mono mt-1.5 truncate ${
               metrics.todaysPnL >= 0
                 ? "text-emerald-600 dark:text-emerald-400"
                 : "text-rose-600 dark:text-rose-400"
@@ -257,24 +257,24 @@ export default function UserDashboardCommandCenter() {
             {metrics.todaysPnL >= 0 ? "+" : "-"}
             {formatMoney(metrics.todaysPnL, currencySymbol)}
           </p>
-          <p className="text-xs text-secondary mt-1.5">
+          <p className="text-[11px] sm:text-xs text-secondary mt-1.5 truncate">
             {metrics.todaysCount} {metrics.todaysCount === 1 ? "trade" : "trades"} today
           </p>
         </div>
 
-        <div className="rounded-xl bg-surface border border-default p-5">
-          <span className="text-xs font-semibold text-muted uppercase tracking-wider">
+        <div className="rounded-xl bg-surface border border-default p-3.5 sm:p-5 min-w-0">
+          <span className="text-[11px] sm:text-xs font-semibold text-muted uppercase tracking-wider">
             Win Rate
           </span>
-          <div className="flex items-baseline gap-2.5 mt-1.5">
-            <p className="text-2xl font-extrabold font-mono text-blue-600 dark:text-blue-400">
+          <div className="flex items-baseline gap-2 mt-1.5 flex-wrap">
+            <p className="text-lg sm:text-2xl font-extrabold font-mono text-blue-600 dark:text-blue-400">
               {metrics.winRate.toFixed(1)}%
             </p>
-            <span className="text-xs font-mono font-semibold text-secondary">
+            <span className="text-[11px] sm:text-xs font-mono font-semibold text-secondary">
               PF {metrics.profitFactor === Infinity ? "∞" : metrics.profitFactor.toFixed(2)}
             </span>
           </div>
-          <p className="text-xs text-secondary mt-1.5">
+          <p className="text-[11px] sm:text-xs text-secondary mt-1.5 truncate">
             {metrics.totalTradesCount} total trades
           </p>
         </div>

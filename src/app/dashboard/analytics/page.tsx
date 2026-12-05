@@ -516,12 +516,12 @@ export default function AnalyticsOverview() {
   }
 
   return (
-    <div className="w-full space-y-6 animate-in fade-in font-sans">
+    <div className="w-full space-y-5 sm:space-y-6 animate-in fade-in font-sans overflow-x-hidden">
       {/* Header & Filters */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-surface border border-default p-4 rounded-xl shadow-sm">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-xl font-bold text-primary tracking-tight flex items-center gap-2">
+            <h1 className="text-lg sm:text-xl font-bold text-primary tracking-tight flex items-center gap-2">
               <i className="las la-chart-bar text-blue-500 text-2xl"></i>
               Performance Analytics
             </h1>
@@ -534,15 +534,15 @@ export default function AnalyticsOverview() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 w-full lg:w-auto">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5 w-full lg:w-auto">
           {/* Date Range Pills */}
-          <div className="flex items-center bg-base border border-default rounded-lg p-0.5">
+          <div className="grid grid-cols-4 sm:flex items-center bg-base border border-default rounded-lg p-0.5 w-full sm:w-auto">
             {(["7D", "30D", "90D", "ALL"] as DateRangeKey[]).map((key) => (
               <button
                 key={key}
                 type="button"
                 onClick={() => setDateRange(key)}
-                className={`px-2.5 py-1.5 text-xs font-mono font-bold rounded-md transition-colors ${
+                className={`px-2.5 py-1.5 text-xs font-mono font-bold rounded-md transition-colors text-center ${
                   dateRange === key
                     ? "bg-blue-600 text-white"
                     : "text-secondary hover:text-primary"
@@ -553,52 +553,54 @@ export default function AnalyticsOverview() {
             ))}
           </div>
 
-          {/* Symbol Selector */}
-          <select
-            className="bg-base border border-default text-primary font-mono text-xs rounded-lg px-3 h-9 outline-none focus:border-blue-500 flex-1 sm:flex-initial"
-            value={selectedSymbol}
-            onChange={(e) => setSelectedSymbol(e.target.value)}
-          >
-            <option value="ALL">All Symbols</option>
-            {availableSymbols.map((sym) => (
-              <option key={sym} value={sym}>
-                {sym}
-              </option>
-            ))}
-          </select>
+          <div className="grid grid-cols-2 sm:flex items-center gap-2 w-full sm:w-auto">
+            {/* Symbol Selector */}
+            <select
+              className="bg-base border border-default text-primary font-mono text-xs rounded-lg px-3 h-9 outline-none focus:border-blue-500 w-full sm:w-auto"
+              value={selectedSymbol}
+              onChange={(e) => setSelectedSymbol(e.target.value)}
+            >
+              <option value="ALL">All Symbols</option>
+              {availableSymbols.map((sym) => (
+                <option key={sym} value={sym}>
+                  {sym}
+                </option>
+              ))}
+            </select>
 
-          {/* Account Selector */}
-          <select
-            className="bg-base border border-default text-primary font-mono text-xs rounded-lg px-3 h-9 outline-none focus:border-blue-500 flex-1 sm:flex-initial sm:min-w-[170px]"
-            value={selectedAccountId}
-            onChange={(e) => setSelectedAccountId(e.target.value)}
-          >
-            <option value="ALL">All {isDomestic ? "Domestic" : "Global"} Accounts</option>
-            {workspaceAccounts.map((acc) => (
-              <option key={acc.id} value={acc.id}>
-                {acc.label}
-              </option>
-            ))}
-          </select>
+            {/* Account Selector */}
+            <select
+              className="bg-base border border-default text-primary font-mono text-xs rounded-lg px-3 h-9 outline-none focus:border-blue-500 w-full sm:w-auto sm:min-w-[170px]"
+              value={selectedAccountId}
+              onChange={(e) => setSelectedAccountId(e.target.value)}
+            >
+              <option value="ALL">All {isDomestic ? "Domestic" : "Global"} Accounts</option>
+              {workspaceAccounts.map((acc) => (
+                <option key={acc.id} value={acc.id}>
+                  {acc.label}
+                </option>
+              ))}
+            </select>
+          </div>
 
           <Link
             href="/dashboard/ask-ai"
-            className="h-9 px-3 bg-elevated hover:bg-base text-primary font-mono text-xs rounded-lg border border-default flex items-center gap-1.5 transition-colors"
+            className="h-9 px-3 bg-elevated hover:bg-base text-primary font-mono text-xs rounded-lg border border-default flex items-center justify-center gap-1.5 transition-colors w-full sm:w-auto"
           >
             <i className="las la-robot text-base text-blue-500"></i>
-            <span className="hidden sm:inline">Ask AI</span>
+            <span>Ask AI</span>
           </Link>
         </div>
       </div>
 
       {/* Primary KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="bg-surface border border-default p-4 rounded-xl shadow-sm">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="bg-surface border border-default p-3.5 sm:p-4 rounded-xl shadow-sm min-w-0">
           <span className="block text-[11px] font-bold text-muted uppercase tracking-wider mb-1">
             Net P&amp;L
           </span>
           <span
-            className={`text-2xl font-bold font-mono ${
+            className={`text-lg sm:text-2xl font-bold font-mono block truncate ${
               analytics.totalPnl >= 0
                 ? "text-emerald-600 dark:text-emerald-400"
                 : "text-rose-600 dark:text-rose-400"
@@ -607,17 +609,17 @@ export default function AnalyticsOverview() {
             {analytics.totalPnl >= 0 ? "+" : ""}
             {formatMoney(analytics.totalPnl)}
           </span>
-          <span className="block text-[11px] font-mono text-secondary mt-1">
+          <span className="block text-[11px] font-mono text-secondary mt-1 truncate">
             Expectancy: {analytics.expectancy >= 0 ? "+" : ""}
             {formatMoney(analytics.expectancy)} / trade
           </span>
         </div>
 
-        <div className="bg-surface border border-default p-4 rounded-xl shadow-sm">
+        <div className="bg-surface border border-default p-3.5 sm:p-4 rounded-xl shadow-sm min-w-0">
           <span className="block text-[11px] font-bold text-muted uppercase tracking-wider mb-1">
             Win Rate
           </span>
-          <span className="text-2xl font-bold font-mono text-primary">
+          <span className="text-lg sm:text-2xl font-bold font-mono text-primary block truncate">
             {analytics.winRate.toFixed(1)}%
           </span>
           <span className="block text-[11px] font-mono text-secondary mt-1">
@@ -625,12 +627,12 @@ export default function AnalyticsOverview() {
           </span>
         </div>
 
-        <div className="bg-surface border border-default p-4 rounded-xl shadow-sm">
+        <div className="bg-surface border border-default p-3.5 sm:p-4 rounded-xl shadow-sm min-w-0">
           <span className="block text-[11px] font-bold text-muted uppercase tracking-wider mb-1">
             Profit Factor
           </span>
           <span
-            className={`text-2xl font-bold font-mono ${
+            className={`text-lg sm:text-2xl font-bold font-mono block truncate ${
               analytics.profitFactor >= 1.5
                 ? "text-emerald-600 dark:text-emerald-400"
                 : analytics.profitFactor >= 1
@@ -640,25 +642,25 @@ export default function AnalyticsOverview() {
           >
             {analytics.profitFactor >= 99 ? "∞" : analytics.profitFactor.toFixed(2)}
           </span>
-          <span className="block text-[11px] font-mono text-secondary mt-1">
+          <span className="block text-[11px] font-mono text-secondary mt-1 truncate">
             +{formatMoney(analytics.grossProfit)} / -{formatMoney(analytics.grossLoss)}
           </span>
         </div>
 
-        <div className="bg-surface border border-default p-4 rounded-xl shadow-sm">
+        <div className="bg-surface border border-default p-3.5 sm:p-4 rounded-xl shadow-sm min-w-0">
           <span className="block text-[11px] font-bold text-muted uppercase tracking-wider mb-1">
             Avg Win / Avg Loss
           </span>
-          <div className="flex items-center gap-2 mt-1">
-            <span className="text-base font-bold font-mono text-emerald-600 dark:text-emerald-400">
+          <div className="flex items-center gap-1.5 mt-1 flex-wrap">
+            <span className="text-sm sm:text-base font-bold font-mono text-emerald-600 dark:text-emerald-400">
               +{formatMoney(analytics.avgWin)}
             </span>
             <span className="text-xs text-muted">/</span>
-            <span className="text-base font-bold font-mono text-rose-600 dark:text-rose-400">
+            <span className="text-sm sm:text-base font-bold font-mono text-rose-600 dark:text-rose-400">
               -{formatMoney(analytics.avgLoss)}
             </span>
           </div>
-          <span className="block text-[11px] font-mono text-secondary mt-1">
+          <span className="block text-[11px] font-mono text-secondary mt-1 truncate">
             Best: +{formatMoney(analytics.bestTrade)} • Worst: {formatMoney(analytics.worstTrade)}
           </span>
         </div>

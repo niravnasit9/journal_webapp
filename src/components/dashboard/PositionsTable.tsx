@@ -6,6 +6,8 @@ import { TradeDoc } from "@/lib/firebase/schema";
 import { format } from "date-fns";
 import { DateRangePicker, DateRangePreset, DateRange } from "@/components/ui/DateRangePicker";
 import ShareTradeModal from "@/components/dashboard/ShareTradeModal";
+import CombinedTradeModal from "@/components/dashboard/CombinedTradeModal";
+import { formatTradeDate } from "@/lib/dateUtils";
 import { Button } from "@/components/ui/Button";
 import { useAuth } from "@/lib/firebase/authContext";
 import { useDemo } from "@/lib/demoContext";
@@ -32,6 +34,7 @@ export default function PositionsTable({ positions, onTradesCombined }: Position
   const [pnlFilter, setPnlFilter] = useState("ALL");
   const [collapsedDates, setCollapsedDates] = useState<Record<string, boolean>>({});
   const [shareTrade, setShareTrade] = useState<TradeDoc | null>(null);
+  const [inspectedCombinedTrade, setInspectedCombinedTrade] = useState<TradeDoc | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [combining, setCombining] = useState(false);
 
@@ -444,12 +447,20 @@ export default function PositionsTable({ positions, onTradesCombined }: Position
                       return (
                         <div
                           key={t.id}
-                          className="px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-elevated/30 transition-colors"
+                          onClick={() => {
+                            if (t.combined_entries && t.combined_entries.length > 1) {
+                              setInspectedCombinedTrade(t);
+                            }
+                          }}
+                          className={`px-4 sm:px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-elevated/30 transition-colors ${
+                            t.combined_entries && t.combined_entries.length > 1 ? "cursor-pointer" : ""
+                          }`}
                         >
                           <div className="flex items-start sm:items-center gap-3 min-w-0">
                             <input
                               type="checkbox"
                               checked={selectedIds.includes(t.id)}
+                              onClick={(e) => e.stopPropagation()}
                               onChange={() => toggleSelect(t.id)}
                               className="mt-1 sm:mt-0 rounded border-default text-blue-600 focus:ring-blue-500 cursor-pointer shrink-0"
                               aria-label={`Select ${assetLabel}`}
@@ -468,6 +479,11 @@ export default function PositionsTable({ positions, onTradesCombined }: Position
                                 <span className="font-bold text-sm text-primary truncate">
                                   {assetLabel}
                                 </span>
+                                {t.combined_entries && t.combined_entries.length > 1 && (
+                                  <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
+                                    Combined ({t.combined_entries.length})
+                                  </span>
+                                )}
                                 {isDomestic && (t as any).domestic_segment && (
                                   <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-elevated border border-subtle text-secondary">
                                     {(t as any).domestic_segment}
@@ -475,8 +491,8 @@ export default function PositionsTable({ positions, onTradesCombined }: Position
                                 )}
                               </div>
                               <p className="text-[11px] text-muted font-mono mt-0.5">
-                                {formatTime(t.open_time || (t as any).trade_date || "")} →{" "}
-                                {formatTime(t.close_time || (t as any).trade_date || "")}
+                                Open: {formatTradeDate(t.open_time || (t as any).trade_date || "")} · Close:{" "}
+                                {formatTradeDate(t.close_time || (t as any).trade_date || "")}
                               </p>
                             </div>
                           </div>
@@ -527,7 +543,10 @@ export default function PositionsTable({ positions, onTradesCombined }: Position
 
                             <button
                               type="button"
-                              onClick={() => setShareTrade(t)}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setShareTrade(t);
+                              }}
                               className="w-8 h-8 rounded-lg bg-base border border-subtle hover:border-blue-500/40 text-secondary hover:text-blue-600 dark:hover:text-blue-400 flex items-center justify-center transition-colors cursor-pointer shrink-0"
                               title="Share trade"
                             >
@@ -550,6 +569,12 @@ export default function PositionsTable({ positions, onTradesCombined }: Position
         onClose={() => setShareTrade(null)}
         trade={shareTrade}
         currency={isDomestic ? "INR" : "USD"}
+      />
+
+      <CombinedTradeModal
+        trade={inspectedCombinedTrade}
+        isDomestic={isDomestic}
+        onClose={() => setInspectedCombinedTrade(null)}
       />
     </div>
   );

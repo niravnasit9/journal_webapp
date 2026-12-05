@@ -1,5 +1,5 @@
 import { db } from "@/lib/firebase/config";
-import { TradeDoc } from "@/lib/firebase/schema";
+import { CombinedTradeEntry, TradeDoc } from "@/lib/firebase/schema";
 import { doc, writeBatch } from "firebase/firestore";
 
 export interface CombineTradesResult {
@@ -54,6 +54,7 @@ export async function combineTradesGroup(
 
   let earliestOpen = new Date(primary.open_time).getTime();
   let latestClose = new Date(primary.close_time).getTime();
+  const combinedEntries: CombinedTradeEntry[] = [];
 
   sorted.forEach((t) => {
     const w =
@@ -61,6 +62,25 @@ export async function combineTradesGroup(
     totalWeight += w;
     weightedOpen += (t.open_price || 0) * w;
     weightedClose += (t.close_price || 0) * w;
+
+    if (Array.isArray(t.combined_entries) && t.combined_entries.length > 0) {
+      combinedEntries.push(...t.combined_entries);
+    } else {
+      combinedEntries.push({
+        id: t.id,
+        open_time: t.open_time,
+        close_time: t.close_time,
+        open_price: t.open_price,
+        close_price: t.close_price,
+        size: Number((t as any).units ?? t.quantity ?? (t as any).lots ?? t.lot_size ?? 0),
+        profit_loss: Number(t.profit_loss || 0),
+        ...(isDomestic
+          ? { net_pnl: Number((t as any).net_pnl ?? t.profit_loss ?? 0) }
+          : {}),
+        commission: Number(t.commission || 0),
+        ...(t.notes ? { notes: t.notes } : {}),
+      });
+    }
 
     sumLotSize += Number(t.lot_size || 0);
     sumQuantity += Number(t.quantity || 0);
@@ -81,11 +101,15 @@ export async function combineTradesGroup(
     if (!isNaN(cMs) && cMs > latestClose) latestClose = cMs;
   });
 
+  combinedEntries.sort(
+    (a, b) => new Date(a.open_time).getTime() - new Date(b.open_time).getTime()
+  );
+
   const mergedNotes = sorted
     .map((t) => (t.notes || "").trim())
     .filter(Boolean)
     .join(" | ");
-  const combinedNoteTag = `[Combined ${sorted.length} entries]`;
+  const combinedNoteTag = `[Combined ${combinedEntries.length} entries]`;
   const finalNotes = mergedNotes
     ? mergedNotes.includes("[Combined")
       ? mergedNotes
@@ -101,6 +125,7 @@ export async function combineTradesGroup(
     commission: Number(sumCommission.toFixed(2)),
     swap: Number(sumSwap.toFixed(2)),
     notes: finalNotes,
+    combined_entries: combinedEntries,
     strategy_id:
       sorted.find((t) => t.strategy_id)?.strategy_id ?? primary.strategy_id ?? null,
     used_indicator: sorted.some((t) => t.used_indicator),
