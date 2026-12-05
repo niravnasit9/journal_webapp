@@ -350,6 +350,16 @@ export default function AccountDetailView() {
               setTrades(nextTrades);
               setRawExecutions(buildMergedExecutions(nextTrades, []));
             }}
+            onTradesUncombined={(restoredTrades, originalCombinedId) => {
+              const nextTrades = [
+                ...trades.filter((t) => t.id !== originalCombinedId),
+                ...restoredTrades,
+              ].sort(
+                (a, b) => new Date(b.close_time).getTime() - new Date(a.close_time).getTime()
+              );
+              setTrades(nextTrades);
+              setRawExecutions(buildMergedExecutions(nextTrades, []));
+            }}
           />
         );
       case "history":

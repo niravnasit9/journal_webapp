@@ -1,13 +1,13 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import { useAuth } from "@/lib/firebase/authContext";
 import { useTierTheme } from "@/hooks/useTierTheme";
 import { db } from "@/lib/firebase/config";
 import { collection, query, where, getDocs } from "firebase/firestore";
 import toast from "react-hot-toast";
-import { combineTradesGroup } from "@/lib/tradeCombine";
+import { combineTradesGroup, findPyramidedTradeGroups } from "@/lib/tradeCombine";
 import { AccountDoc, TradeDoc } from "@/lib/firebase/schema";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
@@ -17,7 +17,7 @@ import { Card, CardContent } from "@/components/ui/Card";
 import LoadingSpinner from "@/components/ui/LoadingSpinner";
 import { DEMO_ACCOUNTS, generateTradesForAccount } from "@/lib/adminDemoData";
 import { useDemo } from "@/lib/demoContext";
-import { formatTradeDate, getTradeDuration } from "@/lib/dateUtils";
+import { formatTradeDate, getLocalJsDate, getTradeDuration } from "@/lib/dateUtils";
 import { useUiStore } from "@/store/useUiStore";
 import ShareTradeModal from "@/components/dashboard/ShareTradeModal";
 import CombinedTradeModal from "@/components/dashboard/CombinedTradeModal";
@@ -37,6 +37,7 @@ export default function TradesPage() {
   const [inspectedCombinedTrade, setInspectedCombinedTrade] = useState<TradeDoc | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [combining, setCombining] = useState(false);
+  const [dismissedClusters, setDismissedClusters] = useState<string[]>([]);
   const { activeWorkspace, setWorkspace } = useUiStore();
   const isDomestic = activeWorkspace === "DOMESTIC";
   const currencySymbol = isDomestic ? "₹" : "$";
@@ -135,8 +136,7 @@ export default function TradesPage() {
     );
   };
 
-  const handleCombineTrades = async () => {
-    const picked = trades.filter((t) => selectedIds.includes(t.id));
+  const handleCombineGroup = async (picked: TradeDoc[]) => {
     setCombining(true);
     try {
       const { updatedPrimary, deletedIds } = await combineTradesGroup(
@@ -158,6 +158,17 @@ export default function TradesPage() {
       setCombining(false);
     }
   };
+
+  const handleCombineTrades = async () => {
+    const picked = trades.filter((t) => selectedIds.includes(t.id));
+    await handleCombineGroup(picked);
+  };
+
+  const pyramidedClusters = useMemo(() => {
+    return findPyramidedTradeGroups(filteredTrades).filter(
+      (c) => !dismissedClusters.includes(c.key)
+    );
+  }, [filteredTrades, dismissedClusters]);
 
   const isProOrElite = tier === 'pro' || tier === 'elite';
 
@@ -327,6 +338,66 @@ export default function TradesPage() {
         </div>
       </div>
 
+      {/* Auto-Detected Pyramided Trades Banner */}
+      {pyramidedClusters.length > 0 && (
+        <div className="rounded-2xl bg-amber-500/10 border border-amber-500/25 p-3.5 sm:p-4 space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <i className="las la-layer-group text-amber-600 dark:text-amber-400 text-lg shrink-0" />
+              <span className="text-xs sm:text-sm font-bold text-primary">
+                Pyramided Trades Detected ({pyramidedClusters.length} group{pyramidedClusters.length > 1 ? "s" : ""})
+              </span>
+            </div>
+            <span className="text-[11px] text-secondary hidden sm:inline">
+              Same symbol &amp; direction opened within 30m
+            </span>
+          </div>
+          <div className="flex flex-col gap-2">
+            {pyramidedClusters.slice(0, 3).map((cluster) => (
+              <div
+                key={cluster.key}
+                className="rounded-xl bg-surface border border-default px-3 py-2 flex flex-wrap items-center justify-between gap-2"
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="text-xs font-bold text-primary">{cluster.symbol}</span>
+                  <span
+                    className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
+                      cluster.direction === "BUY"
+                        ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+                        : "bg-rose-500/15 text-rose-600 dark:text-rose-400"
+                    }`}
+                  >
+                    {cluster.direction}
+                  </span>
+                  <span className="text-xs font-mono text-secondary">
+                    {cluster.trades.length} entries
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="primary"
+                    size="sm"
+                    disabled={combining}
+                    onClick={() => handleCombineGroup(cluster.trades)}
+                  >
+                    Combine {cluster.trades.length} into 1
+                  </Button>
+                  <button
+                    type="button"
+                    onClick={() => setDismissedClusters((prev) => [...prev, cluster.key])}
+                    className="w-7 h-7 rounded-lg bg-base border border-default text-muted hover:text-primary flex items-center justify-center cursor-pointer"
+                    title="Dismiss suggestion"
+                  >
+                    <i className="las la-times text-xs" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Combine Pyramided Trades Bar */}
       {selectedIds.length > 0 && (
         <div className="rounded-2xl bg-surface border border-blue-500/40 p-3.5 sm:px-5 flex flex-wrap items-center justify-between gap-3 shadow-sm">
@@ -422,12 +493,20 @@ export default function TradesPage() {
                       <p className="text-[11px] font-mono text-muted mt-0.5">
                         {account?.label || "Account"}
                       </p>
-                      <p className="text-[11px] font-mono text-secondary mt-0.5">
-                        Open: {formatTradeDate(trade.open_time)}
-                      </p>
-                      <p className="text-[11px] font-mono text-secondary">
-                        Close: {formatTradeDate(trade.close_time)}
-                      </p>
+                      {getLocalJsDate(trade.open_time) ? (
+                        <>
+                          <p className="text-[11px] font-mono text-secondary mt-0.5">
+                            Open: {formatTradeDate(trade.open_time)}
+                          </p>
+                          <p className="text-[11px] font-mono text-secondary">
+                            Close: {formatTradeDate(trade.close_time || (trade as any).trade_date)}
+                          </p>
+                        </>
+                      ) : (
+                        <p className="text-[11px] font-mono text-secondary mt-0.5">
+                          Time: {formatTradeDate(trade.close_time || (trade as any).trade_date)}
+                        </p>
+                      )}
                     </div>
                   </div>
                   <span
@@ -535,10 +614,18 @@ export default function TradesPage() {
                         </div>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap hidden sm:table-cell">
-                        <div className="text-primary font-medium">{formatTradeDate(trade.open_time)}</div>
+                        <div className="text-primary font-medium">
+                          {formatTradeDate(
+                            getLocalJsDate(trade.open_time)
+                              ? trade.open_time
+                              : trade.close_time || (trade as any).trade_date
+                          )}
+                        </div>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
-                        <div className="text-primary font-medium">{formatTradeDate(trade.close_time)}</div>
+                        <div className="text-primary font-medium">
+                          {formatTradeDate(trade.close_time || (trade as any).trade_date)}
+                        </div>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap hidden lg:table-cell">
                         <div className="text-secondary font-medium">{getTradeDuration(trade.open_time, trade.close_time)}</div>
@@ -609,6 +696,15 @@ export default function TradesPage() {
         trade={inspectedCombinedTrade}
         isDomestic={isDomestic}
         onClose={() => setInspectedCombinedTrade(null)}
+        onUncombined={(restoredTrades, originalCombinedId) => {
+          setTrades((prev) => {
+            const next = [...prev.filter((t) => t.id !== originalCombinedId), ...restoredTrades];
+            next.sort(
+              (a, b) => new Date(b.close_time).getTime() - new Date(a.close_time).getTime()
+            );
+            return next;
+          });
+        }}
       />
     </div>
   );

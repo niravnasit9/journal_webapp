@@ -1,10 +1,103 @@
 import { db } from "@/lib/firebase/config";
 import { CombinedTradeEntry, TradeDoc } from "@/lib/firebase/schema";
-import { doc, writeBatch } from "firebase/firestore";
+import { doc, writeBatch, deleteField } from "firebase/firestore";
+import { getLocalJsDate } from "@/lib/dateUtils";
 
 export interface CombineTradesResult {
   updatedPrimary: TradeDoc;
   deletedIds: string[];
+}
+
+export interface UncombineTradesResult {
+  restoredTrades: TradeDoc[];
+  originalCombinedId: string;
+}
+
+export interface PyramidedCluster {
+  key: string;
+  accountId: string;
+  symbol: string;
+  direction: "BUY" | "SELL";
+  trades: TradeDoc[];
+}
+
+/**
+ * Automatically detects clusters of 2+ trades on the same account, symbol, and direction
+ * that overlap in time or were opened within 30 minutes of each other.
+ */
+export function findPyramidedTradeGroups(trades: TradeDoc[]): PyramidedCluster[] {
+  const buckets = new Map<string, TradeDoc[]>();
+
+  trades.forEach((t) => {
+    if (!t.account_id || !t.symbol || !t.direction) return;
+    if ((t as any).domestic_segment === "IPO") return;
+    const key = `${t.account_id}__${t.symbol}__${t.direction}`;
+    const arr = buckets.get(key) || [];
+    arr.push(t);
+    buckets.set(key, arr);
+  });
+
+  const clusters: PyramidedCluster[] = [];
+
+  for (const [key, list] of Array.from(buckets.entries())) {
+    if (list.length < 2) continue;
+    const sorted = [...list].sort((a, b) => {
+      const ta = (getLocalJsDate(a.open_time) ?? getLocalJsDate(a.close_time))?.getTime() || 0;
+      const tb = (getLocalJsDate(b.open_time) ?? getLocalJsDate(b.close_time))?.getTime() || 0;
+      return ta - tb;
+    });
+
+    let currentGroup: TradeDoc[] = [sorted[0]];
+    const firstClose = getLocalJsDate(sorted[0].close_time) ?? getLocalJsDate(sorted[0].open_time);
+    let maxCloseMs = firstClose ? firstClose.getTime() : 0;
+
+    for (let i = 1; i < sorted.length; i++) {
+      const prev = sorted[i - 1];
+      const curr = sorted[i];
+      const currOpenDate = getLocalJsDate(curr.open_time) ?? getLocalJsDate(curr.close_time);
+      const prevOpenDate = getLocalJsDate(prev.open_time) ?? getLocalJsDate(prev.close_time);
+      const currCloseDate = getLocalJsDate(curr.close_time) ?? getLocalJsDate(curr.open_time);
+      if (!currOpenDate || !prevOpenDate || !currCloseDate) continue;
+
+      const currOpenMs = currOpenDate.getTime();
+      const prevOpenMs = prevOpenDate.getTime();
+      const currCloseMs = currCloseDate.getTime();
+
+      const overlaps = currOpenMs <= maxCloseMs;
+      const closeInTime =
+        currOpenMs - prevOpenMs <= 30 * 60000 &&
+        new Date(currOpenMs).toDateString() === new Date(prevOpenMs).toDateString();
+
+      if (overlaps || closeInTime) {
+        currentGroup.push(curr);
+        if (currCloseMs > maxCloseMs) maxCloseMs = currCloseMs;
+      } else {
+        if (currentGroup.length >= 2) {
+          clusters.push({
+            key: `${key}__${currentGroup[0].id}`,
+            accountId: currentGroup[0].account_id,
+            symbol: currentGroup[0].symbol,
+            direction: currentGroup[0].direction,
+            trades: currentGroup,
+          });
+        }
+        currentGroup = [curr];
+        maxCloseMs = currCloseMs;
+      }
+    }
+
+    if (currentGroup.length >= 2) {
+      clusters.push({
+        key: `${key}__${currentGroup[0].id}`,
+        accountId: currentGroup[0].account_id,
+        symbol: currentGroup[0].symbol,
+        direction: currentGroup[0].direction,
+        trades: currentGroup,
+      });
+    }
+  }
+
+  return clusters;
 }
 
 /**
@@ -52,8 +145,8 @@ export async function combineTradesGroup(
   let sumNetPnl = 0;
   let sumTaxes = 0;
 
-  let earliestOpen = new Date(primary.open_time).getTime();
-  let latestClose = new Date(primary.close_time).getTime();
+  let earliestOpen = Infinity;
+  let latestClose = 0;
   const combinedEntries: CombinedTradeEntry[] = [];
 
   sorted.forEach((t) => {
@@ -63,13 +156,24 @@ export async function combineTradesGroup(
     weightedOpen += (t.open_price || 0) * w;
     weightedClose += (t.close_price || 0) * w;
 
+    const resolvedOpen =
+      getLocalJsDate(t.open_time)?.toISOString() ||
+      getLocalJsDate(t.close_time)?.toISOString() ||
+      t.close_time ||
+      t.open_time;
+    const resolvedClose =
+      getLocalJsDate(t.close_time)?.toISOString() ||
+      getLocalJsDate(t.open_time)?.toISOString() ||
+      t.close_time ||
+      t.open_time;
+
     if (Array.isArray(t.combined_entries) && t.combined_entries.length > 0) {
       combinedEntries.push(...t.combined_entries);
     } else {
       combinedEntries.push({
         id: t.id,
-        open_time: t.open_time,
-        close_time: t.close_time,
+        open_time: resolvedOpen,
+        close_time: resolvedClose,
         open_price: t.open_price,
         close_price: t.close_price,
         size: Number((t as any).units ?? t.quantity ?? (t as any).lots ?? t.lot_size ?? 0),
@@ -95,11 +199,18 @@ export async function combineTradesGroup(
     sumNetPnl += Number((t as any).net_pnl ?? t.profit_loss ?? 0);
     sumTaxes += Number((t as any).total_taxes || 0);
 
-    const oMs = new Date(t.open_time).getTime();
-    const cMs = new Date(t.close_time).getTime();
-    if (!isNaN(oMs) && oMs < earliestOpen) earliestOpen = oMs;
-    if (!isNaN(cMs) && cMs > latestClose) latestClose = cMs;
+    const oDate = getLocalJsDate(resolvedOpen);
+    const cDate = getLocalJsDate(resolvedClose);
+    if (oDate && oDate.getTime() < earliestOpen) earliestOpen = oDate.getTime();
+    if (cDate && cDate.getTime() > latestClose) latestClose = cDate.getTime();
   });
+
+  if (earliestOpen === Infinity) {
+    earliestOpen = latestClose || Date.now();
+  }
+  if (latestClose === 0) {
+    latestClose = earliestOpen;
+  }
 
   combinedEntries.sort(
     (a, b) => new Date(a.open_time).getTime() - new Date(b.open_time).getTime()
@@ -154,4 +265,71 @@ export async function combineTradesGroup(
   }
 
   return { updatedPrimary, deletedIds };
+}
+
+/**
+ * Splits a combined trade back into its original individual trades.
+ */
+export async function uncombineTradeGroup(
+  combinedTrade: TradeDoc,
+  isDomestic: boolean,
+  demoOnly: boolean
+): Promise<UncombineTradesResult> {
+  const entries = combinedTrade.combined_entries;
+  if (!entries || entries.length < 2) {
+    throw new Error("This trade does not have multiple combined entries to split.");
+  }
+
+  const baseRestored = (entry: CombinedTradeEntry, id: string): TradeDoc => {
+    const cleanBase: any = { ...combinedTrade };
+    delete cleanBase.combined_entries;
+    const cleanNote = (entry.notes || "").replace(/\s*\[Combined \d+ entries\]/g, "").trim();
+
+    return {
+      ...cleanBase,
+      id,
+      open_time: entry.open_time,
+      close_time: entry.close_time,
+      open_price: entry.open_price,
+      close_price: entry.close_price,
+      profit_loss: Number(entry.profit_loss || 0),
+      commission: Number(entry.commission || 0),
+      notes: cleanNote,
+      ...(isDomestic
+        ? {
+            lot_size: entry.size,
+            quantity: entry.size,
+            units: entry.size,
+            net_pnl: Number(entry.net_pnl ?? entry.profit_loss ?? 0),
+          }
+        : {
+            lot_size: entry.size,
+            lots: entry.size,
+          }),
+    } as TradeDoc;
+  };
+
+  const primaryRestored = baseRestored(entries[0], combinedTrade.id);
+  const additionalRestored = entries.slice(1).map((entry) =>
+    baseRestored(entry, entry.id || `${combinedTrade.id}_${Math.random().toString(36).slice(2, 8)}`)
+  );
+  const restoredTrades = [primaryRestored, ...additionalRestored];
+
+  if (!demoOnly) {
+    const batch = writeBatch(db);
+    const primaryPayload: any = { ...primaryRestored, combined_entries: deleteField() };
+    delete primaryPayload.id;
+    batch.update(doc(db, "trades", combinedTrade.id), primaryPayload);
+
+    additionalRestored.forEach((t) => {
+      const payload: any = { ...t };
+      batch.set(doc(db, "trades", t.id), payload);
+    });
+    await batch.commit();
+  }
+
+  return {
+    restoredTrades,
+    originalCombinedId: combinedTrade.id,
+  };
 }

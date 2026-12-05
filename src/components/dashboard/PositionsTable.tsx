@@ -7,19 +7,24 @@ import { format } from "date-fns";
 import { DateRangePicker, DateRangePreset, DateRange } from "@/components/ui/DateRangePicker";
 import ShareTradeModal from "@/components/dashboard/ShareTradeModal";
 import CombinedTradeModal from "@/components/dashboard/CombinedTradeModal";
-import { formatTradeDate } from "@/lib/dateUtils";
+import { formatTradeDate, getLocalJsDate } from "@/lib/dateUtils";
 import { Button } from "@/components/ui/Button";
 import { useAuth } from "@/lib/firebase/authContext";
 import { useDemo } from "@/lib/demoContext";
-import { combineTradesGroup } from "@/lib/tradeCombine";
+import { combineTradesGroup, findPyramidedTradeGroups } from "@/lib/tradeCombine";
 import toast from "react-hot-toast";
 
 interface PositionsTableProps {
   positions: TradeDoc[];
   onTradesCombined?: (updatedPrimary: TradeDoc, deletedIds: string[]) => void;
+  onTradesUncombined?: (restoredTrades: TradeDoc[], originalCombinedId: string) => void;
 }
 
-export default function PositionsTable({ positions, onTradesCombined }: PositionsTableProps) {
+export default function PositionsTable({
+  positions,
+  onTradesCombined,
+  onTradesUncombined,
+}: PositionsTableProps) {
   const { role } = useAuth();
   const { isDemoMode } = useDemo();
   const { activeWorkspace } = useUiStore();
@@ -37,6 +42,7 @@ export default function PositionsTable({ positions, onTradesCombined }: Position
   const [inspectedCombinedTrade, setInspectedCombinedTrade] = useState<TradeDoc | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [combining, setCombining] = useState(false);
+  const [dismissedClusters, setDismissedClusters] = useState<string[]>([]);
 
   const toggleSelect = (id: string) => {
     setSelectedIds((prev) =>
@@ -44,8 +50,7 @@ export default function PositionsTable({ positions, onTradesCombined }: Position
     );
   };
 
-  const handleCombine = async () => {
-    const picked = positions.filter((p) => selectedIds.includes(p.id));
+  const handleCombineGroup = async (picked: TradeDoc[]) => {
     setCombining(true);
     try {
       const { updatedPrimary, deletedIds } = await combineTradesGroup(
@@ -61,6 +66,11 @@ export default function PositionsTable({ positions, onTradesCombined }: Position
     } finally {
       setCombining(false);
     }
+  };
+
+  const handleCombine = async () => {
+    const picked = positions.filter((p) => selectedIds.includes(p.id));
+    await handleCombineGroup(picked);
   };
 
   const formatCurrency = (val: number) =>
@@ -111,6 +121,12 @@ export default function PositionsTable({ positions, onTradesCombined }: Position
       return true;
     });
   }, [positions, dateFrom, dateTo, symbolSearch, segmentFilter, statusFilter, pnlFilter, isDomestic]);
+
+  const pyramidedClusters = useMemo(() => {
+    return findPyramidedTradeGroups(filtered).filter(
+      (c) => !dismissedClusters.includes(c.key)
+    );
+  }, [filtered, dismissedClusters]);
 
   const groupedByDate = useMemo(() => {
     const groups: Record<string, TradeDoc[]> = {};
@@ -318,6 +334,66 @@ export default function PositionsTable({ positions, onTradesCombined }: Position
         </div>
       </div>
 
+      {/* Auto-Detected Pyramided Trades Banner */}
+      {pyramidedClusters.length > 0 && (
+        <div className="rounded-2xl bg-amber-500/10 border border-amber-500/25 p-3.5 sm:p-4 space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <i className="las la-layer-group text-amber-600 dark:text-amber-400 text-lg shrink-0" />
+              <span className="text-xs sm:text-sm font-bold text-primary">
+                Pyramided Trades Detected ({pyramidedClusters.length} group{pyramidedClusters.length > 1 ? "s" : ""})
+              </span>
+            </div>
+            <span className="text-[11px] text-secondary hidden sm:inline">
+              Same symbol &amp; direction opened within 30m
+            </span>
+          </div>
+          <div className="flex flex-col gap-2">
+            {pyramidedClusters.slice(0, 3).map((cluster) => (
+              <div
+                key={cluster.key}
+                className="rounded-xl bg-surface border border-default px-3 py-2 flex flex-wrap items-center justify-between gap-2"
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="text-xs font-bold text-primary">{cluster.symbol}</span>
+                  <span
+                    className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
+                      cluster.direction === "BUY"
+                        ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+                        : "bg-rose-500/15 text-rose-600 dark:text-rose-400"
+                    }`}
+                  >
+                    {cluster.direction}
+                  </span>
+                  <span className="text-xs font-mono text-secondary">
+                    {cluster.trades.length} entries
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="primary"
+                    size="sm"
+                    disabled={combining}
+                    onClick={() => handleCombineGroup(cluster.trades)}
+                  >
+                    Combine {cluster.trades.length} into 1
+                  </Button>
+                  <button
+                    type="button"
+                    onClick={() => setDismissedClusters((prev) => [...prev, cluster.key])}
+                    className="w-7 h-7 rounded-lg bg-base border border-default text-muted hover:text-primary flex items-center justify-center cursor-pointer"
+                    title="Dismiss suggestion"
+                  >
+                    <i className="las la-times text-xs" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Combine Pyramided Trades Bar */}
       {selectedIds.length > 0 && (
         <div className="rounded-2xl bg-surface border border-blue-500/40 p-3.5 sm:px-5 flex flex-wrap items-center justify-between gap-3 shadow-sm">
@@ -491,8 +567,13 @@ export default function PositionsTable({ positions, onTradesCombined }: Position
                                 )}
                               </div>
                               <p className="text-[11px] text-muted font-mono mt-0.5">
-                                Open: {formatTradeDate(t.open_time || (t as any).trade_date || "")} · Close:{" "}
-                                {formatTradeDate(t.close_time || (t as any).trade_date || "")}
+                                {getLocalJsDate(t.open_time)
+                                  ? `Open: ${formatTradeDate(t.open_time)} · Close: ${formatTradeDate(
+                                      t.close_time || (t as any).trade_date || ""
+                                    )}`
+                                  : `Time: ${formatTradeDate(
+                                      t.close_time || (t as any).trade_date || ""
+                                    )}`}
                               </p>
                             </div>
                           </div>
@@ -575,6 +656,7 @@ export default function PositionsTable({ positions, onTradesCombined }: Position
         trade={inspectedCombinedTrade}
         isDomestic={isDomestic}
         onClose={() => setInspectedCombinedTrade(null)}
+        onUncombined={onTradesUncombined}
       />
     </div>
   );

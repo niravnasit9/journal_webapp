@@ -1,23 +1,53 @@
 "use client";
 
+import { useState } from "react";
 import Portal from "@/components/ui/Portal";
+import { Button } from "@/components/ui/Button";
 import { TradeDoc } from "@/lib/firebase/schema";
-import { formatTradeDate } from "@/lib/dateUtils";
+import { formatTradeDate, getLocalJsDate } from "@/lib/dateUtils";
+import { useAuth } from "@/lib/firebase/authContext";
+import { useDemo } from "@/lib/demoContext";
+import { uncombineTradeGroup } from "@/lib/tradeCombine";
+import toast from "react-hot-toast";
 
 interface CombinedTradeModalProps {
   trade: TradeDoc | null;
   isDomestic: boolean;
   onClose: () => void;
+  onUncombined?: (restoredTrades: TradeDoc[], originalCombinedId: string) => void;
 }
 
 export default function CombinedTradeModal({
   trade,
   isDomestic,
   onClose,
+  onUncombined,
 }: CombinedTradeModalProps) {
+  const { role } = useAuth();
+  const { isDemoMode } = useDemo();
+  const [splitting, setSplitting] = useState(false);
+
   if (!trade || !trade.combined_entries || trade.combined_entries.length === 0) {
     return null;
   }
+
+  const handleUncombine = async () => {
+    setSplitting(true);
+    try {
+      const { restoredTrades, originalCombinedId } = await uncombineTradeGroup(
+        trade,
+        isDomestic,
+        isDemoMode || role === "admin"
+      );
+      onUncombined?.(restoredTrades, originalCombinedId);
+      toast.success(`Split back into ${restoredTrades.length} individual trades!`);
+      onClose();
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to uncombine trade.");
+    } finally {
+      setSplitting(false);
+    }
+  };
 
   const currencySymbol = isDomestic ? "₹" : "$";
   const formatPrice = (val: number) =>
@@ -69,7 +99,9 @@ export default function CombinedTradeModal({
                 </span>
               </div>
               <p className="text-xs font-mono text-muted mt-1">
-                {formatTradeDate(trade.open_time)} → {formatTradeDate(trade.close_time)}
+                {getLocalJsDate(trade.open_time)
+                  ? `${formatTradeDate(trade.open_time)} → ${formatTradeDate(trade.close_time)}`
+                  : formatTradeDate(trade.close_time)}
               </p>
             </div>
 
@@ -156,14 +188,23 @@ export default function CombinedTradeModal({
                   </div>
 
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-[11px] font-mono text-secondary">
-                    <span>
-                      <strong className="text-primary">Open:</strong>{" "}
-                      {formatTradeDate(entry.open_time)}
-                    </span>
-                    <span>
-                      <strong className="text-primary">Close:</strong>{" "}
-                      {formatTradeDate(entry.close_time)}
-                    </span>
+                    {getLocalJsDate(entry.open_time) ? (
+                      <>
+                        <span>
+                          <strong className="text-primary">Open:</strong>{" "}
+                          {formatTradeDate(entry.open_time)}
+                        </span>
+                        <span>
+                          <strong className="text-primary">Close:</strong>{" "}
+                          {formatTradeDate(entry.close_time)}
+                        </span>
+                      </>
+                    ) : (
+                      <span>
+                        <strong className="text-primary">Time:</strong>{" "}
+                        {formatTradeDate(entry.close_time)}
+                      </span>
+                    )}
                   </div>
 
                   <div className="text-[11px] font-mono text-secondary flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-subtle">
@@ -178,6 +219,30 @@ export default function CombinedTradeModal({
                 </div>
               );
             })}
+          </div>
+
+          {/* Footer with Uncombine / Split Back */}
+          <div className="p-4 border-t border-subtle flex flex-wrap items-center justify-between gap-2 bg-base/40">
+            <span className="text-[11px] text-muted">
+              Merged {trade.combined_entries.length} entries into 1 trade
+            </span>
+            <div className="flex items-center gap-2">
+              {onUncombined && trade.combined_entries.length >= 2 && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={splitting}
+                  onClick={handleUncombine}
+                  className="text-rose-600 dark:text-rose-400 border-rose-500/30 hover:bg-rose-500/10"
+                >
+                  {splitting ? "Splitting..." : "Uncombine / Split Back"}
+                </Button>
+              )}
+              <Button type="button" variant="secondary" size="sm" onClick={onClose}>
+                Close
+              </Button>
+            </div>
           </div>
         </div>
       </div>

@@ -7,48 +7,53 @@
  * Format a Date object, ISO string, or Firestore Timestamp into a standardized output:
  * e.g., "Aug 23, 2026 • 14:30"
  */
-export const formatTradeDate = (dateVal: any): string => {
-  if (!dateVal) return "N/A";
-  
+export const getLocalJsDate = (dateVal: any): Date | null => {
+  if (
+    dateVal === null ||
+    dateVal === undefined ||
+    dateVal === "" ||
+    dateVal === 0 ||
+    dateVal === "0"
+  ) {
+    return null;
+  }
+
   let dateObj: Date;
-  
-  if (typeof dateVal === 'string' || typeof dateVal === 'number') {
-    dateObj = new Date(dateVal);
+
+  if (typeof dateVal === "string" || typeof dateVal === "number") {
+    const trimmed = typeof dateVal === "string" ? dateVal.trim() : dateVal;
+    if (trimmed === "" || trimmed === "0" || trimmed === 0) return null;
+    // Reject pure small numbers like "0" or unix 0
+    if (typeof trimmed === "number" && trimmed <= 0) return null;
+    dateObj = new Date(trimmed);
   } else if (dateVal.toMillis) {
-    // Firestore Timestamp
-    dateObj = new Date(dateVal.toMillis());
+    const ms = dateVal.toMillis();
+    if (!ms || ms <= 0) return null;
+    dateObj = new Date(ms);
   } else {
     dateObj = new Date(dateVal);
   }
 
-  if (isNaN(dateObj.getTime())) return "Invalid Date";
-
-  return new Intl.DateTimeFormat('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false
-  }).format(dateObj).replace(', ', ' • ');
+  if (isNaN(dateObj.getTime()) || dateObj.getFullYear() < 1990) {
+    return null;
+  }
+  return dateObj;
 };
 
-/**
- * Returns a standardized local JS Date from whatever is passed.
- */
-export const getLocalJsDate = (dateVal: any): Date | null => {
-  if (!dateVal) return null;
-  let dateObj: Date;
-  
-  if (typeof dateVal === 'string' || typeof dateVal === 'number') {
-    dateObj = new Date(dateVal);
-  } else if (dateVal.toMillis) {
-    dateObj = new Date(dateVal.toMillis());
-  } else {
-    dateObj = new Date(dateVal);
-  }
+export const formatTradeDate = (dateVal: any): string => {
+  const dateObj = getLocalJsDate(dateVal);
+  if (!dateObj) return "—";
 
-  return isNaN(dateObj.getTime()) ? null : dateObj;
+  return new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  })
+    .format(dateObj)
+    .replace(", ", " • ");
 };
 
 /**
