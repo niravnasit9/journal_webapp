@@ -4,13 +4,19 @@ import { db } from "@/lib/firebase/config";
 import { TradeDoc } from "@/lib/firebase/schema";
 
 // This is the secret key your EA must send to authenticate.
-const WEBHOOK_SECRET = process.env.WEBHOOK_SECRET || "TRADIN_JOURNAL_SECRET_123";
+const WEBHOOK_SECRET = process.env.WEBHOOK_SECRET;
 
 export async function POST(req: NextRequest) {
   try {
     // 1. Authenticate Request
+    if (!WEBHOOK_SECRET) {
+      return NextResponse.json(
+        { success: false, error: "Webhook secret is not configured on the server." },
+        { status: 500 }
+      );
+    }
     const authHeader = req.headers.get("X-API-KEY");
-    if (authHeader !== WEBHOOK_SECRET) {
+    if (!authHeader || authHeader !== WEBHOOK_SECRET) {
       return NextResponse.json({ success: false, error: "Unauthorized. Invalid X-API-KEY." }, { status: 401 });
     }
 

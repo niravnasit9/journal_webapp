@@ -22,7 +22,12 @@ export function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
-  if (pathname.startsWith('/strategy/')) {
+  if (
+    pathname.startsWith('/strategy/') ||
+    pathname.startsWith('/trade/') ||
+    pathname.startsWith('/trader/') ||
+    pathname === '/verify-email'
+  ) {
     return NextResponse.next();
   }
 

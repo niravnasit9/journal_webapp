@@ -10,6 +10,7 @@ import LoadingSpinner from "@/components/ui/LoadingSpinner";
 import ThemeToggle from "@/components/ThemeToggle";
 import Logo from "@/components/ui/Logo";
 import { formatTradeDate, getTradeDuration } from "@/lib/dateUtils";
+import InteractiveTradeReplay from "@/components/trade/InteractiveTradeReplay";
 import toast from "react-hot-toast";
 
 export default function PublicTradePage() {
@@ -384,6 +385,13 @@ export default function PublicTradePage() {
             )}
           </div>
         </div>
+
+        {/* Interactive Trade Replay */}
+        <InteractiveTradeReplay
+          trade={trade}
+          isDomestic={isDomestic}
+          currencySymbol={currencySymbol}
+        />
 
         {/* Notes & Psychology */}
         <div className="rounded-2xl bg-surface border border-default p-5 space-y-3">

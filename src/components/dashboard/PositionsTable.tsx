@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useMemo } from "react";
+import Link from "next/link";
 import { useUiStore } from "@/store/useUiStore";
 import { TradeDoc } from "@/lib/firebase/schema";
 import { format } from "date-fns";
@@ -622,17 +623,27 @@ export default function PositionsTable({
                               {formatCurrency(net)}
                             </span>
 
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setShareTrade(t);
-                              }}
-                              className="w-8 h-8 rounded-lg bg-base border border-subtle hover:border-blue-500/40 text-secondary hover:text-blue-600 dark:hover:text-blue-400 flex items-center justify-center transition-colors cursor-pointer shrink-0"
-                              title="Share trade"
-                            >
-                              <i className="las la-share-alt text-sm" />
-                            </button>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <Link
+                                href={`/trade/${t.id}`}
+                                onClick={(e) => e.stopPropagation()}
+                                className="w-8 h-8 rounded-lg bg-base border border-subtle hover:border-blue-500/40 text-secondary hover:text-blue-600 dark:hover:text-blue-400 flex items-center justify-center transition-colors"
+                                title="Replay trade"
+                              >
+                                <i className="las la-play-circle text-sm" />
+                              </Link>
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setShareTrade(t);
+                                }}
+                                className="w-8 h-8 rounded-lg bg-base border border-subtle hover:border-blue-500/40 text-secondary hover:text-blue-600 dark:hover:text-blue-400 flex items-center justify-center transition-colors cursor-pointer"
+                                title="Share trade"
+                              >
+                                <i className="las la-share-alt text-sm" />
+                              </button>
+                            </div>
                           </div>
                         </div>
                       );

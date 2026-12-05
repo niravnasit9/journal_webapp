@@ -531,17 +531,27 @@ export default function TradesPage() {
                     {isDomestic ? trade.open_price.toFixed(2) : trade.open_price.toFixed(5)} →{" "}
                     {isDomestic ? trade.close_price.toFixed(2) : trade.close_price.toFixed(5)}
                   </span>
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setShareTrade(trade);
-                    }}
-                    className="px-2.5 py-1 rounded-lg bg-base border border-default text-secondary hover:text-blue-600 dark:hover:text-blue-400 flex items-center gap-1 cursor-pointer"
-                  >
-                    <i className="las la-share-alt text-sm" />
-                    <span>Share</span>
-                  </button>
+                  <div className="flex items-center gap-1.5">
+                    <Link
+                      href={`/trade/${trade.id}`}
+                      onClick={(e) => e.stopPropagation()}
+                      className="px-2.5 py-1 rounded-lg bg-base border border-default text-secondary hover:text-blue-600 dark:hover:text-blue-400 flex items-center gap-1"
+                    >
+                      <i className="las la-play-circle text-sm" />
+                      <span>Replay</span>
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setShareTrade(trade);
+                      }}
+                      className="px-2.5 py-1 rounded-lg bg-base border border-default text-secondary hover:text-blue-600 dark:hover:text-blue-400 flex items-center gap-1 cursor-pointer"
+                    >
+                      <i className="las la-share-alt text-sm" />
+                      <span>Share</span>
+                    </button>
+                  </div>
                 </div>
               </div>
             );
@@ -659,17 +669,27 @@ export default function TradesPage() {
                         </span>
                       </td>
                       <td className="px-4 py-4 whitespace-nowrap text-right">
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setShareTrade(trade);
-                          }}
-                          className="w-8 h-8 rounded-lg bg-base border border-subtle hover:border-blue-500/40 text-secondary hover:text-blue-600 dark:hover:text-blue-400 inline-flex items-center justify-center transition-colors cursor-pointer"
-                          title="Share trade"
-                        >
-                          <i className="las la-share-alt text-sm" />
-                        </button>
+                        <div className="inline-flex items-center gap-1.5">
+                          <Link
+                            href={`/trade/${trade.id}`}
+                            onClick={(e) => e.stopPropagation()}
+                            className="w-8 h-8 rounded-lg bg-base border border-subtle hover:border-blue-500/40 text-secondary hover:text-blue-600 dark:hover:text-blue-400 inline-flex items-center justify-center transition-colors"
+                            title="Replay trade"
+                          >
+                            <i className="las la-play-circle text-sm" />
+                          </Link>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setShareTrade(trade);
+                            }}
+                            className="w-8 h-8 rounded-lg bg-base border border-subtle hover:border-blue-500/40 text-secondary hover:text-blue-600 dark:hover:text-blue-400 inline-flex items-center justify-center transition-colors cursor-pointer"
+                            title="Share trade"
+                          >
+                            <i className="las la-share-alt text-sm" />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   )

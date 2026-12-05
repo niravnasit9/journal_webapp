@@ -14,6 +14,7 @@ import { getPricingPlanList } from "@/lib/pricingConfig";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
+import PublicProfileCard from "@/components/dashboard/PublicProfileCard";
 
 export default function SettingsPage() {
   const { user } = useAuth();
@@ -242,6 +243,13 @@ export default function SettingsPage() {
         </div>
 
         <div className="lg:col-span-1 space-y-8">
+          {user && (
+            <PublicProfileCard
+              uid={user.uid}
+              displayName={name || user.displayName || "Verified Trader"}
+              photoUrl={user.photoURL || undefined}
+            />
+          )}
           {/* Billing & Subscription */}
           <Card className="shadow-sm overflow-hidden">
             <div className="p-6 border-b border-subtle">
