@@ -135,12 +135,12 @@ export default function TradingHistory({ executions }: TradingHistoryProps) {
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4 sm:space-y-5 w-full overflow-x-hidden">
       {/* Top Filter & Summary Card */}
-      <div className="rounded-2xl bg-surface border border-default p-5 space-y-4 shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <h2 className="text-lg font-bold text-primary tracking-tight">
+      <div className="rounded-2xl bg-surface border border-default p-3.5 sm:p-5 space-y-4 shadow-sm">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
+          <div className="min-w-0">
+            <h2 className="text-base sm:text-lg font-bold text-primary tracking-tight">
               Execution History
             </h2>
             <p className="text-xs text-secondary mt-0.5">
@@ -149,7 +149,7 @@ export default function TradingHistory({ executions }: TradingHistoryProps) {
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
             {/* Buy / Sell Ratio Pill */}
             <div className="flex items-center gap-2.5 bg-base border border-default rounded-xl px-3 py-1.5">
               <span className="text-xs font-mono font-bold text-emerald-600 dark:text-emerald-400">
@@ -176,57 +176,59 @@ export default function TradingHistory({ executions }: TradingHistoryProps) {
 
         {/* Filter Controls */}
         <div className="pt-3 border-t border-subtle flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="relative">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2.5 w-full lg:w-auto">
+            <div className="relative w-full sm:w-44">
               <i className="las la-search absolute left-3 top-1/2 -translate-y-1/2 text-muted text-sm" />
               <input
                 type="text"
                 placeholder="Filter symbol..."
                 value={symbolSearch}
                 onChange={(e) => setSymbolSearch(e.target.value)}
-                className="bg-base border border-default rounded-xl pl-8 pr-3 py-1.5 text-xs text-primary outline-none focus:border-blue-500 w-44"
+                className="bg-base border border-default rounded-xl pl-8 pr-3 py-2 sm:py-1.5 text-xs text-primary outline-none focus:border-blue-500 w-full"
               />
             </div>
 
-            <div className="z-40">
-              <DateRangePicker
-                value={datePreset}
-                onChange={(range: DateRange) => {
-                  setDatePreset(range.preset);
-                  setDateFrom(range.start ? format(range.start, "yyyy-MM-dd") : "");
-                  setDateTo(range.end ? format(range.end, "yyyy-MM-dd") : "");
-                }}
-              />
-            </div>
+            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+              <div className="z-40 flex-1 sm:flex-initial">
+                <DateRangePicker
+                  value={datePreset}
+                  onChange={(range: DateRange) => {
+                    setDatePreset(range.preset);
+                    setDateFrom(range.start ? format(range.start, "yyyy-MM-dd") : "");
+                    setDateTo(range.end ? format(range.end, "yyyy-MM-dd") : "");
+                  }}
+                />
+              </div>
 
-            <button
-              type="button"
-              onClick={() => setSortOrder(sortOrder === "desc" ? "asc" : "desc")}
-              className="px-3 py-1.5 rounded-xl bg-base border border-default text-xs font-semibold text-secondary hover:text-primary transition-colors cursor-pointer flex items-center gap-1.5"
-            >
-              <i className={`las ${sortOrder === "desc" ? "la-sort-amount-down" : "la-sort-amount-up"}`} />
-              {sortOrder === "desc" ? "Newest" : "Oldest"}
-            </button>
-
-            {hasActiveFilters && (
               <button
                 type="button"
-                onClick={clearFilters}
-                className="px-3 py-1.5 rounded-xl text-xs font-semibold text-rose-600 dark:text-rose-400 bg-rose-500/10 border border-rose-500/20 hover:bg-rose-500/15 transition-colors cursor-pointer"
+                onClick={() => setSortOrder(sortOrder === "desc" ? "asc" : "desc")}
+                className="px-3 py-1.5 rounded-xl bg-base border border-default text-xs font-semibold text-secondary hover:text-primary transition-colors cursor-pointer flex items-center gap-1.5"
               >
-                Reset
+                <i className={`las ${sortOrder === "desc" ? "la-sort-amount-down" : "la-sort-amount-up"}`} />
+                {sortOrder === "desc" ? "Newest" : "Oldest"}
               </button>
-            )}
+
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  onClick={clearFilters}
+                  className="px-3 py-1.5 rounded-xl text-xs font-semibold text-rose-600 dark:text-rose-400 bg-rose-500/10 border border-rose-500/20 hover:bg-rose-500/15 transition-colors cursor-pointer"
+                >
+                  Reset
+                </button>
+              )}
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="flex rounded-xl border border-default overflow-hidden text-xs font-semibold bg-base">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2.5 w-full lg:w-auto">
+            <div className="grid grid-cols-3 sm:flex rounded-xl border border-default overflow-hidden text-xs font-semibold bg-base w-full sm:w-auto">
               {(["ALL", "BUY", "SELL"] as const).map((v) => (
                 <button
                   key={v}
                   type="button"
                   onClick={() => setDirectionFilter(v)}
-                  className={`px-3 py-1.5 transition-colors cursor-pointer ${
+                  className={`px-3 py-1.5 transition-colors cursor-pointer text-center ${
                     directionFilter === v
                       ? v === "BUY"
                         ? "bg-emerald-600 text-white"
@@ -304,7 +306,7 @@ export default function TradingHistory({ executions }: TradingHistoryProps) {
                 <button
                   type="button"
                   onClick={() => toggleDate(group.date)}
-                  className="w-full px-5 py-3.5 bg-elevated/40 border-b border-subtle flex flex-wrap items-center justify-between gap-3 text-left hover:bg-elevated/70 transition-colors cursor-pointer"
+                  className="w-full px-3.5 sm:px-5 py-3 sm:py-3.5 bg-elevated/40 border-b border-subtle flex flex-wrap items-center justify-between gap-2 sm:gap-3 text-left hover:bg-elevated/70 transition-colors cursor-pointer"
                 >
                   <div className="flex flex-wrap items-center gap-3">
                     <span className="text-sm font-bold text-primary">
@@ -367,63 +369,120 @@ export default function TradingHistory({ executions }: TradingHistoryProps) {
                       return (
                         <div
                           key={t.id}
-                          className="px-5 py-3 grid grid-cols-1 sm:grid-cols-12 items-center gap-2 sm:gap-3 hover:bg-elevated/30 transition-colors"
+                          className="px-3.5 sm:px-5 py-3 hover:bg-elevated/30 transition-colors"
                         >
-                          {/* Time + Side */}
-                          <div className="sm:col-span-3 flex items-center gap-2.5">
-                            <span
-                              className={`w-2 h-2 rounded-full shrink-0 ${
-                                isBuy ? "bg-emerald-500" : "bg-rose-500"
-                              }`}
-                            />
-                            <span className="text-xs font-mono text-muted">
-                              {formatTime(t.time)}
-                            </span>
-                            <span
-                              className={`text-[10px] font-bold px-2 py-0.5 rounded shrink-0 ${
-                                isBuy
-                                  ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
-                                  : "bg-rose-500/15 text-rose-600 dark:text-rose-400"
-                              }`}
-                            >
-                              {t.direction}
-                            </span>
-                          </div>
-
-                          {/* Asset + Segment */}
-                          <div className="sm:col-span-4 flex items-center gap-2 min-w-0">
-                            <span className="font-bold text-sm text-primary truncate">
-                              {assetName}
-                            </span>
-                            {isDomestic && (t as any).domestic_segment && (
-                              <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-elevated border border-subtle text-secondary shrink-0">
-                                {(t as any).domestic_segment}
-                              </span>
-                            )}
-                          </div>
-
-                          {/* Qty & Price */}
-                          <div className="sm:col-span-3 text-xs font-mono text-secondary sm:text-right">
-                            <strong className="text-primary">{t.quantity || 0}</strong> @{" "}
-                            {formatCurrency(t.price || 0)}
-                          </div>
-
-                          {/* Turnover / Tax */}
-                          <div className="sm:col-span-2 text-xs font-mono sm:text-right flex sm:flex-col justify-between sm:items-end gap-1">
-                            {isDomestic ? (
-                              <>
-                                <span className="text-primary font-semibold">
-                                  {formatCurrency(turnover)}
+                          {/* Mobile Compact 2-Row Layout */}
+                          <div className="sm:hidden space-y-1.5">
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-2 min-w-0">
+                                <span
+                                  className={`w-2 h-2 rounded-full shrink-0 ${
+                                    isBuy ? "bg-emerald-500" : "bg-rose-500"
+                                  }`}
+                                />
+                                <span
+                                  className={`text-[10px] font-bold px-1.5 py-0.5 rounded shrink-0 ${
+                                    isBuy
+                                      ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+                                      : "bg-rose-500/15 text-rose-600 dark:text-rose-400"
+                                  }`}
+                                >
+                                  {t.direction}
                                 </span>
-                                {totalTax > 0 && (
-                                  <span className="text-[11px] text-rose-600 dark:text-rose-400">
-                                    Tax {formatCurrency(totalTax)}
+                                <span className="font-bold text-sm text-primary truncate">
+                                  {assetName}
+                                </span>
+                                {isDomestic && (t as any).domestic_segment && (
+                                  <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded bg-elevated border border-subtle text-secondary shrink-0">
+                                    {(t as any).domestic_segment}
                                   </span>
                                 )}
-                              </>
-                            ) : (
-                              <span className="text-muted">Fill</span>
-                            )}
+                              </div>
+                              <div className="text-xs font-mono text-secondary shrink-0">
+                                <strong className="text-primary">{t.quantity || 0}</strong> @{" "}
+                                {formatCurrency(t.price || 0)}
+                              </div>
+                            </div>
+
+                            <div className="flex items-center justify-between gap-2 pl-4 text-[11px] font-mono">
+                              <span className="text-muted">{formatTime(t.time)}</span>
+                              <div className="flex items-center gap-2">
+                                {isDomestic ? (
+                                  <>
+                                    <span className="text-primary font-semibold">
+                                      {formatCurrency(turnover)}
+                                    </span>
+                                    {totalTax > 0 && (
+                                      <span className="text-rose-600 dark:text-rose-400">
+                                        Tax {formatCurrency(totalTax)}
+                                      </span>
+                                    )}
+                                  </>
+                                ) : (
+                                  <span className="text-muted">Fill</span>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* Desktop Row Layout */}
+                          <div className="hidden sm:grid sm:grid-cols-12 items-center gap-3">
+                            {/* Time + Side */}
+                            <div className="sm:col-span-3 flex items-center gap-2.5">
+                              <span
+                                className={`w-2 h-2 rounded-full shrink-0 ${
+                                  isBuy ? "bg-emerald-500" : "bg-rose-500"
+                                }`}
+                              />
+                              <span className="text-xs font-mono text-muted">
+                                {formatTime(t.time)}
+                              </span>
+                              <span
+                                className={`text-[10px] font-bold px-2 py-0.5 rounded shrink-0 ${
+                                  isBuy
+                                    ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+                                    : "bg-rose-500/15 text-rose-600 dark:text-rose-400"
+                                }`}
+                              >
+                                {t.direction}
+                              </span>
+                            </div>
+
+                            {/* Asset + Segment */}
+                            <div className="sm:col-span-4 flex items-center gap-2 min-w-0">
+                              <span className="font-bold text-sm text-primary truncate">
+                                {assetName}
+                              </span>
+                              {isDomestic && (t as any).domestic_segment && (
+                                <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-elevated border border-subtle text-secondary shrink-0">
+                                  {(t as any).domestic_segment}
+                                </span>
+                              )}
+                            </div>
+
+                            {/* Qty & Price */}
+                            <div className="sm:col-span-3 text-xs font-mono text-secondary sm:text-right">
+                              <strong className="text-primary">{t.quantity || 0}</strong> @{" "}
+                              {formatCurrency(t.price || 0)}
+                            </div>
+
+                            {/* Turnover / Tax */}
+                            <div className="sm:col-span-2 text-xs font-mono sm:text-right flex sm:flex-col justify-between sm:items-end gap-1">
+                              {isDomestic ? (
+                                <>
+                                  <span className="text-primary font-semibold">
+                                    {formatCurrency(turnover)}
+                                  </span>
+                                  {totalTax > 0 && (
+                                    <span className="text-[11px] text-rose-600 dark:text-rose-400">
+                                      Tax {formatCurrency(totalTax)}
+                                    </span>
+                                  )}
+                                </>
+                              ) : (
+                                <span className="text-muted">Fill</span>
+                              )}
+                            </div>
                           </div>
                         </div>
                       );
