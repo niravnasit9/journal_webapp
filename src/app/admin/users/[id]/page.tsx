@@ -115,7 +115,7 @@ export default function UserCRMProfile() {
       {/* 360 Header */}
       <div className="flex flex-col md:flex-row gap-6 items-start md:items-center justify-between mb-8">
         <div className="flex items-center gap-5">
-          <div className="w-20 h-20 rounded-2xl bg-neutral-800 border-2 border-strong flex items-center justify-center text-3xl font-black text-muted shadow-xl overflow-hidden">
+          <div className="w-20 h-20 rounded-2xl bg-elevated border-2 border-strong flex items-center justify-center text-3xl font-black text-muted shadow-xl overflow-hidden">
             {user.photo_url ? (
               <img src={user.photo_url} alt={(user as any).username || user.email} className="w-full h-full object-cover" />
             ) : (
@@ -130,7 +130,7 @@ export default function UserCRMProfile() {
                 user.subscription_tier === 'elite' ? 'bg-purple-500/10 text-purple-400 border-purple-500/20 shadow-purple-500/20' :
                 user.subscription_tier === 'pro' ? 'bg-blue-500/10 text-blue-400 border-blue-500/20 shadow-blue-500/20' :
                 user.subscription_tier === 'starter' ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20 shadow-emerald-500/20' :
-                'bg-neutral-800 text-secondary border-strong'
+                'bg-elevated text-secondary border-strong'
               }`}>
                 {user.subscription_tier} Tier
               </span>

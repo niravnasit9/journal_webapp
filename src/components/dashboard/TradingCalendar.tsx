@@ -1,17 +1,22 @@
-﻿"use client";
+"use client";
 
 import { useState, useMemo } from "react";
 import { TradeDoc } from "@/lib/firebase/schema";
-import { 
-  format, addMonths, subMonths, 
-  startOfMonth, endOfMonth, 
-  startOfWeek, endOfWeek, 
-  eachDayOfInterval, isSameMonth, 
-  isSameDay, isToday
+import {
+  format,
+  addMonths,
+  subMonths,
+  startOfMonth,
+  endOfMonth,
+  startOfWeek,
+  endOfWeek,
+  eachDayOfInterval,
+  isSameMonth,
+  isSameDay,
+  isToday,
 } from "date-fns";
 
 const INDIAN_MARKET_HOLIDAYS: Record<string, string> = {
-  // 2024
   "2024-01-26": "Republic Day",
   "2024-03-08": "Mahashivratri",
   "2024-03-25": "Holi",
@@ -26,7 +31,6 @@ const INDIAN_MARKET_HOLIDAYS: Record<string, string> = {
   "2024-11-01": "Diwali",
   "2024-11-15": "Gurunanak Jayanti",
   "2024-12-25": "Christmas",
-  // 2025
   "2025-02-26": "Mahashivratri",
   "2025-03-14": "Holi",
   "2025-03-31": "Id-Ul-Fitr",
@@ -39,7 +43,6 @@ const INDIAN_MARKET_HOLIDAYS: Record<string, string> = {
   "2025-10-21": "Diwali",
   "2025-11-05": "Gurunanak Jayanti",
   "2025-12-25": "Christmas",
-  // 2026
   "2026-01-26": "Republic Day",
   "2026-03-03": "Holi",
   "2026-03-20": "Id-Ul-Fitr",
@@ -49,7 +52,7 @@ const INDIAN_MARKET_HOLIDAYS: Record<string, string> = {
   "2026-08-15": "Independence Day",
   "2026-10-02": "Gandhi Jayanti",
   "2026-11-08": "Diwali",
-  "2026-12-25": "Christmas"
+  "2026-12-25": "Christmas",
 };
 
 interface TradingCalendarProps {
@@ -64,110 +67,162 @@ export default function TradingCalendar({ trades, isDomestic }: TradingCalendarP
   const handlePrevMonth = () => setCurrentMonth(subMonths(currentMonth, 1));
   const handleNextMonth = () => setCurrentMonth(addMonths(currentMonth, 1));
 
-const getExpiryForDay = (date: Date) => {
-  const day = date.getDay();
-  switch(day) {
-    case 2: return { name: "NIFTY", short: "NIFTY" };
-    case 4: return { name: "SENSEX", short: "SENSEX" };
-    default: return null;
-  }
-};
+  const getExpiryForDay = (date: Date) => {
+    const day = date.getDay();
+    if (day === 2) return { short: "NIFTY" };
+    if (day === 4) return { short: "SENSEX" };
+    return null;
+  };
 
-  // Compute stats per day for the entire dataset
   const dailyStats = useMemo(() => {
-    const stats: Record<string, { grossPnl: number; netPnl: number; ipoPnl: number; tradePnl: number; expiryPnl: number; count: number; wins: number; losses: number; expiryTraded: boolean }> = {};
-    
-    trades.forEach(trade => {
+    const stats: Record<
+      string,
+      {
+        grossPnl: number;
+        netPnl: number;
+        ipoPnl: number;
+        tradePnl: number;
+        expiryPnl: number;
+        count: number;
+        wins: number;
+        losses: number;
+        expiryTraded: boolean;
+      }
+    > = {};
+
+    trades.forEach((trade) => {
       const tradeDate = new Date(trade.close_time);
       if (isNaN(tradeDate.getTime())) return;
-      
-      const dateKey = format(tradeDate, 'yyyy-MM-dd');
-      const isIpo = (trade as any).domestic_segment === 'IPO';
-      const netPnl = isDomestic ? ((trade as any).net_pnl ?? (isIpo ? trade.profit_loss : 0)) : (trade.profit_loss || 0);
-      const grossPnl = trade.profit_loss || 0;
-      
-      const expiry = getExpiryForDay(tradeDate);
-      const isExpiryTrade = isDomestic && expiry && trade.symbol && trade.symbol.toUpperCase().includes(expiry.name);
-      
+
+      const dateKey = format(tradeDate, "yyyy-MM-dd");
       if (!stats[dateKey]) {
-        stats[dateKey] = { grossPnl: 0, netPnl: 0, ipoPnl: 0, tradePnl: 0, expiryPnl: 0, count: 0, wins: 0, losses: 0, expiryTraded: false };
+        stats[dateKey] = {
+          grossPnl: 0,
+          netPnl: 0,
+          ipoPnl: 0,
+          tradePnl: 0,
+          expiryPnl: 0,
+          count: 0,
+          wins: 0,
+          losses: 0,
+          expiryTraded: false,
+        };
       }
-      
-      stats[dateKey].grossPnl += grossPnl;
-      stats[dateKey].netPnl += netPnl;
-      if (isIpo) {
-        stats[dateKey].ipoPnl += netPnl;
-      } else {
-        stats[dateKey].tradePnl += netPnl;
-      }
-      
-      if (isExpiryTrade) {
+
+      const isIpo = (trade as any).domestic_segment === "IPO";
+      const gross = trade.profit_loss || 0;
+      const net = isDomestic
+        ? (trade as any).net_pnl ?? (isIpo ? gross : 0)
+        : gross - (trade.commission || 0);
+
+      stats[dateKey].grossPnl += gross;
+      stats[dateKey].netPnl += net;
+      stats[dateKey].count += 1;
+
+      if (isIpo) stats[dateKey].ipoPnl += net;
+      else stats[dateKey].tradePnl += net;
+
+      if (isDomestic && !isIpo && getExpiryForDay(tradeDate)) {
         stats[dateKey].expiryTraded = true;
-        stats[dateKey].expiryPnl += netPnl;
+        stats[dateKey].expiryPnl += net;
       }
-      
-      stats[dateKey].count += (trade as any).trades_count || 1;
-      // Evaluate win/loss based on gross PnL
-      if (grossPnl > 0) stats[dateKey].wins += 1;
-      else if (grossPnl < 0) stats[dateKey].losses += 1;
+
+      if (net > 0) stats[dateKey].wins += 1;
+      else if (net < 0) stats[dateKey].losses += 1;
     });
-    
+
     return stats;
   }, [trades, isDomestic]);
 
-  // Generate calendar grid
-  const daysInGrid = useMemo(() => {
-    const monthStart = startOfMonth(currentMonth);
-    const monthEnd = endOfMonth(monthStart);
-    const startDate = startOfWeek(monthStart);
-    const endDate = endOfWeek(monthEnd);
-    
-    return eachDayOfInterval({ start: startDate, end: endDate });
-  }, [currentMonth]);
+  const monthStart = startOfMonth(currentMonth);
+  const monthEnd = endOfMonth(monthStart);
+  const startDate = startOfWeek(monthStart);
+  const endDate = endOfWeek(monthEnd);
+  const daysInGrid = eachDayOfInterval({ start: startDate, end: endDate });
+
+  // Group days into weeks for the Weekly Summary column
+  const weeks = useMemo(() => {
+    const rows: Date[][] = [];
+    for (let i = 0; i < daysInGrid.length; i += 7) {
+      rows.push(daysInGrid.slice(i, i + 7));
+    }
+    return rows.map((weekDays, idx) => {
+      let weekPnl = 0;
+      let weekTrades = 0;
+      weekDays.forEach((d) => {
+        if (!isSameMonth(d, currentMonth)) return;
+        const st = dailyStats[format(d, "yyyy-MM-dd")];
+        if (st) {
+          weekPnl += st.netPnl;
+          weekTrades += st.count;
+        }
+      });
+      return { weekNumber: idx + 1, days: weekDays, weekPnl, weekTrades };
+    });
+  }, [daysInGrid, dailyStats, currentMonth]);
 
   const currencySymbol = isDomestic ? "₹" : "$";
-  const formatMoney = (val: number) => {
-    return new Intl.NumberFormat(isDomestic ? 'en-IN' : 'en-US', {
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0
+  const formatMoney = (val: number) =>
+    new Intl.NumberFormat(isDomestic ? "en-IN" : "en-US", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
     }).format(Math.abs(val));
+
+  const formatCompact = (val: number) => {
+    const abs = Math.abs(val);
+    if (abs >= 100000) return `${(abs / 1000).toFixed(0)}k`;
+    if (abs >= 1000) return `${(abs / 1000).toFixed(1)}k`;
+    return abs.toFixed(0);
   };
 
-  // Compute selected day details
+  const monthSummary = useMemo(() => {
+    let monthPnl = 0;
+    let winDays = 0;
+    let lossDays = 0;
+    let totalTrades = 0;
+    let bestDay: { date: string; pnl: number } | null = null;
+    let worstDay: { date: string; pnl: number } | null = null;
+
+    const prefix = format(currentMonth, "yyyy-MM");
+    Object.entries(dailyStats).forEach(([key, st]) => {
+      if (!key.startsWith(prefix)) return;
+      const dayVal = st.netPnl;
+      monthPnl += dayVal;
+      totalTrades += st.count;
+      if (dayVal > 0) winDays++;
+      else if (dayVal < 0) lossDays++;
+      if (!bestDay || dayVal > bestDay.pnl) bestDay = { date: key, pnl: dayVal };
+      if (!worstDay || dayVal < worstDay.pnl) worstDay = { date: key, pnl: dayVal };
+    });
+
+    const activeDays = winDays + lossDays;
+    const avgDay = activeDays > 0 ? monthPnl / activeDays : 0;
+
+    return { monthPnl, winDays, lossDays, activeDays, avgDay, totalTrades, bestDay, worstDay };
+  }, [dailyStats, currentMonth]);
+
   const selectedDayDetails = useMemo(() => {
     if (!selectedDate) return null;
-    const tradesOnDay = trades.filter(t => {
+    const tradesOnDay = trades.filter((t) => {
       const d = new Date(t.close_time);
       return !isNaN(d.getTime()) && isSameDay(d, selectedDate);
     });
-
     if (tradesOnDay.length === 0) return null;
 
     let grossPnl = 0;
     let netPnl = 0;
-    let ipoPnl = 0;
-    let tradePnl = 0;
-    let brokerage = 0;
-    let stt = 0;
-    let gst = 0;
     let totalTaxes = 0;
 
-    tradesOnDay.forEach(t => {
-      const isIpo = (t as any).domestic_segment === 'IPO';
-      grossPnl += t.profit_loss || 0;
+    tradesOnDay.forEach((t) => {
+      const isIpo = (t as any).domestic_segment === "IPO";
+      const gross = t.profit_loss || 0;
+      grossPnl += gross;
       if (isDomestic) {
-        const tNetPnl = (t as any).net_pnl ?? (isIpo ? t.profit_loss : 0);
-        netPnl += tNetPnl;
-        if (isIpo) ipoPnl += tNetPnl; else tradePnl += tNetPnl;
-        
-        const taxes = (t as any).tax_breakdown || {};
-        brokerage += taxes.brokerage || 0;
-        stt += taxes.stt || 0;
-        gst += taxes.gst || 0;
+        netPnl += (t as any).net_pnl ?? (isIpo ? gross : 0);
         totalTaxes += (t as any).total_taxes || 0;
       } else {
-        netPnl += t.profit_loss || 0;
-        tradePnl += t.profit_loss || 0;
+        netPnl += gross - (t.commission || 0);
+        totalTaxes += t.commission || 0;
       }
     });
 
@@ -176,322 +231,384 @@ const getExpiryForDay = (date: Date) => {
       tradesList: tradesOnDay,
       grossPnl,
       netPnl,
-      ipoPnl,
-      tradePnl,
-      brokerage,
-      stt,
-      gst,
       totalTaxes,
     };
   }, [selectedDate, trades, isDomestic]);
 
   return (
-    <div className="space-y-6">
-      <div className="premium-card p-6 shadow-sm border-default">
-      {/* Calendar Header */}
-      <div className="flex items-center justify-between mb-6">
-        <h2 className="text-xl font-bold text-primary flex items-center gap-2">
-          <i className="las la-calendar-alt text-2xl text-blue-500"></i>
-          {format(currentMonth, 'MMMM yyyy')}
-        </h2>
-        <div className="flex gap-2">
-          <button 
-            onClick={handlePrevMonth}
-            className="w-8 h-8 rounded-lg bg-elevated border border-default flex items-center justify-center text-secondary hover:text-primary transition-colors"
-          >
-            <i className="las la-angle-left"></i>
-          </button>
-          <button 
-            onClick={handleNextMonth}
-            className="w-8 h-8 rounded-lg bg-elevated border border-default flex items-center justify-center text-secondary hover:text-primary transition-colors"
-          >
-            <i className="las la-angle-right"></i>
-          </button>
-        </div>
-      </div>
-
-      {/* Calendar Grid Container */}
-      <div className="border border-default rounded-xl bg-surface shadow-sm mb-2">
-        <div className="w-full">
-          {/* Days of Week Header */}
-          <div className="grid grid-cols-7 border-b border-default bg-elevated/50">
-            {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(day => (
-              <div key={day} className="text-center py-2 sm:py-3 text-[8px] sm:text-[10px] font-bold text-muted uppercase tracking-widest border-r border-default last:border-r-0 truncate px-1">
-                <span className="hidden sm:inline">{day}</span>
-                <span className="sm:hidden">{day.charAt(0)}</span>
-              </div>
-            ))}
-          </div>
-
-          {/* Days Grid */}
-          <div className="grid grid-cols-7">
-        {daysInGrid.map(day => {
-          const dateKey = format(day, 'yyyy-MM-dd');
-          const stat = dailyStats[dateKey];
-          const isCurrentMonth = isSameMonth(day, currentMonth);
-          const isTodayDate = isToday(day);
-          
-          const primaryPnl = isDomestic ? stat?.netPnl : stat?.grossPnl;
-          
-          let bgColor = "bg-surface";
-          let textColor = "text-secondary";
-          
-          const hasStats = isCurrentMonth && stat && stat.count > 0 && primaryPnl !== undefined;
-          const isHoliday = isDomestic && INDIAN_MARKET_HOLIDAYS[dateKey] !== undefined;
-
-          if (hasStats) {
-            if (primaryPnl > 0) {
-              bgColor = "bg-emerald-50 dark:bg-emerald-500/10";
-              textColor = "text-emerald-500 dark:text-emerald-400";
-            } else if (primaryPnl < 0) {
-              bgColor = "bg-rose-50 dark:bg-rose-500/10";
-              textColor = "text-rose-500 dark:text-rose-400";
-            } else {
-              bgColor = "bg-blue-50 dark:bg-blue-500/10";
-              textColor = "text-blue-500 dark:text-blue-400";
-            }
-          } else if (isHoliday && isCurrentMonth) {
-            bgColor = "bg-orange-50 dark:bg-orange-500/10 border-orange-200 dark:border-orange-500/20";
-            textColor = "text-orange-500 dark:text-orange-400";
-          } else if (!isCurrentMonth) {
-            bgColor = "bg-background/20";
-          } else {
-            bgColor = "bg-surface";
-          }
-
-          let ringClass = "";
-          if (selectedDate && isSameDay(day, selectedDate)) {
-            ringClass = "ring-1 ring-inset ring-primary/10 shadow-inner";
-          }
-
-          return (
-            <div 
-              key={dateKey} 
-              onClick={() => setSelectedDate(day)}
-              className={`group min-h-[70px] sm:min-h-[100px] md:min-h-[140px] p-1 sm:p-2 md:p-3 border-r border-b border-default flex flex-col relative transition-all duration-200 cursor-pointer ${bgColor} ${ringClass} ${day.getDay() === 6 ? 'border-r-0' : ''}`}
-            >
-              {/* Day Number Header & Trade Count */}
-              <div className="flex justify-between items-start">
-                <div className={`flex items-center justify-center w-5 h-5 sm:w-7 sm:h-7 md:w-8 md:h-8 rounded-full text-[10px] sm:text-sm font-semibold ${isTodayDate ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900' : !isCurrentMonth && !stat ? 'text-muted/30' : 'text-secondary'}`}>
-                  {format(day, 'd')}
-                </div>
-                <div className="flex gap-1">
-                  {isHoliday && isCurrentMonth && (
-                    <span className="flex items-center justify-center w-4 h-4 sm:w-6 sm:h-6 rounded-full bg-orange-100 dark:bg-orange-500/20 text-orange-500 text-[10px] sm:text-xs" title={INDIAN_MARKET_HOLIDAYS[dateKey]}>
-                      <i className="las la-umbrella-beach"></i>
-                    </span>
-                  )}
-                  {hasStats && (
-                    <span className="flex items-center justify-center w-4 h-4 sm:w-6 sm:h-6 rounded-full bg-surface border border-default text-[8px] sm:text-[10px] font-bold text-muted shadow-sm">
-                      {stat.count}
-                    </span>
-                  )}
-                </div>
-              </div>
-              
-              {/* Centered Content */}
-              {hasStats ? (
-                <div className="flex-1 flex flex-col items-center justify-center pt-1 sm:pt-2 pb-1">
-                  <span className={`text-[10px] sm:text-[13px] md:text-[17px] font-bold md:font-black tracking-tight text-center ${textColor}`}>
-                    {primaryPnl >= 0 ? '+' : '-'}{currencySymbol}{formatMoney(primaryPnl)}
-                  </span>
-                </div>
-              ) : isHoliday && isCurrentMonth ? (
-                <div className="flex-1 flex flex-col items-center justify-center pt-1 pb-1">
-                  <span className={`text-[8px] sm:text-[10px] md:text-[11px] font-bold text-center leading-tight px-0.5 sm:px-1 ${textColor}`}>
-                    {INDIAN_MARKET_HOLIDAYS[dateKey]}
-                  </span>
-                </div>
-              ) : <div className="flex-1"></div>}
-              
-              {/* Expiry Label at Bottom */}
-              {isDomestic && isCurrentMonth && getExpiryForDay(day) && (
-                <div className={`mt-auto text-[7px] sm:text-[9px] font-bold text-center uppercase tracking-widest px-0.5 sm:px-1 py-0.5 rounded-sm w-full truncate ${stat?.expiryTraded ? (stat.expiryPnl >= 0 ? 'bg-emerald-500/10 text-emerald-500' : 'bg-rose-500/10 text-rose-500') : 'text-muted bg-background/50 border border-default'}`}>
-                  <span className="hidden sm:inline">{getExpiryForDay(day)?.short} EXP </span>
-                  <span className="sm:hidden">{getExpiryForDay(day)?.short.charAt(0)} </span>
-                  {stat?.expiryTraded ? `(${stat.expiryPnl >= 0 ? '+' : '-'}${formatMoney(stat.expiryPnl)})` : ''}
-                </div>
-              )}
-              
-              {/* Detailed Hover Tooltip */}
-              {hasStats && (
-                <div className="absolute z-50 bottom-full left-1/2 -translate-x-1/2 mb-2 w-48 bg-elevated border border-default shadow-2xl rounded-xl p-3 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 pointer-events-none">
-                  <div className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-3 h-3 bg-elevated border-b border-r border-default rotate-45"></div>
-                  <p className="text-xs font-bold text-primary mb-2 border-b border-default pb-2">{format(day, 'MMM do, yyyy')}</p>
-                  <div className="space-y-1.5 text-xs relative z-10">
-                    <div className="flex justify-between">
-                      <span className="text-muted">Trades</span>
-                      <span className="font-bold text-primary">{stat.count}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-muted">Win / Loss</span>
-                      <span className="font-bold text-primary">{stat.wins}W / {stat.losses}L</span>
-                    </div>
-                    {isDomestic && stat.ipoPnl !== 0 && (
-                      <>
-                        <div className="flex justify-between pt-1">
-                          <span className="text-muted">IPO P&L</span>
-                          <span className={`font-bold ${stat.ipoPnl >= 0 ? 'text-emerald-500' : 'text-rose-500'}`}>
-                            {stat.ipoPnl >= 0 ? '+' : '-'}{currencySymbol}{formatMoney(stat.ipoPnl)}
-                          </span>
-                        </div>
-                        {stat.tradePnl !== 0 && (
-                          <div className="flex justify-between">
-                            <span className="text-muted">Trades Net P&L</span>
-                            <span className={`font-bold ${stat.tradePnl >= 0 ? 'text-emerald-500' : 'text-rose-500'}`}>
-                              {stat.tradePnl >= 0 ? '+' : '-'}{currencySymbol}{formatMoney(stat.tradePnl)}
-                            </span>
-                          </div>
-                        )}
-                      </>
-                    )}
-                    {isDomestic && (
-                      <div className="flex justify-between pt-1 border-t border-default/50 mt-1">
-                        <span className="text-muted">Total Gross P&L</span>
-                        <span className={`font-bold ${stat.grossPnl >= 0 ? 'text-emerald-500' : 'text-rose-500'}`}>
-                          {stat.grossPnl >= 0 ? '+' : '-'}{currencySymbol}{formatMoney(stat.grossPnl)}
-                        </span>
-                      </div>
-                    )}
-                    <div className="flex justify-between font-black pt-2 border-t border-default mt-2">
-                      <span className="text-primary">{isDomestic ? 'Total Net P&L' : 'Total P&L'}</span>
-                      <span className={primaryPnl >= 0 ? 'text-emerald-500' : 'text-rose-500'}>
-                        {primaryPnl >= 0 ? '+' : '-'}{currencySymbol}{formatMoney(primaryPnl)}
-                      </span>
-                    </div>
-                  </div>
-                </div>
+    <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+      {/* Left: Calendar + Weekly Column */}
+      <div className="xl:col-span-8 rounded-2xl bg-surface border border-default p-4 sm:p-5 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div className="flex flex-wrap items-center gap-3">
+            <h2 className="text-lg sm:text-xl font-bold text-primary flex items-center gap-2">
+              <i className="las la-calendar-alt text-2xl text-blue-600 dark:text-blue-400" />
+              {format(currentMonth, "MMMM yyyy")}
+            </h2>
+            <div className="hidden sm:flex items-center gap-2 text-[11px] text-muted">
+              <span className="inline-flex items-center gap-1">
+                <span className="w-2 h-2 rounded-full bg-emerald-500" /> Win
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <span className="w-2 h-2 rounded-full bg-rose-500" /> Loss
+              </span>
+              {isDomestic && (
+                <span className="inline-flex items-center gap-1">
+                  <span className="w-2 h-2 rounded-full bg-amber-500" /> Holiday
+                </span>
               )}
             </div>
-          );
-        })}
-        </div>
-        </div>
-      </div>
-      </div>
+          </div>
 
-      {/* Detailed Breakdown for Selected Date */}
-      {selectedDate && selectedDayDetails && (
-        <div className="premium-card p-6 shadow-sm border-default animate-in fade-in slide-in-from-bottom-4">
-          <div className="flex items-center justify-between mb-6 border-b border-default pb-4">
-            <h3 className="text-lg font-bold text-primary flex items-center gap-2">
-              <i className="las la-clipboard-list text-xl text-blue-500"></i>
-              Daily Summary: {format(selectedDate, 'MMM do, yyyy')}
-            </h3>
-            <button onClick={() => setSelectedDate(null)} className="text-muted hover:text-primary transition-colors">
-              <i className="las la-times text-xl"></i>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setCurrentMonth(new Date());
+                setSelectedDate(new Date());
+              }}
+              className="px-3 h-8 rounded-lg bg-elevated border border-default text-xs font-semibold text-secondary hover:text-primary transition-colors cursor-pointer"
+            >
+              Today
+            </button>
+            <button
+              type="button"
+              onClick={handlePrevMonth}
+              className="w-8 h-8 rounded-lg bg-elevated border border-default flex items-center justify-center text-secondary hover:text-primary transition-colors cursor-pointer"
+            >
+              <i className="las la-angle-left" />
+            </button>
+            <button
+              type="button"
+              onClick={handleNextMonth}
+              className="w-8 h-8 rounded-lg bg-elevated border border-default flex items-center justify-center text-secondary hover:text-primary transition-colors cursor-pointer"
+            >
+              <i className="las la-angle-right" />
             </button>
           </div>
-
-          <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-6">
-            <div className="bg-elevated p-4 rounded-xl border border-default">
-              <p className="text-xs text-muted uppercase font-bold tracking-widest mb-1">Total Trades</p>
-              <p className="text-xl font-black text-primary">{selectedDayDetails.tradeCount}</p>
-            </div>
-            {isDomestic && selectedDayDetails.ipoPnl !== 0 && (
-              <div className="bg-elevated p-4 rounded-xl border border-default">
-                <p className="text-xs text-muted uppercase font-bold tracking-widest mb-1">IPO P&L</p>
-                <p className={`text-xl font-black ${selectedDayDetails.ipoPnl >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                  {selectedDayDetails.ipoPnl >= 0 ? '+' : '-'}{currencySymbol}{formatMoney(selectedDayDetails.ipoPnl)}
-                </p>
-              </div>
-            )}
-            <div className="bg-elevated p-4 rounded-xl border border-default">
-              <p className="text-xs text-muted uppercase font-bold tracking-widest mb-1">Total Gross P&L</p>
-              <p className={`text-xl font-black ${selectedDayDetails.grossPnl >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                {selectedDayDetails.grossPnl >= 0 ? '+' : '-'}{currencySymbol}{formatMoney(selectedDayDetails.grossPnl)}
-              </p>
-            </div>
-            {isDomestic && (
-              <div className="bg-rose-500/5 p-4 rounded-xl border border-rose-500/20">
-                <p className="text-xs text-rose-400 uppercase font-bold tracking-widest mb-1">Total Taxes</p>
-                <p className="text-xl font-black text-rose-400">
-                  {currencySymbol}{formatMoney(selectedDayDetails.totalTaxes)}
-                </p>
-              </div>
-            )}
-            <div className={`p-4 rounded-xl border ${selectedDayDetails.netPnl >= 0 ? 'bg-emerald-500/10 border-emerald-500/30' : 'bg-rose-500/10 border-rose-500/30'}`}>
-              <p className={`text-xs uppercase font-bold tracking-widest mb-1 ${selectedDayDetails.netPnl >= 0 ? 'text-emerald-500' : 'text-rose-500'}`}>Total Net P&L</p>
-              <p className={`text-xl font-black ${selectedDayDetails.netPnl >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                {selectedDayDetails.netPnl >= 0 ? '+' : '-'}{currencySymbol}{formatMoney(selectedDayDetails.netPnl)}
-              </p>
-            </div>
-          </div>
-
-          {/* Tax Breakdown for Domestic */}
-          {isDomestic && (
-            <div className="bg-background/50 rounded-xl p-4 border border-default">
-              <h4 className="text-xs font-bold text-muted uppercase tracking-widest mb-4 flex items-center gap-2">
-                <i className="las la-receipt text-base"></i> Tax Breakdown
-              </h4>
-              <div className="grid grid-cols-3 gap-4 text-center">
-                <div>
-                  <p className="text-[10px] text-muted uppercase font-bold">Brokerage</p>
-                  <p className="text-sm font-bold text-primary">{currencySymbol}{formatMoney(selectedDayDetails.brokerage)}</p>
-                </div>
-                <div>
-                  <p className="text-[10px] text-muted uppercase font-bold">STT</p>
-                  <p className="text-sm font-bold text-primary">{currencySymbol}{formatMoney(selectedDayDetails.stt)}</p>
-                </div>
-                <div>
-                  <p className="text-[10px] text-muted uppercase font-bold">GST</p>
-                  <p className="text-sm font-bold text-primary">{currencySymbol}{formatMoney(selectedDayDetails.gst)}</p>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* Daily Trades List */}
-          {selectedDayDetails.tradesList && selectedDayDetails.tradesList.length > 0 && (
-            <div className="mt-6 pt-6 border-t border-default">
-              <h4 className="text-sm font-bold text-primary mb-4 flex items-center gap-2">
-                <i className="las la-list text-lg text-blue-500"></i> Trades on {format(selectedDate, 'MMM do')}
-              </h4>
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm">
-                  <thead>
-                    <tr className="text-xs text-muted uppercase tracking-widest border-b border-default bg-elevated/50">
-                      <th className="p-3">Time</th>
-                      <th className="p-3">Symbol</th>
-                      <th className="p-3">Direction</th>
-                      <th className="p-3">Type</th>
-                      <th className="p-3 text-right">Net P&L</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-default">
-                    {selectedDayDetails.tradesList.map(t => {
-                      const isIpo = (t as any).domestic_segment === 'IPO';
-                      const tNetPnl = isDomestic ? ((t as any).net_pnl ?? (isIpo ? t.profit_loss : 0)) : (t.profit_loss || 0);
-                      const timeStr = new Date(t.close_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-                      return (
-                        <tr key={t.id} className="hover:bg-surface/50 transition-colors">
-                          <td className="p-3 text-muted">{timeStr}</td>
-                          <td className="p-3 font-bold text-primary">{t.symbol}</td>
-                          <td className="p-3">
-                            <span className={`text-[10px] font-bold px-2 py-0.5 rounded uppercase tracking-wider ${t.direction === 'BUY' ? 'bg-blue-500/10 text-blue-500 border border-blue-500/20' : 'bg-orange-500/10 text-orange-500 border border-orange-500/20'}`}>
-                              {t.direction}
-                            </span>
-                          </td>
-                          <td className="p-3">
-                            {isIpo ? (
-                              <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-teal-500/10 text-teal-500 border border-teal-500/20 uppercase">IPO</span>
-                            ) : (
-                              <span className="text-muted text-xs">{(t as any).domestic_segment || 'Trade'}</span>
-                            )}
-                          </td>
-                          <td className={`p-3 text-right font-black ${tNetPnl >= 0 ? 'text-emerald-500' : 'text-rose-500'}`}>
-                            {tNetPnl >= 0 ? '+' : '-'}{currencySymbol}{formatMoney(tNetPnl)}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
         </div>
-      )}
+
+        {/* Column Headers (7 Days + Week Summary on md+) */}
+        <div className="grid grid-cols-7 md:grid-cols-8 gap-1.5 mb-1.5">
+          {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => (
+            <div
+              key={day}
+              className="text-center py-1.5 text-[10px] font-bold text-muted uppercase tracking-wider"
+            >
+              <span className="hidden sm:inline">{day}</span>
+              <span className="sm:hidden">{day.charAt(0)}</span>
+            </div>
+          ))}
+          <div className="hidden md:block text-center py-1.5 text-[10px] font-bold text-blue-600 dark:text-blue-400 uppercase tracking-wider">
+            Week
+          </div>
+        </div>
+
+        {/* Weeks Rows */}
+        <div className="space-y-1.5">
+          {weeks.map((week) => (
+            <div key={week.weekNumber} className="grid grid-cols-7 md:grid-cols-8 gap-1.5">
+              {week.days.map((day) => {
+                const dateKey = format(day, "yyyy-MM-dd");
+                const stat = dailyStats[dateKey];
+                const isCurrentMonth = isSameMonth(day, currentMonth);
+                const isTodayDate = isToday(day);
+                const isSelected = selectedDate ? isSameDay(day, selectedDate) : false;
+
+                const primaryPnl = stat?.netPnl;
+                const hasStats =
+                  isCurrentMonth && stat && stat.count > 0 && primaryPnl !== undefined;
+                const isHoliday = isDomestic && INDIAN_MARKET_HOLIDAYS[dateKey] !== undefined;
+
+                let tileStyle = "bg-base border-subtle";
+                let pnlColor = "text-secondary";
+
+                if (hasStats) {
+                  if (primaryPnl > 0) {
+                    tileStyle = "bg-emerald-500/10 border-emerald-500/25";
+                    pnlColor = "text-emerald-600 dark:text-emerald-400";
+                  } else if (primaryPnl < 0) {
+                    tileStyle = "bg-rose-500/10 border-rose-500/25";
+                    pnlColor = "text-rose-600 dark:text-rose-400";
+                  } else {
+                    tileStyle = "bg-blue-500/10 border-blue-500/25";
+                    pnlColor = "text-blue-600 dark:text-blue-400";
+                  }
+                } else if (isHoliday && isCurrentMonth) {
+                  tileStyle = "bg-amber-500/10 border-amber-500/20";
+                  pnlColor = "text-amber-600 dark:text-amber-400";
+                } else if (!isCurrentMonth) {
+                  tileStyle = "bg-base/40 border-transparent opacity-40";
+                }
+
+                return (
+                  <button
+                    type="button"
+                    key={dateKey}
+                    onClick={() => setSelectedDate(day)}
+                    className={`min-h-[66px] sm:min-h-[82px] p-1.5 sm:p-2 rounded-xl border flex flex-col justify-between text-left transition-all cursor-pointer ${tileStyle} ${
+                      isSelected ? "ring-2 ring-blue-500" : "hover:border-blue-500/40"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between w-full">
+                      <span
+                        className={`w-5 h-5 sm:w-6 sm:h-6 rounded-full flex items-center justify-center text-[10px] sm:text-xs font-bold ${
+                          isTodayDate ? "bg-blue-600 text-white" : "text-secondary"
+                        }`}
+                      >
+                        {format(day, "d")}
+                      </span>
+                      {hasStats && (
+                        <span className="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-surface/80 border border-subtle text-muted">
+                          {stat.count}
+                        </span>
+                      )}
+                    </div>
+
+                    {hasStats ? (
+                      <div
+                        className={`text-[10px] sm:text-xs font-mono font-extrabold truncate w-full ${pnlColor}`}
+                        title={`${primaryPnl >= 0 ? "+" : "-"}${currencySymbol}${formatMoney(
+                          primaryPnl
+                        )}`}
+                      >
+                        {primaryPnl >= 0 ? "+" : "-"}
+                        {currencySymbol}
+                        {formatCompact(primaryPnl)}
+                      </div>
+                    ) : isHoliday && isCurrentMonth ? (
+                      <div className={`text-[9px] font-semibold truncate w-full ${pnlColor}`}>
+                        {INDIAN_MARKET_HOLIDAYS[dateKey]}
+                      </div>
+                    ) : (
+                      <span />
+                    )}
+
+                    {isDomestic && isCurrentMonth && getExpiryForDay(day) && (
+                      <span className="text-[8px] font-bold uppercase text-muted truncate w-full">
+                        {getExpiryForDay(day)?.short}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+
+              {/* Weekly Total Tile (md+) */}
+              <div className="hidden md:flex flex-col justify-between p-2 rounded-xl bg-elevated/40 border border-subtle min-h-[82px]">
+                <span className="text-[10px] font-bold text-muted uppercase">
+                  W{week.weekNumber}
+                </span>
+                {week.weekTrades > 0 ? (
+                  <div>
+                    <div
+                      className={`text-xs font-mono font-extrabold truncate ${
+                        week.weekPnl >= 0
+                          ? "text-emerald-600 dark:text-emerald-400"
+                          : "text-rose-600 dark:text-rose-400"
+                      }`}
+                    >
+                      {week.weekPnl >= 0 ? "+" : "-"}
+                      {currencySymbol}
+                      {formatCompact(week.weekPnl)}
+                    </div>
+                    <span className="text-[10px] font-mono text-muted">
+                      {week.weekTrades}t
+                    </span>
+                  </div>
+                ) : (
+                  <span className="text-[11px] font-mono text-muted">—</span>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Right: Sticky Day Inspector / Monthly Snapshot */}
+      <div className="xl:col-span-4 rounded-2xl bg-surface border border-default p-5 shadow-sm xl:sticky xl:top-6 space-y-5">
+        {selectedDate && selectedDayDetails ? (
+          <>
+            <div className="flex items-center justify-between border-b border-subtle pb-3">
+              <div>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-muted block">
+                  Day Inspector
+                </span>
+                <h3 className="text-base font-bold text-primary">
+                  {format(selectedDate, "EEE, dd MMM yyyy")}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedDate(null)}
+                className="w-8 h-8 rounded-lg bg-elevated border border-subtle flex items-center justify-center text-secondary hover:text-primary cursor-pointer"
+                title="Back to monthly snapshot"
+              >
+                <i className="las la-times" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div className="rounded-xl bg-base border border-subtle p-3">
+                <span className="text-[10px] font-bold uppercase text-muted block">
+                  Net P&amp;L
+                </span>
+                <span
+                  className={`text-base font-mono font-extrabold mt-0.5 block ${
+                    selectedDayDetails.netPnl >= 0
+                      ? "text-emerald-600 dark:text-emerald-400"
+                      : "text-rose-600 dark:text-rose-400"
+                  }`}
+                >
+                  {selectedDayDetails.netPnl >= 0 ? "+" : "-"}
+                  {currencySymbol}
+                  {formatMoney(selectedDayDetails.netPnl)}
+                </span>
+              </div>
+              <div className="rounded-xl bg-base border border-subtle p-3">
+                <span className="text-[10px] font-bold uppercase text-muted block">
+                  Trades / Fees
+                </span>
+                <span className="text-sm font-mono font-bold text-primary mt-0.5 block">
+                  {selectedDayDetails.tradeCount}t · {currencySymbol}
+                  {formatMoney(selectedDayDetails.totalTaxes)}
+                </span>
+              </div>
+            </div>
+
+            <div className="space-y-2 max-h-[360px] overflow-y-auto pr-1">
+              {selectedDayDetails.tradesList.map((t) => {
+                const pnl = isDomestic
+                  ? (t as any).net_pnl ?? t.profit_loss ?? 0
+                  : (t.profit_loss || 0) - (t.commission || 0);
+                return (
+                  <div
+                    key={t.id}
+                    className="rounded-xl bg-base border border-subtle px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span
+                          className={`text-[9px] font-bold px-1.5 py-0.5 rounded ${
+                            t.direction === "BUY"
+                              ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+                              : "bg-rose-500/15 text-rose-600 dark:text-rose-400"
+                          }`}
+                        >
+                          {t.direction}
+                        </span>
+                        <span className="font-bold text-primary truncate">
+                          {t.symbol}
+                        </span>
+                      </div>
+                      <span className="text-[11px] font-mono text-muted mt-0.5 block">
+                        Closed {format(new Date(t.close_time), "HH:mm")}
+                      </span>
+                    </div>
+                    <span
+                      className={`font-mono font-bold shrink-0 ${
+                        pnl >= 0
+                          ? "text-emerald-600 dark:text-emerald-400"
+                          : "text-rose-600 dark:text-rose-400"
+                      }`}
+                    >
+                      {pnl >= 0 ? "+" : "-"}
+                      {currencySymbol}
+                      {formatMoney(pnl)}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="border-b border-subtle pb-3">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-muted block">
+                Monthly Snapshot
+              </span>
+              <h3 className="text-base font-bold text-primary">
+                {format(currentMonth, "MMMM yyyy")}
+              </h3>
+            </div>
+
+            <div className="rounded-xl bg-base border border-subtle p-4">
+              <span className="text-[10px] font-bold uppercase text-muted block">
+                Month Net P&amp;L
+              </span>
+              <span
+                className={`text-2xl font-mono font-extrabold mt-1 block ${
+                  monthSummary.monthPnl >= 0
+                    ? "text-emerald-600 dark:text-emerald-400"
+                    : "text-rose-600 dark:text-rose-400"
+                }`}
+              >
+                {monthSummary.monthPnl >= 0 ? "+" : "-"}
+                {currencySymbol}
+                {formatMoney(monthSummary.monthPnl)}
+              </span>
+              <span className="text-[11px] font-mono text-muted mt-1 block">
+                Avg/day: {monthSummary.avgDay >= 0 ? "+" : "-"}
+                {currencySymbol}
+                {formatMoney(monthSummary.avgDay)}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div className="rounded-xl bg-base border border-subtle p-3">
+                <span className="text-[10px] font-bold uppercase text-muted block">
+                  Win / Loss Days
+                </span>
+                <span className="text-sm font-mono font-bold text-primary mt-1 block">
+                  {monthSummary.winDays}W / {monthSummary.lossDays}L
+                </span>
+              </div>
+              <div className="rounded-xl bg-base border border-subtle p-3">
+                <span className="text-[10px] font-bold uppercase text-muted block">
+                  Active Days
+                </span>
+                <span className="text-sm font-mono font-bold text-primary mt-1 block">
+                  {monthSummary.activeDays}d · {monthSummary.totalTrades}t
+                </span>
+              </div>
+            </div>
+
+            <div className="space-y-2 text-xs">
+              <div className="flex justify-between p-3 rounded-xl bg-base border border-subtle">
+                <span className="text-secondary">Best Day</span>
+                <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                  {monthSummary.bestDay
+                    ? `${format(
+                        new Date((monthSummary.bestDay as { date: string }).date),
+                        "dd MMM"
+                      )} (+${currencySymbol}${formatMoney(
+                        (monthSummary.bestDay as { pnl: number }).pnl
+                      )})`
+                    : "—"}
+                </span>
+              </div>
+              <div className="flex justify-between p-3 rounded-xl bg-base border border-subtle">
+                <span className="text-secondary">Worst Day</span>
+                <span className="font-mono font-bold text-rose-600 dark:text-rose-400">
+                  {monthSummary.worstDay
+                    ? `${format(
+                        new Date((monthSummary.worstDay as { date: string }).date),
+                        "dd MMM"
+                      )} (${
+                        (monthSummary.worstDay as { pnl: number }).pnl >= 0 ? "+" : "-"
+                      }${currencySymbol}${formatMoney(
+                        (monthSummary.worstDay as { pnl: number }).pnl
+                      )})`
+                    : "—"}
+                </span>
+              </div>
+            </div>
+
+            <p className="text-xs text-muted text-center pt-1">
+              Click any trading day on the calendar to inspect its trades.
+            </p>
+          </>
+        )}
+      </div>
     </div>
   );
 }

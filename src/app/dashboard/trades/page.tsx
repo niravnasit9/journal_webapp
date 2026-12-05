@@ -17,6 +17,7 @@ import { DEMO_ACCOUNTS, generateTradesForAccount } from "@/lib/adminDemoData";
 import { useDemo } from "@/lib/demoContext";
 import { formatTradeDate, getTradeDuration } from "@/lib/dateUtils";
 import { useUiStore } from "@/store/useUiStore";
+import ShareTradeModal from "@/components/dashboard/ShareTradeModal";
 
 
 export default function TradesPage() {
@@ -29,9 +30,15 @@ export default function TradesPage() {
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedAccountId, setSelectedAccountId] = useState("ALL");
   const [includeIpos, setIncludeIpos] = useState(true);
-  const { activeWorkspace } = useUiStore();
+  const [shareTrade, setShareTrade] = useState<TradeDoc | null>(null);
+  const { activeWorkspace, setWorkspace } = useUiStore();
   const isDomestic = activeWorkspace === "DOMESTIC";
   const currencySymbol = isDomestic ? "₹" : "$";
+
+  const getTradeNet = (trade: TradeDoc) =>
+    isDomestic
+      ? (trade as any).net_pnl ?? trade.profit_loss ?? 0
+      : (trade.profit_loss || 0) - (trade.commission || 0);
 
   useEffect(() => {
     if (user || isDemoMode) {
@@ -149,60 +156,133 @@ export default function TradesPage() {
     document.body.removeChild(link);
   };
 
+  const summaryStats = (() => {
+    let totalNet = 0;
+    let wins = 0;
+    filteredTrades.forEach((t) => {
+      const n = getTradeNet(t);
+      totalNet += n;
+      if (n > 0) wins++;
+    });
+    const wr = filteredTrades.length > 0 ? (wins / filteredTrades.length) * 100 : 0;
+    return { totalNet, wr };
+  })();
+
   return (
-    <div className="space-y-6 animate-in fade-in font-sans">
-      
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-primary tracking-tight flex items-center gap-2">
-            <i className={`las la-book-open text-3xl ${theme.icon}`}></i>
-            {isDomestic ? 'Domestic' : 'Global'} Trade Journal
-          </h1>
-          <p className="text-secondary text-sm mt-1">View and analyze all your trades across {isDomestic ? 'Domestic' : 'Global'} connected accounts.</p>
-        </div>
-        
-        <div className="flex flex-wrap items-center gap-3 w-full md:w-auto">
-          
-          <div title={!isProOrElite ? "Exporting is available on Pro/Elite tiers" : "Export your trade history"}>
-            <Button 
+    <div className="space-y-5 max-w-7xl mx-auto animate-in fade-in font-sans pb-10">
+      {/* Cockpit Hero Card */}
+      <div className="rounded-2xl bg-surface border border-default overflow-hidden shadow-sm">
+        <div className={`h-1 w-full ${isDomestic ? "bg-emerald-600" : "bg-blue-600"}`} />
+        <div className="p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="flex items-start gap-4">
+            <div className="w-11 h-11 rounded-2xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center shrink-0 text-blue-600 dark:text-blue-400">
+              <i className="las la-book-open text-2xl" />
+            </div>
+            <div>
+              <h1 className="text-xl sm:text-2xl font-extrabold text-primary tracking-tight">
+                {isDomestic ? "Domestic" : "Global"} Trade Ledger
+              </h1>
+              <p className="text-secondary text-xs sm:text-sm mt-0.5">
+                Inspect, filter, and share individual trades across your {isDomestic ? "Domestic (INR)" : "Global (USD)"} accounts.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex items-center bg-base border border-default rounded-xl p-0.5">
+              <button
+                type="button"
+                onClick={() => setWorkspace("GLOBAL")}
+                className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
+                  !isDomestic ? "bg-blue-600 text-white" : "text-secondary hover:text-primary"
+                }`}
+              >
+                Global (USD)
+              </button>
+              <button
+                type="button"
+                onClick={() => setWorkspace("DOMESTIC")}
+                className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
+                  isDomestic ? "bg-emerald-600 text-white" : "text-secondary hover:text-primary"
+                }`}
+              >
+                Domestic (INR)
+              </button>
+            </div>
+
+            <Button
               variant="outline"
+              size="sm"
               onClick={handleExportCSV}
-              className={!isProOrElite ? "opacity-70 cursor-not-allowed pointer-events-none" : ""}
-              leftIcon={<i className={`las ${isProOrElite ? 'la-download' : 'la-lock'} text-lg`}></i>}
+              className={!isProOrElite ? "opacity-70" : ""}
+              leftIcon={<i className={`las ${isProOrElite ? "la-download" : "la-lock"} text-base`} />}
             >
               Export CSV
             </Button>
           </div>
-          
-          {isDomestic && (
-            <div className="flex items-center gap-2 bg-surface border border-default rounded-md px-3 h-10" title="Include IPOs">
-              <label className="text-xs font-bold text-secondary uppercase tracking-widest cursor-pointer whitespace-nowrap" htmlFor="include-ipos-toggle">
-                IPOs
-              </label>
-              <div 
-                className={`w-8 h-4 rounded-full relative cursor-pointer transition-colors ${includeIpos ? 'bg-blue-500' : 'bg-elevated border border-subtle'}`}
-                onClick={() => setIncludeIpos(!includeIpos)}
-                id="include-ipos-toggle"
-              >
-                <div className={`absolute top-0.5 w-3 h-3 bg-white rounded-full transition-all shadow-sm ${includeIpos ? 'left-[18px]' : 'left-0.5 bg-secondary'}`}></div>
-              </div>
-            </div>
-          )}
+        </div>
+      </div>
 
-          <div className="w-full md:w-64">
-            <Input 
-              placeholder="Search symbols (e.g. XAUUSD)" 
+      {/* Summary KPI Strip + Filter Bar */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
+        <div className="lg:col-span-5 grid grid-cols-3 gap-3">
+          <div className="rounded-xl bg-surface border border-default p-3.5">
+            <span className="text-[10px] font-bold uppercase text-muted block">Trades</span>
+            <span className="text-lg font-mono font-extrabold text-primary mt-0.5 block">
+              {filteredTrades.length}
+            </span>
+          </div>
+          <div className="rounded-xl bg-surface border border-default p-3.5 min-w-0">
+            <span className="text-[10px] font-bold uppercase text-muted block">Net P&amp;L</span>
+            <span
+              className={`text-lg font-mono font-extrabold mt-0.5 block truncate ${
+                summaryStats.totalNet >= 0
+                  ? "text-emerald-600 dark:text-emerald-400"
+                  : "text-rose-600 dark:text-rose-400"
+              }`}
+            >
+              {summaryStats.totalNet >= 0 ? "+" : "-"}
+              {currencySymbol}
+              {Math.abs(summaryStats.totalNet).toLocaleString(isDomestic ? "en-IN" : "en-US", {
+                maximumFractionDigits: 0,
+              })}
+            </span>
+          </div>
+          <div className="rounded-xl bg-surface border border-default p-3.5">
+            <span className="text-[10px] font-bold uppercase text-muted block">Win Rate</span>
+            <span className="text-lg font-mono font-extrabold text-blue-600 dark:text-blue-400 mt-0.5 block">
+              {summaryStats.wr.toFixed(1)}%
+            </span>
+          </div>
+        </div>
+
+        <div className="lg:col-span-7 rounded-xl bg-surface border border-default p-3 flex flex-wrap items-center gap-2.5">
+          {isDomestic && (
+            <button
+              type="button"
+              onClick={() => setIncludeIpos(!includeIpos)}
+              className={`px-3 py-2 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
+                includeIpos
+                  ? "bg-blue-600 text-white border-blue-600"
+                  : "bg-base text-secondary border-default"
+              }`}
+            >
+              {includeIpos ? "IPOs Included" : "Trades Only"}
+            </button>
+          )}
+          <div className="flex-1 min-w-[160px]">
+            <Input
+              placeholder="Search symbols..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              leftIcon={<i className="las la-search text-lg"></i>}
+              leftIcon={<i className="las la-search text-base" />}
             />
           </div>
-          
-          <div className="w-full md:w-48">
+          <div className="w-full sm:w-48">
             <Select
               options={[
-                { value: "ALL", label: `All ${isDomestic ? 'Domestic' : 'Global'} Accounts` },
-                ...workspaceAccounts.map(a => ({ value: a.id, label: a.label }))
+                { value: "ALL", label: `All ${isDomestic ? "Domestic" : "Global"} Accounts` },
+                ...workspaceAccounts.map((a) => ({ value: a.id, label: a.label })),
               ]}
               value={selectedAccountId}
               onChange={(e) => setSelectedAccountId(e.target.value)}
@@ -211,7 +291,80 @@ export default function TradesPage() {
         </div>
       </div>
 
-      <Card className="overflow-hidden">
+      {/* Mobile Card List (md:hidden) */}
+      <div className="md:hidden space-y-3">
+        {loading ? (
+          <div className="rounded-2xl bg-surface border border-default p-8 flex justify-center">
+            <LoadingSpinner />
+          </div>
+        ) : filteredTrades.length === 0 ? (
+          <div className="rounded-2xl bg-surface border border-dashed border-default p-8 text-center text-sm text-secondary">
+            No trades found.
+          </div>
+        ) : (
+          filteredTrades.map((trade) => {
+            const netPnL = getTradeNet(trade);
+            const account = accounts.find((a) => a.id === trade.account_id);
+            const qty = (trade as any).units ?? trade.quantity ?? (trade as any).lots ?? trade.lot_size ?? 0;
+            const isWin = netPnL >= 0;
+
+            return (
+              <div
+                key={trade.id}
+                className="rounded-2xl bg-surface border border-default p-4 space-y-3 relative overflow-hidden"
+              >
+                <div className={`absolute top-0 left-0 w-1 h-full ${isWin ? "bg-emerald-500" : "bg-rose-500"}`} />
+                <div className="flex items-start justify-between gap-2 pl-2">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="font-bold text-base text-primary truncate">{trade.symbol}</span>
+                      <Badge variant={trade.direction === "BUY" ? "info" : "danger"} size="sm">
+                        {trade.direction}
+                      </Badge>
+                    </div>
+                    <p className="text-[11px] font-mono text-muted mt-0.5">
+                      {account?.label || "Account"} · {formatTradeDate(trade.close_time)}
+                    </p>
+                  </div>
+                  <span
+                    className={`text-base font-mono font-extrabold shrink-0 ${
+                      isWin ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"
+                    }`}
+                  >
+                    {isWin ? "+" : "-"}
+                    {currencySymbol}
+                    {Math.abs(netPnL).toLocaleString(isDomestic ? "en-IN" : "en-US", {
+                      minimumFractionDigits: 2,
+                      maximumFractionDigits: 2,
+                    })}
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-between gap-2 pl-2 pt-2 border-t border-subtle text-xs font-mono text-secondary">
+                  <span>
+                    {isDomestic ? "Qty" : "Lots"}: <strong className="text-primary">{isDomestic ? qty : Number(qty).toFixed(2)}</strong>
+                  </span>
+                  <span>
+                    {isDomestic ? trade.open_price.toFixed(2) : trade.open_price.toFixed(5)} →{" "}
+                    {isDomestic ? trade.close_price.toFixed(2) : trade.close_price.toFixed(5)}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setShareTrade(trade)}
+                    className="px-2.5 py-1 rounded-lg bg-base border border-default text-secondary hover:text-blue-600 dark:hover:text-blue-400 flex items-center gap-1 cursor-pointer"
+                  >
+                    <i className="las la-share-alt text-sm" />
+                    <span>Share</span>
+                  </button>
+                </div>
+              </div>
+            );
+          })
+        )}
+      </div>
+
+      {/* Desktop Table (hidden md:block) */}
+      <Card className="hidden md:block overflow-hidden rounded-2xl border-default">
         <div className="overflow-x-auto pb-2">
           <table className="w-full text-sm text-left">
             <thead className="bg-elevated text-xs uppercase text-secondary font-bold tracking-wider border-b border-subtle">
@@ -225,6 +378,7 @@ export default function TradesPage() {
                 <th className="px-6 py-4 text-right hidden sm:table-cell">{isDomestic ? 'Qty' : 'Lots'}</th>
                 <th className="px-6 py-4 text-right hidden lg:table-cell">Open / Close</th>
                 <th className="px-6 py-4 text-right">Net PnL</th>
+                <th className="px-4 py-4 text-right">Share</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-subtle">
@@ -238,7 +392,7 @@ export default function TradesPage() {
                 </tr>
               ) : (
                 filteredTrades.map((trade) => {
-                  const netPnL = trade.profit_loss;
+                  const netPnL = getTradeNet(trade);
                   const account = accounts.find(a => a.id === trade.account_id);
                   const qty = (trade as any).units ?? trade.quantity ?? (trade as any).lots ?? trade.lot_size ?? 0;
                   
@@ -260,19 +414,7 @@ export default function TradesPage() {
                         <div className="text-secondary font-medium">{getTradeDuration(trade.open_time, trade.close_time)}</div>
                       </td>
                       <td className="px-6 py-4 whitespace-normal break-words min-w-[120px]">
-                        <div className="flex items-center gap-2">
-                          <span className="font-bold text-primary tracking-tight">{trade.symbol}</span>
-                          {!isDomestic && (
-                            <Link
-                              href={`/dashboard/charts?symbol=${encodeURIComponent(trade.symbol)}`}
-                              title={`Open ${trade.symbol} TradingView chart`}
-                              className="opacity-60 hover:opacity-100 p-1 text-secondary hover:text-blue-400 hover:bg-blue-500/10 rounded transition-all"
-                              onClick={(e) => e.stopPropagation()}
-                            >
-                              <i className="las la-chart-line text-sm"></i>
-                            </Link>
-                          )}
-                        </div>
+                        <span className="font-bold text-primary tracking-tight">{trade.symbol}</span>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
                         <Badge variant={trade.direction === 'BUY' ? 'info' : 'danger'} size="sm">
@@ -292,6 +434,16 @@ export default function TradesPage() {
                           {netPnL > 0 ? '+' : ''}{currencySymbol}{Math.abs(netPnL).toLocaleString(isDomestic ? 'en-IN' : 'en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                         </span>
                       </td>
+                      <td className="px-4 py-4 whitespace-nowrap text-right">
+                        <button
+                          type="button"
+                          onClick={() => setShareTrade(trade)}
+                          className="w-8 h-8 rounded-lg bg-base border border-subtle hover:border-blue-500/40 text-secondary hover:text-blue-600 dark:hover:text-blue-400 inline-flex items-center justify-center transition-colors cursor-pointer"
+                          title="Share trade"
+                        >
+                          <i className="las la-share-alt text-sm" />
+                        </button>
+                      </td>
                     </tr>
                   )
                 })
@@ -300,6 +452,18 @@ export default function TradesPage() {
           </table>
         </div>
       </Card>
+
+      <ShareTradeModal
+        isOpen={!!shareTrade}
+        onClose={() => setShareTrade(null)}
+        trade={shareTrade}
+        currency={isDomestic ? "INR" : "USD"}
+        onUpdated={(tradeId, isPublic) => {
+          setTrades((prev) =>
+            prev.map((t) => (t.id === tradeId ? { ...t, is_public: isPublic } : t))
+          );
+        }}
+      />
     </div>
   );
 }

@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useAuth } from "@/lib/firebase/authContext";
@@ -489,7 +489,7 @@ export default function IpoDashboard() {
       }
 
       toast.success(
-        `Recorded Realized P&L: ${netProfit >= 0 ? "+" : ""}₹${netProfit.toLocaleString()}!`
+        `Recorded Realized P&L: ${netProfit >= 0 ? "+" : ""}?${netProfit.toLocaleString()}!`
       );
       setIsSellModalOpen(false);
       setSellTargetApp(null);
@@ -577,7 +577,7 @@ export default function IpoDashboard() {
     return (
       <div className="flex flex-col items-center justify-center min-h-[60vh] gap-3">
         <LoadingSpinner className="w-8 h-8 text-blue-600" />
-        <p className="text-xs text-slate-500 dark:text-zinc-400 font-medium">
+        <p className="text-xs text-secondary font-medium">
           Loading IPO Suite & Firebase data...
         </p>
       </div>
@@ -585,143 +585,189 @@ export default function IpoDashboard() {
   }
 
   return (
-    <div className="p-3.5 sm:p-6 md:p-8 space-y-6 max-w-7xl mx-auto animate-fade-in text-slate-900 dark:text-zinc-100 pb-24 sm:pb-8">
-      {/* 1. HERO & ACTION BAR */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-zinc-800">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">
-              IPO Suite & Intelligence
-            </h1>
-            <span className="hidden xs:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 mr-1.5 animate-pulse"></span>{" "}
-              Live Registrar Sync
-            </span>
+    <div className="p-3.5 sm:p-6 md:p-8 space-y-6 max-w-7xl mx-auto animate-fade-in text-primary pb-24 sm:pb-8">
+      {/* 1. COCKPIT HERO CARD */}
+      <div className="rounded-2xl bg-surface border border-default overflow-hidden shadow-sm">
+        <div className="h-1 w-full bg-emerald-600" />
+        <div className="p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="flex items-start gap-4">
+            <div className="w-12 h-12 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center shrink-0 text-emerald-600 dark:text-emerald-400">
+              <i className="las la-landmark text-2xl"></i>
+            </div>
+            <div>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-primary">
+                  IPO &amp; Multi-PAN Tracker
+                </h1>
+                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 mr-1.5"></span>
+                  Live Registrar Sync
+                </span>
+              </div>
+              <p className="text-xs sm:text-sm text-secondary mt-1 max-w-2xl">
+                Track family PAN applications, check live allotments across Link Intime, KFintech &amp; Bigshare, and log listing gains.
+              </p>
+            </div>
           </div>
-          <p className="text-xs sm:text-sm text-slate-600 dark:text-zinc-400 mt-1 max-w-2xl">
-            Track multi-PAN applications, check live allotments across Link Intime,
-            KFintech & Bigshare, and store P&L records in Firebase.
-          </p>
-        </div>
 
-        <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap sm:flex-nowrap">
-          <Button
-            onClick={() => {
-              setActiveAllotmentTarget(null);
-              setIsMultiAllotmentOpen(true);
-            }}
-            className="flex-1 sm:flex-initial py-2.5 px-4 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-bold rounded-xl shadow-md shadow-blue-600/20 text-xs sm:text-sm flex items-center justify-center gap-2 transition-all min-h-[44px]"
-          >
-            <i className="las la-poll-h text-base"></i>
-            <span>Multi-PAN Allotment Checker</span>
-          </Button>
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <Button
+              onClick={() => {
+                setActiveAllotmentTarget(null);
+                setIsMultiAllotmentOpen(true);
+              }}
+              variant="primary"
+              className="flex-1 sm:flex-initial py-2.5 px-4 text-xs sm:text-sm font-bold flex items-center justify-center gap-2"
+            >
+              <i className="las la-poll-h text-base"></i>
+              <span>Multi-PAN Checker</span>
+            </Button>
 
-          <Button
-            onClick={() => handleOpenAddModal()}
-            variant="outline"
-            className="flex-1 sm:flex-initial py-2.5 px-4 text-xs sm:text-sm flex items-center justify-center gap-2 rounded-xl bg-white dark:bg-zinc-900 border-slate-200 dark:border-zinc-800 text-slate-900 dark:text-white hover:bg-slate-50 dark:hover:bg-zinc-800 min-h-[44px]"
-          >
-            <i className="las la-plus text-base"></i>
-            <span>Log Application</span>
-          </Button>
+            <Button
+              onClick={() => handleOpenAddModal()}
+              variant="outline"
+              className="flex-1 sm:flex-initial py-2.5 px-4 text-xs sm:text-sm font-semibold flex items-center justify-center gap-2"
+            >
+              <i className="las la-plus text-base"></i>
+              <span>Log Application</span>
+            </Button>
+          </div>
         </div>
       </div>
 
       {/* 2. EXECUTIVE STATS STRIP */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        <div className="p-4 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 shadow-xs flex flex-col justify-between">
-          <div className="flex items-center justify-between text-slate-500 dark:text-zinc-400 text-xs font-bold mb-2">
-            <span>Realized P&L</span>
-            <i className="las la-wallet text-base text-blue-600 dark:text-blue-400"></i>
+        <div
+          className={`p-4 sm:p-5 rounded-2xl bg-surface border border-default border-t-2 flex flex-col justify-between min-w-0 ${
+            stats.realizedPnL >= 0 ? "border-t-emerald-500" : "border-t-rose-500"
+          }`}
+        >
+          <div className="flex items-center justify-between text-muted text-[10px] sm:text-[11px] uppercase font-bold tracking-wider mb-1.5">
+            <span className="truncate">Realized P&amp;L</span>
+            <i className="las la-wallet text-base text-blue-600 dark:text-blue-400 shrink-0"></i>
           </div>
-          <div>
+          <div className="min-w-0">
             <p
-              className={`text-xl sm:text-2xl font-mono font-extrabold ${stats.realizedPnL >= 0
+              className={`text-lg sm:text-2xl font-mono font-extrabold truncate ${
+                stats.realizedPnL >= 0
                   ? "text-emerald-600 dark:text-emerald-400"
                   : "text-rose-600 dark:text-rose-400"
-                }`}
+              }`}
             >
               {stats.realizedPnL >= 0 ? "+" : ""}₹
-              {stats.realizedPnL.toLocaleString()}
+              {stats.realizedPnL.toLocaleString("en-IN")}
             </p>
-            <p className="text-[10px] text-slate-400 dark:text-zinc-500 mt-0.5">
-              From sold allotments
+            <p className="text-[11px] text-secondary mt-1 truncate">From sold allotments</p>
+          </div>
+        </div>
+
+        <div className="p-4 sm:p-5 rounded-2xl bg-surface border border-default border-t-2 border-t-blue-500 flex flex-col justify-between min-w-0">
+          <div className="flex items-center justify-between text-muted text-[10px] sm:text-[11px] uppercase font-bold tracking-wider mb-1.5">
+            <span className="truncate">Capital Applied</span>
+            <i className="las la-coins text-base text-blue-600 dark:text-blue-400 shrink-0"></i>
+          </div>
+          <div className="min-w-0">
+            <p className="text-lg sm:text-2xl font-mono font-extrabold text-primary truncate">
+              ₹{stats.totalCapital.toLocaleString("en-IN")}
+            </p>
+            <p className="text-[11px] text-secondary mt-1 truncate">
+              Across {stats.totalApplied} application{stats.totalApplied !== 1 ? "s" : ""}
             </p>
           </div>
         </div>
 
-        <div className="p-4 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 shadow-xs flex flex-col justify-between">
-          <div className="flex items-center justify-between text-slate-500 dark:text-zinc-400 text-xs font-bold mb-2">
-            <span>Capital Applied</span>
-            <i className="las la-coins text-base text-blue-600 dark:text-blue-400"></i>
+        <div className="p-4 sm:p-5 rounded-2xl bg-surface border border-default border-t-2 border-t-emerald-500 flex flex-col justify-between min-w-0">
+          <div className="flex items-center justify-between text-muted text-[10px] sm:text-[11px] uppercase font-bold tracking-wider mb-1.5">
+            <span className="truncate">Allotment Rate</span>
+            <i className="las la-bullseye text-base text-emerald-600 dark:text-emerald-400 shrink-0"></i>
           </div>
-          <div>
-            <p className="text-xl sm:text-2xl font-mono font-extrabold text-slate-900 dark:text-white">
-              ₹{stats.totalCapital.toLocaleString()}
-            </p>
-            <p className="text-[10px] text-slate-400 dark:text-zinc-500 mt-0.5">
-              Across {stats.totalApplied} application
-              {stats.totalApplied !== 1 ? "s" : ""}
-            </p>
-          </div>
-        </div>
-
-        <div className="p-4 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 shadow-xs flex flex-col justify-between">
-          <div className="flex items-center justify-between text-slate-500 dark:text-zinc-400 text-xs font-bold mb-2">
-            <span>Allotment Rate</span>
-            <i className="las la-bullseye text-base text-emerald-600 dark:text-emerald-400"></i>
-          </div>
-          <div>
-            <div className="flex items-baseline gap-2">
-              <p className="text-xl sm:text-2xl font-mono font-extrabold text-emerald-600 dark:text-emerald-400">
+          <div className="min-w-0">
+            <div className="flex items-baseline gap-1.5 flex-wrap">
+              <p className="text-lg sm:text-2xl font-mono font-extrabold text-emerald-600 dark:text-emerald-400">
                 {stats.hitRate}%
               </p>
-              <span className="text-xs text-slate-400 dark:text-zinc-500 font-medium">
+              <span className="text-xs text-muted font-mono">
                 ({stats.allotted}/{stats.totalApplied})
               </span>
             </div>
-            <p className="text-[10px] text-slate-400 dark:text-zinc-500 mt-0.5">
-              Success ratio
-            </p>
+            <p className="text-[11px] text-secondary mt-1 truncate">Success ratio</p>
           </div>
         </div>
 
-        <div className="p-4 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 shadow-xs flex flex-col justify-between">
-          <div className="flex items-center justify-between text-slate-500 dark:text-zinc-400 text-xs font-bold mb-2">
-            <span>Saved PAN Accounts</span>
-            <i className="las la-id-card text-base text-amber-600 dark:text-amber-400"></i>
+        <div className="p-4 sm:p-5 rounded-2xl bg-surface border border-default border-t-2 border-t-amber-500 flex flex-col justify-between min-w-0">
+          <div className="flex items-center justify-between text-muted text-[10px] sm:text-[11px] uppercase font-bold tracking-wider mb-1.5">
+            <span className="truncate">Saved PANs</span>
+            <i className="las la-id-card text-base text-amber-600 dark:text-amber-400 shrink-0"></i>
           </div>
-          <div>
-            <div className="flex items-baseline gap-2">
-              <p className="text-xl sm:text-2xl font-mono font-extrabold text-slate-900 dark:text-white">
+          <div className="min-w-0">
+            <div className="flex items-baseline gap-1.5">
+              <p className="text-lg sm:text-2xl font-mono font-extrabold text-primary">
                 {savedPans.length}
               </p>
-              <span className="text-xs text-slate-400 dark:text-zinc-500 font-medium">
-                in Firebase
-              </span>
+              <span className="text-xs text-muted">accounts</span>
             </div>
-            <p className="text-[10px] text-slate-400 dark:text-zinc-500 mt-0.5">
-              Family & personal accounts
-            </p>
+            <p className="text-[11px] text-secondary mt-1 truncate">Family &amp; personal PANs</p>
           </div>
         </div>
       </div>
 
-      {/* 3. TABS & SEARCH BAR */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pt-1">
-        {/* Navigation Tabs - Horizontally Scrollable on Mobile */}
-        <div className="flex items-center gap-1 bg-slate-100 dark:bg-zinc-800/80 p-1 rounded-xl border border-slate-200 dark:border-zinc-700/80 overflow-x-auto no-scrollbar">
+      {/* Saved PANs Quick Bar */}
+      {savedPans.length > 0 && (
+        <div className="rounded-2xl bg-surface border border-default px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-muted mr-1">
+              Saved PANs:
+            </span>
+            {savedPans.slice(0, 6).map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => {
+                  setActiveAllotmentTarget({ pan: p.pan });
+                  setIsMultiAllotmentOpen(true);
+                }}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-base border border-subtle hover:border-blue-500/40 text-xs transition-colors cursor-pointer"
+                title={`Check allotment for ${p.name} (${p.pan})`}
+              >
+                <span className="font-semibold text-primary">{p.name}</span>
+                <span className="font-mono text-[11px] text-muted">
+                  {p.pan.slice(0, 5)}•••{p.pan.slice(-2)}
+                </span>
+              </button>
+            ))}
+            {savedPans.length > 6 && (
+              <span className="text-xs text-secondary font-medium">
+                +{savedPans.length - 6} more
+              </span>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setActiveAllotmentTarget(null);
+              setIsMultiAllotmentOpen(true);
+            }}
+            className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer shrink-0"
+          >
+            Manage &amp; Check All →
+          </button>
+        </div>
+      )}
+
+      {/* 3. SEGMENTED PILL TABS & SEARCH BAR */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pt-1">
+        <div className="bg-surface border border-default rounded-2xl p-1.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
           <button
             type="button"
             onClick={() => setActiveTab("APPLICATIONS")}
-            className={`py-1.5 px-3 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 whitespace-nowrap ${activeTab === "APPLICATIONS"
-                ? "bg-white dark:bg-zinc-900 text-blue-600 dark:text-blue-400 shadow-xs"
-                : "text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white"
+            className={`py-2 px-3.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 whitespace-nowrap cursor-pointer ${activeTab === "APPLICATIONS"
+                ? "bg-blue-600 text-white shadow-sm"
+                : "text-secondary hover:text-primary hover:bg-elevated"
               }`}
           >
             <i className="las la-file-alt text-sm"></i>
             <span>My Applications</span>
-            <span className="text-[10px] px-1.5 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 font-bold border border-blue-500/20">
+            <span className={`text-[10px] px-1.5 rounded-full font-bold ${activeTab === "APPLICATIONS" ? "bg-white/20 text-white" : "bg-elevated border border-subtle text-secondary"}`}>
               {myApplications.length}
             </span>
           </button>
@@ -729,15 +775,15 @@ export default function IpoDashboard() {
           <button
             type="button"
             onClick={() => setActiveTab("UPCOMING")}
-            className={`py-1.5 px-3 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 whitespace-nowrap ${activeTab === "UPCOMING"
-                ? "bg-white dark:bg-zinc-900 text-blue-600 dark:text-blue-400 shadow-xs"
-                : "text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white"
+            className={`py-2 px-3.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 whitespace-nowrap cursor-pointer ${activeTab === "UPCOMING"
+                ? "bg-blue-600 text-white shadow-sm"
+                : "text-secondary hover:text-primary hover:bg-elevated"
               }`}
           >
-            <i className="las la-fire text-sm text-orange-500"></i>
-            <span>Live & Upcoming</span>
+            <i className="las la-fire text-sm"></i>
+            <span>Live &amp; Upcoming</span>
             {upcomingIpos.length > 0 && (
-              <span className="text-[10px] px-1.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-bold border border-emerald-500/20">
+              <span className={`text-[10px] px-1.5 rounded-full font-bold ${activeTab === "UPCOMING" ? "bg-white/20 text-white" : "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20"}`}>
                 {upcomingIpos.length}
               </span>
             )}
@@ -746,27 +792,27 @@ export default function IpoDashboard() {
           <button
             type="button"
             onClick={() => setActiveTab("LISTED")}
-            className={`py-1.5 px-3 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 whitespace-nowrap ${activeTab === "LISTED"
-                ? "bg-white dark:bg-zinc-900 text-blue-600 dark:text-blue-400 shadow-xs"
-                : "text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white"
+            className={`py-2 px-3.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 whitespace-nowrap cursor-pointer ${activeTab === "LISTED"
+                ? "bg-blue-600 text-white shadow-sm"
+                : "text-secondary hover:text-primary hover:bg-elevated"
               }`}
           >
-            <i className="las la-chart-bar text-sm text-blue-500"></i>
+            <i className="las la-chart-bar text-sm"></i>
             <span>Listed Tracker</span>
           </button>
 
           <button
             type="button"
             onClick={() => setActiveTab("NEWS")}
-            className={`py-1.5 px-3 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 whitespace-nowrap ${activeTab === "NEWS"
-                ? "bg-white dark:bg-zinc-900 text-blue-600 dark:text-blue-400 shadow-xs"
-                : "text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white"
+            className={`py-2 px-3.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 whitespace-nowrap cursor-pointer ${activeTab === "NEWS"
+                ? "bg-blue-600 text-white shadow-sm"
+                : "text-secondary hover:text-primary hover:bg-elevated"
               }`}
           >
-            <i className="las la-newspaper text-sm text-blue-500"></i>
+            <i className="las la-newspaper text-sm"></i>
             <span>News</span>
             {ipoNews.length > 0 && (
-              <span className="text-[10px] px-1.5 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 font-bold border border-blue-500/20">
+              <span className={`text-[10px] px-1.5 rounded-full font-bold ${activeTab === "NEWS" ? "bg-white/20 text-white" : "bg-elevated border border-subtle text-secondary"}`}>
                 {ipoNews.length}
               </span>
             )}
@@ -782,18 +828,18 @@ export default function IpoDashboard() {
               placeholder="Search company or PAN..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-xl pl-9 pr-3 py-1.5 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:outline-none focus:border-blue-500 transition-colors"
+              className="w-full bg-surface border border-default rounded-xl pl-9 pr-3 py-1.5 text-xs text-primary placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:outline-none focus:border-blue-500 transition-colors"
             />
           </div>
 
           {(activeTab === "UPCOMING" || activeTab === "LISTED") && (
-            <div className="flex bg-slate-100 dark:bg-zinc-800/80 p-0.5 rounded-lg border border-slate-200 dark:border-zinc-700/80 text-xs font-semibold shrink-0">
+            <div className="flex bg-elevated p-0.5 rounded-lg border border-default text-xs font-semibold shrink-0">
               <button
                 type="button"
                 onClick={() => setIpoCategory("MAINBOARD")}
                 className={`px-2.5 py-1 rounded-md transition-all ${ipoCategory === "MAINBOARD"
-                    ? "bg-white dark:bg-zinc-900 text-blue-600 dark:text-blue-400 shadow-xs"
-                    : "text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white"
+                    ? "bg-surface text-blue-600 dark:text-blue-400 shadow-xs"
+                    : "text-secondary hover:text-primary"
                   }`}
               >
                 Mainboard
@@ -802,8 +848,8 @@ export default function IpoDashboard() {
                 type="button"
                 onClick={() => setIpoCategory("SME")}
                 className={`px-2.5 py-1 rounded-md transition-all ${ipoCategory === "SME"
-                    ? "bg-white dark:bg-zinc-900 text-blue-600 dark:text-blue-400 shadow-xs"
-                    : "text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white"
+                    ? "bg-surface text-blue-600 dark:text-blue-400 shadow-xs"
+                    : "text-secondary hover:text-primary"
                   }`}
               >
                 SME
@@ -834,7 +880,7 @@ export default function IpoDashboard() {
                   onClick={() => setAppFilter(f.key)}
                   className={`px-3 py-1 rounded-lg font-semibold transition-all border ${appFilter === f.key
                       ? "bg-blue-600 text-white border-blue-600 shadow-xs"
-                      : "bg-white dark:bg-zinc-900 text-slate-600 dark:text-zinc-400 border-slate-200 dark:border-zinc-800 hover:border-slate-300 dark:hover:border-zinc-700"
+                      : "bg-surface text-secondary border-default hover:border-slate-300 dark:hover:border-zinc-700"
                     }`}
                 >
                   {f.label}
@@ -842,20 +888,20 @@ export default function IpoDashboard() {
               ))}
             </div>
 
-            <span className="text-xs text-slate-500 dark:text-zinc-400">
+            <span className="text-xs text-secondary">
               Showing {filteredApplications.length} of {myApplications.length}
             </span>
           </div>
 
           {filteredApplications.length === 0 ? (
-            <div className="p-8 sm:p-12 text-center rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 border-dashed space-y-3">
+            <div className="p-8 sm:p-12 text-center rounded-2xl bg-surface border border-default border-dashed space-y-3">
               <div className="w-12 h-12 rounded-2xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center text-2xl mx-auto border border-blue-500/20">
                 <i className="las la-rocket"></i>
               </div>
-              <h3 className="text-base font-bold text-slate-900 dark:text-white">
+              <h3 className="text-base font-bold text-primary">
                 No Applications Found
               </h3>
-              <p className="text-xs text-slate-500 dark:text-zinc-400 max-w-sm mx-auto">
+              <p className="text-xs text-secondary max-w-sm mx-auto">
                 {myApplications.length === 0
                   ? "You haven't logged any IPO applications yet. Use the Live Allotment Checker to scan and sync your applications with 1 click."
                   : "No applications match your active filter."}
@@ -888,9 +934,9 @@ export default function IpoDashboard() {
                 return (
                   <div
                     key={app.id}
-                    className={`p-4 rounded-2xl bg-white dark:bg-zinc-900 border transition-all flex flex-col justify-between shadow-xs hover:shadow-md ${isAllotted
+                    className={`p-4 rounded-2xl bg-surface border transition-all flex flex-col justify-between shadow-xs hover:shadow-md ${isAllotted
                         ? "border-emerald-500/50 dark:border-emerald-500/40"
-                        : "border-slate-200 dark:border-zinc-800 hover:border-blue-500/50"
+                        : "border-default hover:border-blue-500/50"
                       }`}
                   >
                     <div>
@@ -900,7 +946,7 @@ export default function IpoDashboard() {
                           <div
                             className={`w-10 h-10 rounded-xl flex items-center justify-center font-bold text-sm shrink-0 border ${isAllotted
                                 ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-600 dark:text-emerald-400"
-                                : "bg-slate-100 dark:bg-zinc-800 border-slate-200 dark:border-zinc-700 text-blue-600 dark:text-blue-400"
+                                : "bg-elevated border-default text-blue-600 dark:text-blue-400"
                               }`}
                           >
                             {app.ipo_name.charAt(0).toUpperCase()}
@@ -909,16 +955,16 @@ export default function IpoDashboard() {
                             {/* Company Name with 100% Guaranteed High-Contrast Colors */}
                             <Link
                               href={`/dashboard/ipos/${encodeURIComponent(app.symbol || app.ipo_name)}`}
-                              className="font-bold text-sm sm:text-base leading-tight text-slate-900 dark:text-white hover:text-blue-600 dark:hover:text-blue-400 transition-colors line-clamp-1"
+                              className="font-bold text-sm sm:text-base leading-tight text-primary hover:text-blue-600 dark:hover:text-blue-400 transition-colors line-clamp-1"
                             >
                               {app.ipo_name}
                             </Link>
-                            <p className="text-[11px] font-mono text-slate-600 dark:text-zinc-400 mt-0.5 flex items-center gap-1.5 flex-wrap">
+                            <p className="text-[11px] font-mono text-secondary mt-0.5 flex items-center gap-1.5 flex-wrap">
                               <span className="font-medium text-slate-800 dark:text-zinc-200">
                                 {app.applied_account_name || "Self"}
                               </span>
                               {app.pan_number && (
-                                <span className="text-[10px] bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300 px-1.5 py-0.2 rounded border border-slate-200 dark:border-zinc-700 font-bold">
+                                <span className="text-[10px] bg-elevated text-slate-700 dark:text-zinc-300 px-1.5 py-0.2 rounded border border-default font-bold">
                                   {app.pan_number}
                                 </span>
                               )}
@@ -941,12 +987,12 @@ export default function IpoDashboard() {
                       </div>
 
                       {/* Application Metrics */}
-                      <div className="grid grid-cols-3 gap-2 py-2.5 px-3 rounded-xl bg-slate-100 dark:bg-zinc-800/80 border border-slate-200 dark:border-zinc-700/80 text-xs mb-3">
+                      <div className="grid grid-cols-3 gap-2 py-2.5 px-3 rounded-xl bg-elevated border border-default text-xs mb-3">
                         <div>
-                          <span className="text-[10px] text-slate-500 dark:text-zinc-400 uppercase font-bold block">
+                          <span className="text-[10px] text-secondary uppercase font-bold block">
                             Applied Date
                           </span>
-                          <span className="font-semibold text-slate-900 dark:text-zinc-100">
+                          <span className="font-semibold text-primary">
                             {new Date(app.application_date).toLocaleDateString(
                               "en-US",
                               { month: "short", day: "numeric" }
@@ -954,18 +1000,18 @@ export default function IpoDashboard() {
                           </span>
                         </div>
                         <div>
-                          <span className="text-[10px] text-slate-500 dark:text-zinc-400 uppercase font-bold block">
+                          <span className="text-[10px] text-secondary uppercase font-bold block">
                             Lots Applied
                           </span>
-                          <span className="font-semibold text-slate-900 dark:text-zinc-100">
+                          <span className="font-semibold text-primary">
                             {app.lots_applied || 1} Lot
                           </span>
                         </div>
                         <div>
-                          <span className="text-[10px] text-slate-500 dark:text-zinc-400 uppercase font-bold block">
+                          <span className="text-[10px] text-secondary uppercase font-bold block">
                             Investment
                           </span>
-                          <span className="font-mono font-bold text-slate-900 dark:text-zinc-100">
+                          <span className="font-mono font-bold text-primary">
                             ₹{app.total_amount?.toLocaleString() || "--"}
                           </span>
                         </div>
@@ -987,10 +1033,10 @@ export default function IpoDashboard() {
                           {app.is_sold && app.profit_loss !== undefined ? (
                             <div className="pt-2 border-t border-emerald-500/20 flex justify-between items-center">
                               <div>
-                                <span className="text-[10px] uppercase font-bold text-slate-400 dark:text-zinc-500 block">
+                                <span className="text-[10px] uppercase font-bold text-muted block">
                                   Realized P&L
                                 </span>
-                                <span className="text-[11px] text-slate-600 dark:text-zinc-400">
+                                <span className="text-[11px] text-secondary">
                                   Sold @ ₹{app.sell_price}
                                 </span>
                               </div>
@@ -1030,7 +1076,7 @@ export default function IpoDashboard() {
                     </div>
 
                     {/* Card Actions */}
-                    <div className="pt-3 border-t border-slate-200 dark:border-zinc-800 flex items-center justify-between gap-2 text-xs">
+                    <div className="pt-3 border-t border-default flex items-center justify-between gap-2 text-xs">
                       <button
                         onClick={() => {
                           setActiveAllotmentTarget({
@@ -1044,10 +1090,10 @@ export default function IpoDashboard() {
                         <i className="las la-poll-h text-sm"></i> Check Registrar
                       </button>
 
-                      <div className="flex items-center gap-3 text-slate-500 dark:text-zinc-400">
+                      <div className="flex items-center gap-3 text-secondary">
                         <button
                           onClick={() => handleOpenEditModal(app)}
-                          className="hover:text-slate-900 dark:hover:text-white transition-colors flex items-center gap-1 p-1 font-semibold"
+                          className="hover:text-primary transition-colors flex items-center gap-1 p-1 font-semibold"
                         >
                           <i className="las la-edit"></i> Edit
                         </button>
@@ -1071,7 +1117,7 @@ export default function IpoDashboard() {
       {/* === TAB 2 & 3: MARKET OVERVIEW (LIVE / UPCOMING & LISTED) === */}
       {(activeTab === "UPCOMING" || activeTab === "LISTED") && (
         <div className="space-y-4">
-          <div className="flex items-center justify-between text-xs text-slate-500 dark:text-zinc-400 px-1">
+          <div className="flex items-center justify-between text-xs text-secondary px-1">
             <span>
               Showing {marketIpos.length} {ipoCategory}{" "}
               {activeTab === "UPCOMING" ? "Live & Upcoming" : "Listed"} issues
@@ -1084,28 +1130,28 @@ export default function IpoDashboard() {
               const isClosing = ipo.status === "Closing Today";
               const isAllotmentOut = ipo.status === "Allotment Out";
               const hasGmp =
-                ipo.gmp && !ipo.gmp.startsWith("₹0") && !ipo.gmp.includes("--");
+                ipo.gmp && !ipo.gmp.startsWith("?0") && !ipo.gmp.includes("--");
 
               return (
                 <div
                   key={idx}
-                  className="p-4 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 hover:border-blue-500/50 shadow-xs hover:shadow-md transition-all flex flex-col justify-between group"
+                  className="p-4 rounded-2xl bg-surface border border-default hover:border-blue-500/50 shadow-xs hover:shadow-md transition-all flex flex-col justify-between group"
                 >
                   <div>
                     {/* Header */}
                     <div className="flex items-start justify-between gap-2.5 mb-3">
                       <div className="flex items-center gap-2.5">
-                        <div className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 flex items-center justify-center font-bold text-sm text-blue-600 dark:text-blue-400 shrink-0">
+                        <div className="w-10 h-10 rounded-xl bg-elevated border border-default flex items-center justify-center font-bold text-sm text-blue-600 dark:text-blue-400 shrink-0">
                           {ipo.name.charAt(0).toUpperCase()}
                         </div>
                         <div>
                           <Link
                             href={`/dashboard/ipos/${encodeURIComponent(ipo.symbol || ipo.name)}`}
-                            className="font-bold text-sm sm:text-base leading-tight text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors line-clamp-1"
+                            className="font-bold text-sm sm:text-base leading-tight text-primary group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors line-clamp-1"
                           >
                             {ipo.name}
                           </Link>
-                          <p className="text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5 flex items-center gap-1.5">
+                          <p className="text-[11px] text-secondary mt-0.5 flex items-center gap-1.5">
                             <i className="las la-calendar text-xs"></i>
                             <span>
                               {ipo.date !== "TBA" ? ipo.date : "Dates TBA"}
@@ -1124,7 +1170,7 @@ export default function IpoDashboard() {
                               ? "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20 animate-pulse"
                               : isAllotmentOut
                                 ? "bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20"
-                                : "bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300 border-slate-200 dark:border-zinc-700"
+                                : "bg-elevated text-slate-700 dark:text-zinc-300 border-default"
                           }`}
                       >
                         {isLive ? (
@@ -1139,24 +1185,24 @@ export default function IpoDashboard() {
                     </div>
 
                     {/* Metrics Grid */}
-                    <div className="grid grid-cols-3 gap-2 py-2.5 px-3 rounded-xl bg-slate-100 dark:bg-zinc-800/80 border border-slate-200 dark:border-zinc-700/80 text-xs mb-3">
+                    <div className="grid grid-cols-3 gap-2 py-2.5 px-3 rounded-xl bg-elevated border border-default text-xs mb-3">
                       <div>
-                        <span className="text-[10px] text-slate-500 dark:text-zinc-400 uppercase font-bold block">
+                        <span className="text-[10px] text-secondary uppercase font-bold block">
                           {activeTab === "LISTED" ? "Issue Price" : "Price Band"}
                         </span>
-                        <span className="font-semibold text-slate-900 dark:text-zinc-100 truncate block">
+                        <span className="font-semibold text-primary truncate block">
                           {ipo.priceRange || ipo.issuePrice || "TBA"}
                         </span>
                       </div>
 
                       <div>
-                        <span className="text-[10px] text-slate-500 dark:text-zinc-400 uppercase font-bold block">
+                        <span className="text-[10px] text-secondary uppercase font-bold block">
                           {activeTab === "LISTED" ? "Listing Gain" : "GMP (Est.)"}
                         </span>
                         <span
                           className={`font-bold font-mono truncate block ${hasGmp
                               ? "text-emerald-600 dark:text-emerald-400"
-                              : "text-slate-500 dark:text-zinc-400"
+                              : "text-secondary"
                             }`}
                         >
                           {ipo.gmp || ipo.listingGain || "--"}
@@ -1164,10 +1210,10 @@ export default function IpoDashboard() {
                       </div>
 
                       <div>
-                        <span className="text-[10px] text-slate-500 dark:text-zinc-400 uppercase font-bold block">
+                        <span className="text-[10px] text-secondary uppercase font-bold block">
                           {activeTab === "LISTED" ? "Current LTP" : "Total Subs"}
                         </span>
-                        <span className="font-semibold text-slate-900 dark:text-zinc-100 truncate block">
+                        <span className="font-semibold text-primary truncate block">
                           {ipo.subscription || ipo.subs || ipo.currentLtp || "--"}
                         </span>
                       </div>
@@ -1175,16 +1221,16 @@ export default function IpoDashboard() {
 
                     {/* Secondary Details */}
                     {activeTab === "UPCOMING" && ipo.minAmount && (
-                      <div className="flex items-center justify-between text-[11px] text-slate-600 dark:text-zinc-400 mb-3 px-1">
+                      <div className="flex items-center justify-between text-[11px] text-secondary mb-3 px-1">
                         <span>
                           Min Invest:{" "}
-                          <strong className="text-slate-900 dark:text-white font-mono">
+                          <strong className="text-primary font-mono">
                             ₹{ipo.minAmount.toLocaleString()}
                           </strong>
                         </span>
                         <span>
                           Lot:{" "}
-                          <strong className="text-slate-900 dark:text-white">
+                          <strong className="text-primary">
                             {ipo.minLot || 1} shares
                           </strong>
                         </span>
@@ -1193,14 +1239,14 @@ export default function IpoDashboard() {
                   </div>
 
                   {/* Card Action Controls */}
-                  <div className="pt-3 border-t border-slate-200 dark:border-zinc-800 flex items-center gap-2">
+                  <div className="pt-3 border-t border-default flex items-center gap-2">
                     <Button
                       variant="outline"
                       onClick={() => {
                         setActiveAllotmentTarget({ ipoName: ipo.name });
                         setIsMultiAllotmentOpen(true);
                       }}
-                      className="flex-1 py-1.5 text-xs rounded-xl flex items-center justify-center gap-1 bg-white dark:bg-zinc-900 border-slate-200 dark:border-zinc-800 text-slate-900 dark:text-white hover:border-blue-500 min-h-[38px]"
+                      className="flex-1 py-1.5 text-xs rounded-xl flex items-center justify-center gap-1 bg-surface border-default text-primary hover:border-blue-500 min-h-[38px]"
                     >
                       <i className="las la-poll-h text-sm"></i>
                       <span>Check Allotment</span>
@@ -1224,7 +1270,7 @@ export default function IpoDashboard() {
       {/* === TAB 4: IPO NEWS & BUZZ === */}
       {activeTab === "NEWS" && (
         <div className="space-y-4">
-          <div className="flex items-center justify-between text-xs text-slate-500 dark:text-zinc-400 px-1">
+          <div className="flex items-center justify-between text-xs text-secondary px-1">
             <span>Latest IPO News & Market Updates ({ipoNews.length})</span>
           </div>
 
@@ -1235,20 +1281,20 @@ export default function IpoDashboard() {
                 href={news.link}
                 target="_blank"
                 rel="noreferrer"
-                className="p-4 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 hover:border-blue-500/50 shadow-xs hover:shadow-md transition-all flex flex-col justify-between group"
+                className="p-4 rounded-2xl bg-surface border border-default hover:border-blue-500/50 shadow-xs hover:shadow-md transition-all flex flex-col justify-between group"
               >
                 <div>
-                  <h4 className="text-sm font-bold text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors line-clamp-2 leading-snug">
+                  <h4 className="text-sm font-bold text-primary group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors line-clamp-2 leading-snug">
                     {news.title}
                   </h4>
                   {news.snippet && (
-                    <p className="text-xs text-slate-600 dark:text-zinc-400 mt-1.5 line-clamp-2 leading-relaxed">
+                    <p className="text-xs text-secondary mt-1.5 line-clamp-2 leading-relaxed">
                       {news.snippet}
                     </p>
                   )}
                 </div>
 
-                <div className="flex items-center justify-between mt-4 pt-3 border-t border-slate-200 dark:border-zinc-800 text-[11px] text-slate-400 dark:text-zinc-500">
+                <div className="flex items-center justify-between mt-4 pt-3 border-t border-default text-[11px] text-muted">
                   <span className="font-semibold text-blue-600 dark:text-blue-400 bg-blue-500/10 px-2 py-0.5 rounded-md border border-blue-500/20">
                     {news.source || "Market News"}
                   </span>
@@ -1270,20 +1316,20 @@ export default function IpoDashboard() {
         typeof document !== "undefined" &&
         createPortal(
           <div className="fixed inset-0 z-[999] bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto animate-fade-in">
-            <div className="w-full max-w-lg bg-white dark:bg-zinc-900 border-t sm:border border-slate-200 dark:border-zinc-800 shadow-2xl rounded-t-3xl sm:rounded-2xl flex flex-col max-h-[92vh] sm:max-h-[88vh] overflow-hidden text-slate-900 dark:text-zinc-100">
+            <div className="w-full max-w-lg bg-surface border-t sm:border border-default shadow-2xl rounded-t-3xl sm:rounded-2xl flex flex-col max-h-[92vh] sm:max-h-[88vh] overflow-hidden text-primary">
               {/* Mobile Swipe Handle */}
               <div className="w-12 h-1 bg-slate-300 dark:bg-zinc-700 rounded-full mx-auto sm:hidden mt-2 mb-1 shrink-0"></div>
 
-              <div className="p-4 sm:p-5 border-b border-slate-200 dark:border-zinc-800 flex items-center justify-between bg-slate-50 dark:bg-zinc-900/90 shrink-0">
+              <div className="p-4 sm:p-5 border-b border-default flex items-center justify-between bg-slate-50 dark:bg-zinc-900/90 shrink-0">
                 <div className="flex items-center gap-2.5">
                   <div className="w-9 h-9 rounded-xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-600 dark:text-blue-400 text-lg">
                     <i className={editId ? "las la-edit" : "las la-plus-circle"}></i>
                   </div>
                   <div>
-                    <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                    <h3 className="text-base font-bold text-primary">
                       {editId ? "Edit Application" : "Log IPO Application"}
                     </h3>
-                    <p className="text-xs text-slate-500 dark:text-zinc-400">
+                    <p className="text-xs text-secondary">
                       {editId ? "Update bid, status, or exit P&L" : "Record new IPO bid in your Firebase portfolio"}
                     </p>
                   </div>
@@ -1304,17 +1350,17 @@ export default function IpoDashboard() {
 
               <form
                 onSubmit={handleSaveApplication}
-                className="p-4 sm:p-5 space-y-4 overflow-y-auto flex-1 text-slate-900 dark:text-zinc-100"
+                className="p-4 sm:p-5 space-y-4 overflow-y-auto flex-1 text-primary"
               >
                 {/* 1. Quick Select From Live IPOs (when Adding new) */}
                 {!editId && upcomingIpos.length > 0 && (
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-600 dark:text-zinc-400 uppercase tracking-wider mb-1.5 flex items-center gap-1">
+                    <label className="block text-[11px] font-bold text-secondary uppercase tracking-wider mb-1.5 flex items-center gap-1">
                       <i className="las la-fire text-orange-500"></i>
                       <span>Quick Select Active IPO:</span>
                     </label>
                     <select
-                      className="w-full bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-blue-500 cursor-pointer"
+                      className="w-full bg-base border border-default rounded-xl px-3 py-2 text-xs text-primary focus:outline-none focus:border-blue-500 cursor-pointer"
                       onChange={(e) => {
                         const target = upcomingIpos.find((i) => i.name === e.target.value);
                         if (target) handleOpenAddModal(target);
@@ -1340,7 +1386,7 @@ export default function IpoDashboard() {
                     type="text"
                     required
                     placeholder="e.g. Swiggy Limited"
-                    className="w-full bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:outline-none focus:border-blue-500 transition-colors"
+                    className="w-full bg-base border border-default rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-primary placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:outline-none focus:border-blue-500 transition-colors"
                     value={formData.ipo_name}
                     onChange={(e) =>
                       setFormData({ ...formData, ipo_name: e.target.value })
@@ -1351,7 +1397,7 @@ export default function IpoDashboard() {
                 {/* 2. Quick Select from Saved Family PANs */}
                 {savedPans.length > 0 && (
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-600 dark:text-zinc-400 uppercase tracking-wider mb-1.5 flex items-center gap-1">
+                    <label className="block text-[11px] font-bold text-secondary uppercase tracking-wider mb-1.5 flex items-center gap-1">
                       <i className="las la-id-card text-blue-600"></i>
                       <span>Select Saved Family PAN:</span>
                     </label>
@@ -1369,7 +1415,7 @@ export default function IpoDashboard() {
                           }}
                           className={`px-2.5 py-1 rounded-lg text-xs font-semibold whitespace-nowrap transition-all border ${formData.pan_number === p.pan
                               ? "bg-blue-600 text-white border-blue-600 shadow-xs"
-                              : "bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300 border-slate-200 dark:border-zinc-700 hover:border-slate-300"
+                              : "bg-elevated text-slate-700 dark:text-zinc-300 border-default hover:border-slate-300"
                             }`}
                         >
                           {p.name} ({p.pan})
@@ -1390,7 +1436,7 @@ export default function IpoDashboard() {
                       maxLength={10}
                       required
                       placeholder="e.g. ABCDE1234F"
-                      className="w-full bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl px-3 py-2 text-xs sm:text-sm font-mono uppercase text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:outline-none focus:border-blue-500 transition-colors"
+                      className="w-full bg-base border border-default rounded-xl px-3 py-2 text-xs sm:text-sm font-mono uppercase text-primary placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:outline-none focus:border-blue-500 transition-colors"
                       value={formData.pan_number}
                       onChange={(e) =>
                         setFormData({
@@ -1407,7 +1453,7 @@ export default function IpoDashboard() {
                     <input
                       type="text"
                       placeholder="e.g. Dad, Self, Dhan, Kotak"
-                      className="w-full bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:outline-none focus:border-blue-500 transition-colors"
+                      className="w-full bg-base border border-default rounded-xl px-3 py-2 text-xs sm:text-sm text-primary placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:outline-none focus:border-blue-500 transition-colors"
                       value={formData.applied_account_name}
                       onChange={(e) =>
                         setFormData({
@@ -1428,7 +1474,7 @@ export default function IpoDashboard() {
                     <input
                       type="date"
                       required
-                      className="w-full bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:border-blue-500 transition-colors"
+                      className="w-full bg-base border border-default rounded-xl px-3 py-2 text-xs sm:text-sm text-primary focus:outline-none focus:border-blue-500 transition-colors"
                       value={formData.application_date}
                       onChange={(e) =>
                         setFormData({
@@ -1443,7 +1489,7 @@ export default function IpoDashboard() {
                       Status
                     </label>
                     <select
-                      className="w-full bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:border-blue-500 transition-colors cursor-pointer"
+                      className="w-full bg-base border border-default rounded-xl px-3 py-2 text-xs sm:text-sm text-primary focus:outline-none focus:border-blue-500 transition-colors cursor-pointer"
                       value={formData.status}
                       onChange={(e) =>
                         setFormData({ ...formData, status: e.target.value })
@@ -1466,7 +1512,7 @@ export default function IpoDashboard() {
                       type="number"
                       required
                       min="1"
-                      className="w-full bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:border-blue-500 transition-colors"
+                      className="w-full bg-base border border-default rounded-xl px-3 py-2 text-xs sm:text-sm text-primary focus:outline-none focus:border-blue-500 transition-colors"
                       value={formData.lots_applied}
                       onChange={(e) => {
                         const lots = Number(e.target.value) || 1;
@@ -1483,13 +1529,13 @@ export default function IpoDashboard() {
                   </div>
                   <div>
                     <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300 uppercase tracking-wider mb-1">
-                      Total Investment (₹)
+                      Total Investment (?)
                     </label>
                     <input
                       type="number"
                       required
                       min="0"
-                      className="w-full bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl px-3 py-2 text-xs sm:text-sm font-mono text-slate-900 dark:text-white focus:outline-none focus:border-blue-500 transition-colors"
+                      className="w-full bg-base border border-default rounded-xl px-3 py-2 text-xs sm:text-sm font-mono text-primary focus:outline-none focus:border-blue-500 transition-colors"
                       value={formData.total_amount}
                       onChange={(e) =>
                         setFormData({
@@ -1516,7 +1562,7 @@ export default function IpoDashboard() {
                         <input
                           type="number"
                           min="1"
-                          className="w-full bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-lg px-3 py-1.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-blue-500"
+                          className="w-full bg-base border border-default rounded-lg px-3 py-1.5 text-xs text-primary focus:outline-none focus:border-blue-500"
                           value={formData.lots_allotted || 1}
                           onChange={(e) =>
                             setFormData({
@@ -1528,12 +1574,12 @@ export default function IpoDashboard() {
                       </div>
                       <div>
                         <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300 uppercase tracking-wider mb-1">
-                          Issue / Offer Price (₹)
+                          Issue / Offer Price (?)
                         </label>
                         <input
                           type="number"
                           step="any"
-                          className="w-full bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-lg px-3 py-1.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-blue-500"
+                          className="w-full bg-base border border-default rounded-lg px-3 py-1.5 text-xs text-primary focus:outline-none focus:border-blue-500"
                           value={formData.offer_price}
                           onChange={(e) =>
                             setFormData({
@@ -1557,7 +1603,7 @@ export default function IpoDashboard() {
                       />
                       <label
                         htmlFor="is_sold_app"
-                        className="text-xs font-bold text-slate-900 dark:text-white cursor-pointer"
+                        className="text-xs font-bold text-primary cursor-pointer"
                       >
                         I have already sold this IPO on exchange
                       </label>
@@ -1567,13 +1613,13 @@ export default function IpoDashboard() {
                       <div className="space-y-3 pt-2 border-t border-emerald-500/20">
                         <div className="grid grid-cols-2 gap-3">
                           <div>
-                            <label className="block text-[11px] font-bold text-slate-600 dark:text-zinc-400 uppercase mb-1">
-                              Sell Price (₹)
+                            <label className="block text-[11px] font-bold text-secondary uppercase mb-1">
+                              Sell Price (?)
                             </label>
                             <input
                               type="number"
                               step="any"
-                              className="w-full bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-lg px-3 py-1.5 text-xs text-slate-900 dark:text-white font-mono"
+                              className="w-full bg-base border border-default rounded-lg px-3 py-1.5 text-xs text-primary font-mono"
                               value={formData.sell_price}
                               onChange={(e) =>
                                 setFormData({
@@ -1584,12 +1630,12 @@ export default function IpoDashboard() {
                             />
                           </div>
                           <div>
-                            <label className="block text-[11px] font-bold text-slate-600 dark:text-zinc-400 uppercase mb-1">
+                            <label className="block text-[11px] font-bold text-secondary uppercase mb-1">
                               Sell Date
                             </label>
                             <input
                               type="date"
-                              className="w-full bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-lg px-3 py-1.5 text-xs text-slate-900 dark:text-white"
+                              className="w-full bg-base border border-default rounded-lg px-3 py-1.5 text-xs text-primary"
                               value={formData.sell_date}
                               onChange={(e) =>
                                 setFormData({
@@ -1603,13 +1649,13 @@ export default function IpoDashboard() {
 
                         <div className="grid grid-cols-2 gap-3">
                           <div>
-                            <label className="block text-[11px] font-bold text-slate-600 dark:text-zinc-400 uppercase mb-1">
-                              Taxes & Charges (₹)
+                            <label className="block text-[11px] font-bold text-secondary uppercase mb-1">
+                              Taxes & Charges (?)
                             </label>
                             <input
                               type="number"
                               step="any"
-                              className="w-full bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-lg px-3 py-1.5 text-xs text-slate-900 dark:text-white font-mono"
+                              className="w-full bg-base border border-default rounded-lg px-3 py-1.5 text-xs text-primary font-mono"
                               value={formData.taxes_and_charges}
                               onChange={(e) =>
                                 setFormData({
@@ -1620,11 +1666,11 @@ export default function IpoDashboard() {
                             />
                           </div>
                           <div>
-                            <label className="block text-[11px] font-bold text-slate-600 dark:text-zinc-400 uppercase mb-1">
+                            <label className="block text-[11px] font-bold text-secondary uppercase mb-1">
                               Credit To Account
                             </label>
                             <select
-                              className="w-full bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-lg px-3 py-1.5 text-xs text-slate-900 dark:text-white"
+                              className="w-full bg-base border border-default rounded-lg px-3 py-1.5 text-xs text-primary"
                               value={formData.allotted_account_id}
                               onChange={(e) =>
                                 setFormData({
@@ -1650,7 +1696,7 @@ export default function IpoDashboard() {
                           const net = gross - Number(formData.taxes_and_charges || 0);
                           return (
                             <div className="p-2.5 rounded-lg bg-emerald-500/10 text-center">
-                              <span className="text-[10px] uppercase font-bold text-slate-500 dark:text-zinc-400 block">
+                              <span className="text-[10px] uppercase font-bold text-secondary block">
                                 Realized Net P&L Preview
                               </span>
                               <p className={`text-base font-extrabold font-mono ${net >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600"}`}>
@@ -1684,20 +1730,20 @@ export default function IpoDashboard() {
         typeof document !== "undefined" &&
         createPortal(
           <div className="fixed inset-0 z-[999] bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto animate-fade-in">
-            <div className="w-full max-w-md bg-white dark:bg-zinc-900 border-t sm:border border-slate-200 dark:border-zinc-800 shadow-2xl rounded-t-3xl sm:rounded-2xl flex flex-col max-h-[92vh] sm:max-h-[88vh] overflow-hidden text-slate-900 dark:text-zinc-100">
+            <div className="w-full max-w-md bg-surface border-t sm:border border-default shadow-2xl rounded-t-3xl sm:rounded-2xl flex flex-col max-h-[92vh] sm:max-h-[88vh] overflow-hidden text-primary">
               {/* Mobile Swipe Handle */}
               <div className="w-12 h-1 bg-slate-300 dark:bg-zinc-700 rounded-full mx-auto sm:hidden mt-2 mb-1 shrink-0"></div>
 
-              <div className="p-4 sm:p-5 border-b border-slate-200 dark:border-zinc-800 flex items-center justify-between bg-slate-50 dark:bg-zinc-900/90 shrink-0">
+              <div className="p-4 sm:p-5 border-b border-default flex items-center justify-between bg-slate-50 dark:bg-zinc-900/90 shrink-0">
                 <div className="flex items-center gap-2.5">
                   <div className="w-9 h-9 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-600 dark:text-emerald-400 text-lg">
                     <i className="las la-hand-holding-usd"></i>
                   </div>
                   <div>
-                    <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                    <h3 className="text-base font-bold text-primary">
                       Record Exit & P&L
                     </h3>
-                    <p className="text-xs text-slate-500 dark:text-zinc-400">
+                    <p className="text-xs text-secondary">
                       {sellTargetApp.ipo_name} &bull; {sellTargetApp.applied_account_name || "Self"}
                     </p>
                   </div>
@@ -1725,8 +1771,8 @@ export default function IpoDashboard() {
                   const returnPct = ((net / invested) * 100).toFixed(1);
 
                   return (
-                    <div className="p-3.5 rounded-xl bg-slate-100 dark:bg-zinc-800/80 border border-slate-200 dark:border-zinc-700/80 text-center space-y-1">
-                      <span className="text-[10px] uppercase font-bold text-slate-500 dark:text-zinc-400">
+                    <div className="p-3.5 rounded-xl bg-elevated border border-default text-center space-y-1">
+                      <span className="text-[10px] uppercase font-bold text-secondary">
                         Estimated Realized Return
                       </span>
                       <p
@@ -1738,7 +1784,7 @@ export default function IpoDashboard() {
                         {net >= 0 ? "+" : ""}₹{net.toLocaleString()}{" "}
                         <span className="text-xs font-semibold">({returnPct}%)</span>
                       </p>
-                      <p className="text-[11px] text-slate-500 dark:text-zinc-400">
+                      <p className="text-[11px] text-secondary">
                         {shares} shares &bull; Issue Price ₹{offerPrice} &rarr; Sell Price ₹{sellPrice}
                       </p>
                     </div>
@@ -1748,13 +1794,13 @@ export default function IpoDashboard() {
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300 uppercase tracking-wider mb-1">
-                      Sell Price per Share (₹)
+                      Sell Price per Share (?)
                     </label>
                     <input
                       type="number"
                       step="any"
                       required
-                      className="w-full bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl px-3 py-2 text-xs sm:text-sm font-mono text-slate-900 dark:text-white focus:outline-none focus:border-blue-500"
+                      className="w-full bg-base border border-default rounded-xl px-3 py-2 text-xs sm:text-sm font-mono text-primary focus:outline-none focus:border-blue-500"
                       value={sellFormData.sell_price}
                       onChange={(e) =>
                         setSellFormData({
@@ -1772,7 +1818,7 @@ export default function IpoDashboard() {
                     <input
                       type="date"
                       required
-                      className="w-full bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:border-blue-500"
+                      className="w-full bg-base border border-default rounded-xl px-3 py-2 text-xs sm:text-sm text-primary focus:outline-none focus:border-blue-500"
                       value={sellFormData.sell_date}
                       onChange={(e) =>
                         setSellFormData({
@@ -1787,13 +1833,13 @@ export default function IpoDashboard() {
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300 uppercase tracking-wider mb-1">
-                      Brokerage & Taxes (₹)
+                      Brokerage & Taxes (?)
                     </label>
                     <input
                       type="number"
                       step="any"
                       min="0"
-                      className="w-full bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl px-3 py-2 text-xs sm:text-sm font-mono text-slate-900 dark:text-white focus:outline-none focus:border-blue-500"
+                      className="w-full bg-base border border-default rounded-xl px-3 py-2 text-xs sm:text-sm font-mono text-primary focus:outline-none focus:border-blue-500"
                       value={sellFormData.taxes_and_charges}
                       onChange={(e) =>
                         setSellFormData({
@@ -1809,7 +1855,7 @@ export default function IpoDashboard() {
                       Credit to Trading Account
                     </label>
                     <select
-                      className="w-full bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:border-blue-500 cursor-pointer"
+                      className="w-full bg-base border border-default rounded-xl px-3 py-2 text-xs sm:text-sm text-primary focus:outline-none focus:border-blue-500 cursor-pointer"
                       value={sellFormData.account_id}
                       onChange={(e) =>
                         setSellFormData({
@@ -1867,7 +1913,7 @@ export default function IpoDashboard() {
       />
 
       {/* 8. MOBILE QUICK FLOATING ACTION BAR (PWA / Mobile Native Feel) */}
-      <div className="sm:hidden fixed bottom-3 left-3 right-3 z-40 flex items-center gap-2 p-1.5 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md border border-slate-200 dark:border-zinc-800 rounded-2xl shadow-xl">
+      <div className="sm:hidden fixed bottom-3 left-3 right-3 z-40 flex items-center gap-2 p-1.5 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md border border-default rounded-2xl shadow-xl">
         <button
           onClick={() => {
             setActiveAllotmentTarget(null);
@@ -1881,7 +1927,7 @@ export default function IpoDashboard() {
 
         <button
           onClick={() => handleOpenAddModal()}
-          className="py-2.5 px-4 bg-slate-100 dark:bg-zinc-800 text-slate-900 dark:text-white font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 border border-slate-200 dark:border-zinc-700 hover:bg-white dark:hover:bg-zinc-900"
+          className="py-2.5 px-4 bg-elevated text-primary font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 border border-default hover:bg-white dark:hover:bg-zinc-900"
         >
           <i className="las la-plus text-base"></i>
           <span>Log Bid</span>

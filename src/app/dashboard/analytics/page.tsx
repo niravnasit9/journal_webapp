@@ -737,12 +737,29 @@ export default function AnalyticsOverview() {
 
                 <div className="h-[280px] sm:h-[340px] w-full">
                   <ResponsiveContainer width="100%" height="100%">
-                    {chartMode === "equity" ? (
+                    {chartMode === "equity" ? (() => {
+                      const vals = analytics.equityPoints.map((p) => p.equity);
+                      const dMax = vals.length > 0 ? Math.max(...vals) : startingBalance;
+                      const dMin = vals.length > 0 ? Math.min(...vals) : startingBalance;
+                      const eqSplitOffset =
+                        dMax <= startingBalance
+                          ? 0
+                          : dMin >= startingBalance
+                          ? 1
+                          : (dMax - startingBalance) / (dMax - dMin);
+
+                      return (
                       <AreaChart data={analytics.equityPoints}>
                         <defs>
+                          <linearGradient id="eqSplitStroke" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset={eqSplitOffset} stopColor="#10b981" stopOpacity={1} />
+                            <stop offset={eqSplitOffset} stopColor="#f43f5e" stopOpacity={1} />
+                          </linearGradient>
                           <linearGradient id="eqFill" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="5%" stopColor="#2563eb" stopOpacity={0.25} />
-                            <stop offset="95%" stopColor="#2563eb" stopOpacity={0} />
+                            <stop offset="0%" stopColor="#10b981" stopOpacity={0.28} />
+                            <stop offset={eqSplitOffset} stopColor="#10b981" stopOpacity={0.04} />
+                            <stop offset={eqSplitOffset} stopColor="#f43f5e" stopOpacity={0.04} />
+                            <stop offset="100%" stopColor="#f43f5e" stopOpacity={0.28} />
                           </linearGradient>
                         </defs>
                         <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.15)" />
@@ -793,13 +810,14 @@ export default function AnalyticsOverview() {
                         <Area
                           type="monotone"
                           dataKey="equity"
-                          stroke="#2563eb"
-                          strokeWidth={2}
+                          stroke="url(#eqSplitStroke)"
+                          strokeWidth={2.5}
                           fill="url(#eqFill)"
-                          activeDot={{ r: 5, fill: "#2563eb", stroke: "#ffffff", strokeWidth: 2 }}
+                          activeDot={{ r: 5, fill: "#10b981", stroke: "#ffffff", strokeWidth: 2 }}
                         />
                       </AreaChart>
-                    ) : (
+                      );
+                    })() : (
                       <BarChart data={analytics.dailySeries}>
                         <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.15)" />
                         <XAxis dataKey="date" tick={{ fontSize: 11, fill: "#94a3b8" }} minTickGap={20} />

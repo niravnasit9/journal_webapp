@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useState, useEffect } from "react";
 import { collection, query, getDocs, deleteDoc, doc, where, updateDoc } from "firebase/firestore";
@@ -161,7 +161,7 @@ export default function AdminUsersPage() {
       case 'starter':
         return <span className="bg-blue-500/10 text-blue-400 border border-blue-500/20 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-widest">Starter</span>;
       default:
-        return <span className="bg-neutral-800 text-neutral-300 border border-strong px-3 py-1 rounded-full text-xs font-bold uppercase tracking-widest">Free</span>;
+        return <span className="bg-elevated text-neutral-300 border border-strong px-3 py-1 rounded-full text-xs font-bold uppercase tracking-widest">Free</span>;
     }
   };
 
@@ -307,7 +307,7 @@ export default function AdminUsersPage() {
                       className={`p-3 rounded-xl border cursor-pointer transition-all flex flex-col items-center justify-center gap-1 ${
                         selectedTier === plan.id 
                           ? 'border-blue-500 bg-blue-500/10 shadow-sm' 
-                          : 'border-default bg-elevated hover:bg-neutral-800/50'
+                          : 'border-default bg-elevated hover:bg-elevated/50'
                       }`}
                     >
                       <span className={`text-sm font-bold uppercase tracking-widest ${selectedTier === plan.id ? 'text-blue-400' : 'text-secondary'}`}>

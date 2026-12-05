@@ -126,7 +126,7 @@ export default function AdminTicketDetailPage() {
           <Link href="/admin/support" className="text-sm font-bold text-secondary hover:text-gray-900 dark:hover:text-primary transition-colors mb-2 inline-flex items-center gap-1">
             <i className="las la-arrow-left"></i> Back to Tickets
           </Link>
-          <h1 className="text-2xl font-black text-gray-900 dark:text-primary tracking-tight flex items-center gap-3 mt-1">
+          <h1 className="text-2xl font-black text-primary tracking-tight flex items-center gap-3 mt-1">
             {ticket.subject}
             <span className={`px-2.5 py-1 rounded-md text-[10px] font-black uppercase tracking-wider ${
               ticket.status === 'open' 
@@ -137,11 +137,11 @@ export default function AdminTicketDetailPage() {
             </span>
           </h1>
           <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 mt-2">
-            <p className="text-xs text-muted dark:text-slate-400 font-medium font-mono">
+            <p className="text-xs text-secondary font-medium font-mono">
               Ticket: #{ticket.id}
             </p>
             <span className="hidden sm:inline text-gray-300 dark:text-slate-600">•</span>
-            <p className="text-xs text-muted dark:text-slate-400 font-medium font-mono flex items-center gap-1">
+            <p className="text-xs text-secondary font-medium font-mono flex items-center gap-1">
               <i className="las la-user"></i> {ticket.user_email}
             </p>
           </div>
@@ -151,7 +151,7 @@ export default function AdminTicketDetailPage() {
           <button 
             onClick={confirmClose}
             disabled={isClosing}
-            className="px-4 py-2 bg-gray-100 hover:bg-gray-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-gray-900 dark:text-primary text-sm font-bold rounded-lg transition-colors flex items-center gap-2 shrink-0"
+            className="px-4 py-2 bg-gray-100 hover:bg-gray-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-primary text-sm font-bold rounded-lg transition-colors flex items-center gap-2 shrink-0"
           >
             {isClosing ? <LoadingSpinner className="w-4 h-4 border-[2px]" /> : <i className="las la-lock text-lg"></i>}
             Close Ticket
@@ -160,7 +160,7 @@ export default function AdminTicketDetailPage() {
       </div>
 
       {/* Messages */}
-      <div className="bg-white dark:bg-[#111318] rounded-2xl border border-gray-200 dark:border-slate-800 shadow-lg dark:shadow-xl overflow-hidden transition-colors duration-300 flex flex-col h-[65vh] min-h-[500px]">
+      <div className="bg-surface rounded-2xl border border-gray-200 dark:border-slate-800 shadow-lg dark:shadow-xl overflow-hidden transition-colors duration-300 flex flex-col h-[65vh] min-h-[500px]">
         <div className="flex-1 p-6 space-y-6 overflow-y-auto custom-scrollbar bg-gray-50 dark:bg-[#0a0f1c]/50">
           {messages.map((msg, index) => {
             const isMe = msg.sender_role === "admin";
@@ -172,10 +172,10 @@ export default function AdminTicketDetailPage() {
                     : 'bg-white dark:bg-[#16181d] border border-gray-200 dark:border-slate-700 text-gray-900 dark:text-white rounded-bl-none shadow-sm'
                 }`}>
                   <div className="flex items-center justify-between gap-4 mb-2">
-                    <span className={`text-xs font-bold ${isMe ? 'text-indigo-100' : 'text-muted dark:text-slate-400'}`}>
+                    <span className={`text-xs font-bold ${isMe ? 'text-indigo-100' : 'text-secondary'}`}>
                       {isMe ? 'Admin (You)' : 'User'}
                     </span>
-                    <span className={`text-[10px] ${isMe ? 'text-indigo-200' : 'text-secondary dark:text-slate-500'}`}>
+                    <span className={`text-[10px] ${isMe ? 'text-indigo-200' : 'text-muted'}`}>
                       {msg.created_at ? new Date(msg.created_at.toMillis()).toLocaleString() : 'Just now'}
                     </span>
                   </div>
@@ -189,7 +189,7 @@ export default function AdminTicketDetailPage() {
 
         {/* Reply Box */}
         {ticket.status === "open" ? (
-          <form onSubmit={handleReply} className="p-4 bg-white dark:bg-[#111318] border-t border-gray-200 dark:border-slate-800">
+          <form onSubmit={handleReply} className="p-4 bg-surface border-t border-gray-200 dark:border-slate-800">
             <div className="relative">
               <textarea
                 value={replyText}
@@ -212,8 +212,8 @@ export default function AdminTicketDetailPage() {
           </form>
         ) : (
           <div className="p-6 bg-gray-50 dark:bg-[#0f1115] border-t border-gray-200 dark:border-slate-800 text-center">
-            <i className="las la-lock text-3xl text-secondary dark:text-slate-500 mb-2"></i>
-            <p className="text-sm font-bold text-muted dark:text-slate-400">This ticket has been closed.</p>
+            <i className="las la-lock text-3xl text-muted mb-2"></i>
+            <p className="text-sm font-bold text-secondary">This ticket has been closed.</p>
           </div>
         )}
       </div>

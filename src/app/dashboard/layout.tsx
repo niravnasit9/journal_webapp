@@ -229,7 +229,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
       {/* Sidebar (Desktop & Mobile Drawer) */}
       <aside 
-        className={`fixed md:sticky top-0 left-0 z-50 h-screen w-[280px] bg-surface border-r border-subtle transition-transform duration-300 ease-in-out flex flex-col shadow-2xl md:shadow-none animate-slide-in-left ${
+        className={`fixed md:sticky top-0 left-0 z-50 h-[100dvh] w-[280px] bg-surface border-r border-subtle transition-transform duration-300 ease-in-out flex flex-col shadow-2xl md:shadow-none animate-slide-in-left ${
           isMobileMenuOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"
         }`}
       >
@@ -405,6 +405,15 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           </Link>
           <div className="flex items-center gap-2">
             <ThemeToggle variant="icon" />
+            <button
+              type="button"
+              onClick={handleLogout}
+              title="Sign Out"
+              aria-label="Sign Out"
+              className="w-9 h-9 flex items-center justify-center rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400 hover:bg-rose-500/20 transition-colors cursor-pointer"
+            >
+              <i className="las la-sign-out-alt text-lg"></i>
+            </button>
             <button 
               onClick={() => setIsMobileMenuOpen(true)}
               className="text-secondary p-2 -mr-2 hover:text-primary"

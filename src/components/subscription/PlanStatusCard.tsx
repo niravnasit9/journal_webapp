@@ -1,64 +1,56 @@
 "use client";
 
+import Link from "next/link";
 import { useAuth } from "@/lib/firebase/authContext";
 import { useSubscriptionExpiry } from "@/hooks/useSubscriptionExpiry";
+import { PRICING_PLANS, Tier } from "@/lib/pricingConfig";
+import { Button } from "@/components/ui/Button";
 
 export const PlanStatusCard = () => {
-  const { userDoc } = useAuth();
-  const { totalDurationDays, daysRemaining, elapsedPercentage, isExpired, isLifetime } = useSubscriptionExpiry(userDoc);
+  const { userDoc, tier: authTier } = useAuth();
+  const { daysRemaining, isExpired, isLifetime } = useSubscriptionExpiry(userDoc);
 
-  if (!userDoc || !userDoc.subscription_tier || userDoc.subscription_tier === 'free') {
-    return null;
-  }
+  const rawTier = (userDoc?.subscription_tier || authTier || "free").toLowerCase();
+  const activeTier: Tier =
+    rawTier === "starter" || rawTier === "pro" || rawTier === "elite" ? rawTier : "free";
 
-  const planName = userDoc.subscription_tier.charAt(0).toUpperCase() + userDoc.subscription_tier.slice(1);
-  const expiresAt = userDoc.plan_expires_at ? new Date(userDoc.plan_expires_at).toLocaleDateString() : "Never";
+  const plan = PRICING_PLANS[activeTier] || PRICING_PLANS.free;
+
+  const statusText =
+    activeTier === "free"
+      ? "Free tier"
+      : isLifetime
+      ? "Lifetime access"
+      : isExpired
+      ? "Plan expired"
+      : `${daysRemaining} days remaining`;
 
   return (
-    <div className="premium-card p-4 mb-6 border-blue-900/30 bg-blue-950/10 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+    <div className="rounded-xl bg-surface border border-default px-4 py-3 flex flex-wrap items-center justify-between gap-3">
       <div className="flex items-center gap-3">
-        <div className="w-10 h-10 bg-blue-500/10 border border-blue-500/20 rounded-xl flex items-center justify-center text-blue-400">
-          <i className="las la-gem text-xl"></i>
+        <div className="w-8 h-8 rounded-lg bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-600 dark:text-blue-400 shrink-0">
+          <i className={`las ${activeTier === "free" ? "la-layer-group" : "la-gem"} text-base`} />
         </div>
-        <div>
-          <h3 className="text-sm font-bold text-primary tracking-tight">Active Plan</h3>
-          <span className="text-[10px] text-secondary font-medium">
-            {isLifetime ? 'One-time purchase' : 'Subscription billing'}
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <span className="font-bold text-primary">{plan.name} Plan</span>
+          <span className="text-xs text-muted">·</span>
+          <span
+            className={`text-xs font-medium ${
+              isExpired && activeTier !== "free"
+                ? "text-rose-600 dark:text-rose-400"
+                : "text-secondary"
+            }`}
+          >
+            {statusText}
           </span>
         </div>
       </div>
 
-      <div className="flex items-center gap-4 w-full md:w-auto">
-        <div className="bg-blue-500/20 text-blue-400 text-xs font-bold px-3 py-1 rounded-md uppercase tracking-widest border border-blue-500/30 whitespace-nowrap">
-          {planName}
-        </div>
-        
-        <div className="hidden sm:block w-px h-8 bg-neutral-800"></div>
-
-        {isLifetime ? (
-          <div className="text-emerald-400 font-bold text-sm tracking-wide whitespace-nowrap flex items-center gap-2">
-            <i className="las la-infinity text-xl"></i> Lifetime Access
-          </div>
-        ) : (
-          <div className="flex-1 md:w-48 space-y-1">
-            <div className="flex justify-between text-xs mb-1">
-              <span className="text-secondary">Duration</span>
-              <span className={isExpired ? "text-red-400 font-bold" : "text-white font-bold"}>
-                {isExpired ? "Expired" : `${daysRemaining} Days Left`}
-              </span>
-            </div>
-            <div className="h-1.5 w-full bg-neutral-800 rounded-full overflow-hidden border border-strong/50">
-              <div 
-                className={`h-full transition-all duration-1000 ${isExpired ? 'bg-red-500' : 'bg-blue-500'}`}
-                style={{ width: `${Math.min(100, elapsedPercentage)}%` }}
-              />
-            </div>
-            <p className="text-[10px] text-muted pt-1 text-right">
-              Expires: {expiresAt}
-            </p>
-          </div>
-        )}
-      </div>
+      <Link href="/pricing">
+        <Button variant="outline" size="sm" className="text-xs font-semibold">
+          {activeTier === "elite" ? "View Plans" : "Upgrade"}
+        </Button>
+      </Link>
     </div>
   );
 };

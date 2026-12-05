@@ -1,14 +1,14 @@
-﻿"use client";
+"use client";
 
-import { useState, useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { useState, useEffect, useMemo } from "react";
+import Link from "next/link";
 import { useAuth } from "@/lib/firebase/authContext";
-import { useTierTheme } from "@/hooks/useTierTheme";
 import { useTierAccess } from "@/hooks/useTierAccess";
 import { db } from "@/lib/firebase/config";
 import { collection, query, where, getDocs, doc, setDoc, deleteDoc } from "firebase/firestore";
 import { StrategyDoc } from "@/lib/firebase/schema";
 import LoadingSpinner from "@/components/ui/LoadingSpinner";
+import { Button } from "@/components/ui/Button";
 import toast from "react-hot-toast";
 import { DEMO_STRATEGIES } from "@/lib/adminDemoData";
 import { useDemo } from "@/lib/demoContext";
@@ -16,22 +16,22 @@ import { useDemo } from "@/lib/demoContext";
 export default function StrategiesPage() {
   const { user, role } = useAuth();
   const { isDemoMode } = useDemo();
-  const router = useRouter();
-  const theme = useTierTheme();
   const { maxStrategies, hasReachedLimit } = useTierAccess();
-  
+
   const [strategies, setStrategies] = useState<StrategyDoc[]>([]);
   const [loading, setLoading] = useState(true);
-  
+  const [searchQuery, setSearchQuery] = useState("");
+  const [visibilityFilter, setVisibilityFilter] = useState<"ALL" | "PUBLIC" | "PRIVATE">("ALL");
+
   // Modal state
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [currentStrategyId, setCurrentStrategyId] = useState("");
-  
+
   // Share Modal state
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
   const [strategyToShare, setStrategyToShare] = useState<StrategyDoc | null>(null);
-  
+
   // Form state
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
@@ -59,8 +59,10 @@ export default function StrategiesPage() {
 
       const q = query(collection(db, "strategies"), where("owner_uid", "==", user.uid));
       const snap = await getDocs(q);
-      const docs = snap.docs.map(d => ({ ...d.data(), id: d.id } as StrategyDoc));
-      docs.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+      const docs = snap.docs.map((d) => ({ ...d.data(), id: d.id } as StrategyDoc));
+      docs.sort(
+        (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+      );
       setStrategies(docs);
     } catch (error) {
       console.error("Failed to fetch strategies", error);
@@ -69,6 +71,22 @@ export default function StrategiesPage() {
       setLoading(false);
     }
   };
+
+  const filteredStrategies = useMemo(() => {
+    return strategies.filter((s) => {
+      if (visibilityFilter === "PUBLIC" && !s.is_public) return false;
+      if (visibilityFilter === "PRIVATE" && s.is_public) return false;
+      if (searchQuery) {
+        const q = searchQuery.toLowerCase();
+        const matchName = s.name.toLowerCase().includes(q);
+        const matchDesc = (s.description || "").toLowerCase().includes(q);
+        if (!matchName && !matchDesc) return false;
+      }
+      return true;
+    });
+  }, [strategies, visibilityFilter, searchQuery]);
+
+  const limitReached = hasReachedLimit(strategies.length, "maxStrategies");
 
   const openCreateModal = () => {
     setIsEditing(false);
@@ -105,13 +123,13 @@ export default function StrategiesPage() {
       reader.onloadend = async () => {
         try {
           const base64data = reader.result;
-          const response = await fetch('/api/upload', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ image: base64data })
+          const response = await fetch("/api/upload", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ image: base64data }),
           });
           const data = await response.json();
-          
+
           if (response.ok && data.url) {
             setImageUrl(data.url);
             toast.success("Image uploaded!");
@@ -144,7 +162,7 @@ export default function StrategiesPage() {
 
   const handleRemoveRule = (index: number) => {
     const newRules = rules.filter((_, i) => i !== index);
-    if (newRules.length === 0) newRules.push(""); // always keep at least one input
+    if (newRules.length === 0) newRules.push("");
     setRules(newRules);
   };
 
@@ -155,14 +173,11 @@ export default function StrategiesPage() {
 
     try {
       setIsSaving(true);
-      const cleanedRules = rules.filter(r => r.trim() !== "");
-      
-      let docRef;
-      if (isEditing) {
-        docRef = doc(db, "strategies", currentStrategyId);
-      } else {
-        docRef = doc(collection(db, "strategies"));
-      }
+      const cleanedRules = rules.filter((r) => r.trim() !== "");
+
+      const docRef = isEditing
+        ? doc(db, "strategies", currentStrategyId)
+        : doc(collection(db, "strategies"));
 
       const strategyData = {
         id: docRef.id,
@@ -175,11 +190,11 @@ export default function StrategiesPage() {
         rules: cleanedRules,
         image_url: imageUrl,
         updated_at: new Date().toISOString(),
-        ...(isEditing ? {} : { created_at: new Date().toISOString() })
+        ...(isEditing ? {} : { created_at: new Date().toISOString() }),
       };
 
       await setDoc(docRef, strategyData, { merge: true });
-      toast.success(`Strategy ${isEditing ? 'updated' : 'created'} successfully!`);
+      toast.success(`Strategy ${isEditing ? "updated" : "created"} successfully!`);
       setIsModalOpen(false);
       fetchStrategies();
     } catch (error) {
@@ -190,8 +205,8 @@ export default function StrategiesPage() {
     }
   };
 
-  const handleDelete = async (id: string, name: string) => {
-    if (!confirm(`Are you sure you want to delete "${name}"?`)) return;
+  const handleDelete = async (id: string, stratName: string) => {
+    if (!confirm(`Are you sure you want to delete "${stratName}"?`)) return;
     try {
       await deleteDoc(doc(db, "strategies", id));
       toast.success("Strategy deleted.");
@@ -211,11 +226,19 @@ export default function StrategiesPage() {
     if (!strategyToShare) return;
     try {
       const newStatus = !strategyToShare.is_public;
-      await setDoc(doc(db, "strategies", strategyToShare.id), { is_public: newStatus }, { merge: true });
-      
+      await setDoc(
+        doc(db, "strategies", strategyToShare.id),
+        { is_public: newStatus },
+        { merge: true }
+      );
+
       setStrategyToShare({ ...strategyToShare, is_public: newStatus });
-      setStrategies(strategies.map(s => s.id === strategyToShare.id ? { ...s, is_public: newStatus } : s));
-      
+      setStrategies(
+        strategies.map((s) =>
+          s.id === strategyToShare.id ? { ...s, is_public: newStatus } : s
+        )
+      );
+
       toast.success(newStatus ? "Strategy is now public!" : "Strategy is now private.");
     } catch (error) {
       console.error("Error toggling public status", error);
@@ -231,176 +254,226 @@ export default function StrategiesPage() {
   };
 
   return (
-    <div className="space-y-8 animate-in fade-in duration-700 max-w-7xl mx-auto font-sans pb-24 px-4 sm:px-6 lg:px-8 pt-8">
-      
-      {/* Header */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-6 bg-white dark:bg-[#111318] p-8 md:p-10 rounded-[2rem] shadow-sm border border-gray-100 dark:border-white/5 relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-64 h-64 bg-yellow-400/10 rounded-full blur-[80px] -translate-y-1/2 translate-x-1/3 pointer-events-none"></div>
-        
-        <div className="relative z-10">
-          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-yellow-50 dark:bg-yellow-500/10 text-yellow-600 dark:text-yellow-500 text-xs font-black uppercase tracking-widest mb-4">
-            <i className="las la-book"></i> Playbooks
-          </div>
-          <h1 className="text-3xl md:text-4xl font-black text-gray-900 dark:text-primary tracking-tighter mb-2">
-            My Strategies
-          </h1>
-          <p className="text-muted dark:text-slate-400 font-medium">
-            Document your edge, define strict rules, and build unbreakable discipline.
-          </p>
-        </div>
-        
-        <div className="flex flex-col items-end gap-2 relative z-10">
-          <button 
-            onClick={openCreateModal}
-            disabled={hasReachedLimit(strategies.length, 'maxStrategies')}
-            className={`${theme.buttonPrimary} disabled:opacity-50 disabled:cursor-not-allowed group relative`}
-          >
-            <i className="las la-plus text-lg"></i>
-            Create Strategy
-            {hasReachedLimit(strategies.length, 'maxStrategies') && (
-              <div className="absolute hidden group-hover:block bottom-full mb-2 right-0 w-64 bg-slate-900 text-primary text-xs p-3 rounded-lg shadow-xl z-50">
-                You have reached your plan limit of {maxStrategies} strategies. Upgrade to Pro for unlimited strategies!
+    <div className="space-y-6 max-w-7xl mx-auto font-sans pb-16 animate-in fade-in">
+      {/* Cockpit Hero Card */}
+      <div className="rounded-2xl bg-surface border border-default overflow-hidden shadow-sm">
+        <div className="h-1 w-full bg-blue-600" />
+        <div className="p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="flex items-start gap-4">
+            <div className="w-12 h-12 rounded-2xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center shrink-0 text-blue-600 dark:text-blue-400">
+              <i className="las la-chess-knight text-2xl" />
+            </div>
+            <div>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-primary">
+                  Strategies &amp; Playbooks
+                </h1>
+                <span className="text-[11px] font-mono font-semibold px-2.5 py-0.5 rounded-full bg-elevated border border-subtle text-secondary">
+                  {strategies.length}
+                  {maxStrategies === Infinity ? " / ∞" : ` / ${maxStrategies}`} used
+                </span>
               </div>
+              <p className="text-xs sm:text-sm text-secondary mt-1 max-w-2xl">
+                Document your setups, define strict entry checklists, and share playbooks publicly or keep them private.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            {limitReached ? (
+              <Link href="/pricing">
+                <Button variant="primary" size="sm" className="font-semibold">
+                  <i className="las la-lock mr-1.5" />
+                  Upgrade for More ({maxStrategies}/{maxStrategies})
+                </Button>
+              </Link>
+            ) : (
+              <Button
+                onClick={openCreateModal}
+                variant="primary"
+                size="sm"
+                className="font-semibold"
+                leftIcon={<i className="las la-plus text-base" />}
+              >
+                Create Strategy
+              </Button>
             )}
-          </button>
-          
-          {hasReachedLimit(strategies.length, 'maxStrategies') && (
-            <p className="text-xs text-amber-500 font-bold flex items-center gap-1">
-              <i className="las la-lock"></i> Plan limit reached ({maxStrategies}/{maxStrategies})
-            </p>
-          )}
+          </div>
         </div>
       </div>
 
-      {/* Main Grid */}
+      {/* Filter & Search Bar */}
+      {strategies.length > 0 && (
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-surface border border-default rounded-2xl p-4">
+          <div className="relative flex-1 sm:max-w-xs">
+            <i className="las la-search absolute left-3 top-1/2 -translate-y-1/2 text-muted text-sm" />
+            <input
+              type="text"
+              placeholder="Search playbooks..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full bg-base border border-default rounded-xl pl-8 pr-3 py-2 text-xs text-primary placeholder:text-muted focus:outline-none focus:border-blue-500"
+            />
+          </div>
+
+          <div className="flex rounded-xl border border-default overflow-hidden text-xs font-semibold bg-base self-start sm:self-auto">
+            {(["ALL", "PUBLIC", "PRIVATE"] as const).map((v) => (
+              <button
+                key={v}
+                type="button"
+                onClick={() => setVisibilityFilter(v)}
+                className={`px-3.5 py-1.5 transition-colors cursor-pointer ${
+                  visibilityFilter === v
+                    ? "bg-blue-600 text-white"
+                    : "text-secondary hover:text-primary"
+                }`}
+              >
+                {v === "ALL" ? "All" : v === "PUBLIC" ? "Public" : "Private"}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Main Content */}
       {loading ? (
-        <div className="flex flex-col justify-center items-center py-32">
-          <LoadingSpinner className="w-12 h-12 border-[3px]" />
-          <p className="mt-4 text-secondary dark:text-slate-500 font-bold uppercase tracking-widest text-sm animate-pulse">Loading Playbooks</p>
+        <div className="flex flex-col justify-center items-center py-24">
+          <LoadingSpinner className="w-10 h-10 border-[3px]" />
+          <p className="mt-3 text-secondary text-xs font-semibold uppercase tracking-wider">
+            Loading playbooks...
+          </p>
         </div>
       ) : strategies.length === 0 ? (
-        <div className="bg-white/50 dark:bg-[#111318]/50 backdrop-blur-xl border-2 border-dashed border-gray-200 dark:border-slate-800 rounded-[2rem] sm:rounded-[3rem] p-8 sm:p-12 md:p-20 text-center shadow-lg transition-all hover:bg-white dark:hover:bg-[#111318]">
-          <div className="w-24 h-24 bg-gradient-to-tr from-yellow-100 to-yellow-50 dark:from-yellow-500/20 dark:to-yellow-500/5 rounded-[2rem] flex items-center justify-center mx-auto mb-8 shadow-inner rotate-3">
-            <i className="las la-chess-knight text-5xl text-yellow-500"></i>
+        <div className="rounded-2xl bg-surface border border-dashed border-default p-12 sm:p-16 text-center">
+          <div className="w-16 h-16 bg-blue-500/10 border border-blue-500/20 rounded-2xl flex items-center justify-center mx-auto mb-5 text-blue-600 dark:text-blue-400">
+            <i className="las la-chess-knight text-3xl" />
           </div>
-          <h2 className="text-2xl md:text-3xl font-black text-gray-900 dark:text-primary tracking-tighter mb-4">No Strategies Yet</h2>
-          <p className="text-muted dark:text-slate-400 max-w-lg mx-auto mb-10 font-medium text-lg">
-            A trader without a strategy is just a gambler. Build your first playbook to define your edge in the market.
+          <h2 className="text-xl font-bold text-primary mb-2">No Strategies Yet</h2>
+          <p className="text-secondary text-sm max-w-md mx-auto mb-6">
+            Define your first trading playbook with strict entry rules and checklist criteria.
           </p>
-          <button 
-            onClick={openCreateModal}
-            className={theme.buttonPrimary}
-          >
+          <Button onClick={openCreateModal} variant="primary">
             Draft Your First Strategy
-          </button>
+          </Button>
+        </div>
+      ) : filteredStrategies.length === 0 ? (
+        <div className="rounded-2xl bg-surface border border-dashed border-default p-12 text-center">
+          <p className="text-sm font-bold text-primary mb-1">No matching playbooks</p>
+          <p className="text-xs text-secondary">Try clearing your search or filter.</p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-8">
-          {strategies.map(strategy => (
-            <div key={strategy.id} className={`${theme.card} group flex flex-col h-full relative`}>
-              
-              {/* Card Image Header */}
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+          {filteredStrategies.map((strategy) => (
+            <div
+              key={strategy.id}
+              className="rounded-2xl bg-surface border border-default overflow-hidden shadow-sm hover:border-blue-500/40 transition-colors flex flex-col h-full"
+            >
+              {/* Cover or Clean Header Strip */}
               {strategy.image_url ? (
-                <div className="w-full h-48 relative overflow-hidden shrink-0">
-                  <img src={strategy.image_url} alt={strategy.name} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700 ease-in-out" />
-                  <div className="absolute inset-0 bg-gradient-to-t from-white dark:from-[#111318] via-transparent to-black/20"></div>
-                  
-                  {/* Status Badge overlay on image */}
-                  <div className="absolute top-6 left-6">
-                    {strategy.is_public ? (
-                      <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/20 backdrop-blur-md border border-emerald-500/30 text-emerald-50 text-[10px] font-black uppercase tracking-widest shadow-sm">
-                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-                        Public
-                      </div>
-                    ) : (
-                      <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-black/40 backdrop-blur-md border border-white/10 text-primary text-[10px] font-black uppercase tracking-widest shadow-sm">
-                        <i className="las la-lock"></i>
-                        Private
-                      </div>
-                    )}
+                <div className="w-full h-40 relative overflow-hidden shrink-0 border-b border-subtle">
+                  <img
+                    src={strategy.image_url}
+                    alt={strategy.name}
+                    className="w-full h-full object-cover"
+                  />
+                  <div className="absolute top-3 left-3">
+                    <span
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider border backdrop-blur-sm ${
+                        strategy.is_public
+                          ? "bg-emerald-500/90 text-white border-emerald-400/50"
+                          : "bg-surface/90 text-primary border-default"
+                      }`}
+                    >
+                      <i className={`las ${strategy.is_public ? "la-globe" : "la-lock"}`} />
+                      {strategy.is_public ? "Public" : "Private"}
+                    </span>
                   </div>
                 </div>
               ) : (
-                <div className="w-full h-32 bg-gradient-to-br from-gray-50 to-gray-100 dark:from-white/5 dark:to-transparent relative overflow-hidden shrink-0">
-                  <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')] opacity-10"></div>
-                  
-                  <div className="absolute top-6 left-6 z-10">
-                    {strategy.is_public ? (
-                      <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-[10px] font-black uppercase tracking-widest shadow-sm">
-                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                        Public
-                      </div>
-                    ) : (
-                      <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gray-100 dark:bg-white/5 border border-gray-200 dark:border-white/10 text-muted dark:text-slate-400 text-[10px] font-black uppercase tracking-widest shadow-sm">
-                        <i className="las la-lock"></i>
-                        Private
-                      </div>
-                    )}
-                  </div>
+                <div className="px-5 pt-4 pb-2 flex items-center justify-between">
+                  <span
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${
+                      strategy.is_public
+                        ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
+                        : "bg-elevated text-secondary border-subtle"
+                    }`}
+                  >
+                    <i className={`las ${strategy.is_public ? "la-globe" : "la-lock"}`} />
+                    {strategy.is_public ? "Public" : "Private"}
+                  </span>
                 </div>
               )}
 
-              <div className="px-6 sm:px-8 pb-6 sm:pb-8 pt-4 flex-grow flex flex-col relative z-10 -mt-6">
-                
-                {/* Floating Action Buttons */}
-                <div className="absolute -top-12 right-6 flex items-center gap-2 opacity-100 md:opacity-0 md:group-hover:opacity-100 md:translate-y-4 md:group-hover:translate-y-0 transition-all duration-300">
-                  <button 
-                    onClick={() => openShareModal(strategy)}
-                    className="w-10 h-10 rounded-full bg-white dark:bg-[#1a1f2e] border border-gray-200 dark:border-white/10 text-gray-600 dark:text-white hover:text-blue-500 hover:border-blue-500/50 flex items-center justify-center transition-all shadow-lg hover:shadow-blue-500/20"
-                    title="Share Strategy"
-                  >
-                    <i className="las la-share-alt text-lg"></i>
-                  </button>
-                  <button 
-                    onClick={() => openEditModal(strategy)}
-                    className="w-10 h-10 rounded-full bg-white dark:bg-[#1a1f2e] border border-gray-200 dark:border-white/10 text-gray-600 dark:text-white hover:text-yellow-500 hover:border-yellow-500/50 flex items-center justify-center transition-all shadow-lg hover:shadow-yellow-500/20"
-                    title="Edit Strategy"
-                  >
-                    <i className="las la-pen text-lg"></i>
-                  </button>
-                  <button 
-                    onClick={() => handleDelete(strategy.id, strategy.name)}
-                    className="w-10 h-10 rounded-full bg-white dark:bg-[#1a1f2e] border border-gray-200 dark:border-white/10 text-gray-600 dark:text-white hover:text-rose-500 hover:border-rose-500/50 flex items-center justify-center transition-all shadow-lg hover:shadow-rose-500/20"
-                    title="Delete Strategy"
-                  >
-                    <i className="las la-trash-alt text-lg"></i>
-                  </button>
+              {/* Body */}
+              <div className="p-5 flex-1 flex flex-col">
+                <div className="flex items-start justify-between gap-2 mb-2">
+                  <h3 className="text-lg font-bold text-primary tracking-tight line-clamp-2">
+                    {strategy.name}
+                  </h3>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => openShareModal(strategy)}
+                      className="w-8 h-8 rounded-lg text-secondary hover:text-blue-600 dark:hover:text-blue-400 hover:bg-elevated flex items-center justify-center transition-colors cursor-pointer"
+                      title="Share Strategy"
+                    >
+                      <i className="las la-share-alt text-base" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openEditModal(strategy)}
+                      className="w-8 h-8 rounded-lg text-secondary hover:text-primary hover:bg-elevated flex items-center justify-center transition-colors cursor-pointer"
+                      title="Edit Strategy"
+                    >
+                      <i className="las la-pen text-base" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(strategy.id, strategy.name)}
+                      className="w-8 h-8 rounded-lg text-secondary hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 flex items-center justify-center transition-colors cursor-pointer"
+                      title="Delete Strategy"
+                    >
+                      <i className="las la-trash-alt text-base" />
+                    </button>
+                  </div>
                 </div>
 
-                <h3 className="text-2xl font-black text-gray-900 dark:text-primary tracking-tighter leading-tight line-clamp-2 mb-3 mt-4">
-                  {strategy.name}
-                </h3>
-
-                <p className="text-muted dark:text-slate-400 mb-8 font-medium line-clamp-3 leading-relaxed">
+                <p className="text-xs sm:text-sm text-secondary line-clamp-2 leading-relaxed mb-5">
                   {strategy.description || "No philosophy documented."}
                 </p>
 
-                <div className="mt-auto">
-                  <div className="flex items-center justify-between mb-4">
-                    <h4 className="text-[10px] font-black uppercase tracking-widest text-secondary dark:text-slate-500">
+                {/* Core Rules */}
+                <div className="mt-auto space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-muted">
                       Core Rules
-                    </h4>
-                    <span className={theme.badge}>
-                      {strategy.rules.length} Rules
+                    </span>
+                    <span className="text-[11px] font-mono font-semibold px-2 py-0.5 rounded bg-elevated border border-subtle text-primary">
+                      {strategy.rules.length} {strategy.rules.length === 1 ? "Rule" : "Rules"}
                     </span>
                   </div>
-                  
+
                   {strategy.rules.length > 0 ? (
-                    <div className="space-y-2">
+                    <div className="space-y-1.5">
                       {strategy.rules.slice(0, 3).map((rule, idx) => (
-                        <div key={idx} className="flex gap-3 text-sm text-gray-700 dark:text-slate-300 font-medium bg-gray-50/50 dark:bg-white/5 p-2.5 rounded-xl border border-gray-100 dark:border-transparent">
-                          <span className="text-yellow-500 font-black shrink-0">{idx + 1}.</span>
+                        <div
+                          key={idx}
+                          className="flex items-start gap-2.5 text-xs text-primary bg-base px-3 py-2 rounded-xl border border-subtle"
+                        >
+                          <span className="text-blue-600 dark:text-blue-400 font-mono font-bold shrink-0">
+                            {idx + 1}.
+                          </span>
                           <span className="line-clamp-1">{rule}</span>
                         </div>
                       ))}
                       {strategy.rules.length > 3 && (
-                        <div className="text-xs font-bold text-secondary dark:text-slate-500 pt-2 flex items-center justify-center gap-1 w-full">
-                          <i className="las la-ellipsis-h"></i> {strategy.rules.length - 3} more
-                        </div>
+                        <p className="text-[11px] font-semibold text-muted text-center pt-1">
+                          +{strategy.rules.length - 3} more rules
+                        </p>
                       )}
                     </div>
                   ) : (
-                    <div className="p-4 rounded-xl border border-dashed border-gray-200 dark:border-slate-800 text-xs text-secondary text-center font-medium">
+                    <div className="p-3 rounded-xl border border-dashed border-default text-xs text-muted text-center">
                       No rules defined yet.
                     </div>
                   )}
@@ -411,237 +484,275 @@ export default function StrategiesPage() {
         </div>
       )}
 
-      {/* Share Modal - Premium Redesign */}
+      {/* Share Modal */}
       {isShareModalOpen && strategyToShare && (
-        <div className="fixed inset-0 z-50 flex justify-center overflow-y-auto p-4 sm:p-6 bg-gray-900/40 dark:bg-black/60 backdrop-blur-md animate-in fade-in duration-300">
-          <div className="bg-white dark:bg-[#111318] rounded-[2rem] w-full max-w-lg shadow-[0_30px_60px_-15px_rgba(0,0,0,0.3)] border border-gray-100 dark:border-white/10 overflow-hidden scale-in-95 duration-300">
-            
-            <div className="px-8 py-6 border-b border-gray-100 dark:border-white/5 flex justify-between items-center bg-gray-50/50 dark:bg-white/5">
-              <h2 className="text-xl font-black text-gray-900 dark:text-primary flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-500/20 flex items-center justify-center text-blue-500">
-                  <i className="las la-share-alt text-2xl"></i>
-                </div>
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in">
+          <div className="bg-surface rounded-2xl w-full max-w-md shadow-2xl border border-default overflow-hidden">
+            <div className="px-6 py-4 border-b border-subtle flex justify-between items-center bg-elevated/50">
+              <h2 className="text-base font-bold text-primary flex items-center gap-2">
+                <i className="las la-share-alt text-lg text-blue-600 dark:text-blue-400" />
                 Share Strategy
               </h2>
-              <button 
+              <button
+                type="button"
                 onClick={() => setIsShareModalOpen(false)}
-                className="w-10 h-10 rounded-full bg-white dark:bg-black/20 border border-gray-200 dark:border-white/10 text-muted hover:text-gray-900 dark:hover:text-primary flex items-center justify-center transition-colors shadow-sm"
+                className="w-8 h-8 rounded-lg text-secondary hover:text-primary hover:bg-elevated flex items-center justify-center transition-colors cursor-pointer"
               >
-                <i className="las la-times text-xl"></i>
+                <i className="las la-times text-lg" />
               </button>
             </div>
 
-            <div className="p-8">
-              <p className="text-gray-600 dark:text-slate-400 mb-8 font-medium leading-relaxed">
-                Generate a beautiful public page for <strong className="text-gray-900 dark:text-primary">{strategyToShare.name}</strong>. Anyone with the link will be able to read your philosophy and rules.
+            <div className="p-6 space-y-5">
+              <p className="text-xs sm:text-sm text-secondary leading-relaxed">
+                Generate a public link for{" "}
+                <strong className="text-primary">{strategyToShare.name}</strong> so others can view your playbook philosophy and rules.
               </p>
 
-              <div className="bg-white dark:bg-black/20 border border-gray-200 dark:border-white/10 rounded-2xl p-5 flex items-center justify-between mb-8 shadow-sm">
-                <div className="flex gap-4 items-center">
-                  <div className={`w-12 h-12 rounded-xl flex items-center justify-center transition-colors ${strategyToShare.is_public ? 'bg-emerald-50 dark:bg-emerald-500/20 text-emerald-500' : 'bg-gray-100 dark:bg-white/5 text-secondary'}`}>
-                    <i className={`las text-2xl ${strategyToShare.is_public ? 'la-globe' : 'la-lock'}`}></i>
+              <div className="bg-base border border-default rounded-xl p-4 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div
+                    className={`w-10 h-10 rounded-xl flex items-center justify-center ${
+                      strategyToShare.is_public
+                        ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                        : "bg-elevated text-secondary"
+                    }`}
+                  >
+                    <i
+                      className={`las text-xl ${
+                        strategyToShare.is_public ? "la-globe" : "la-lock"
+                      }`}
+                    />
                   </div>
                   <div>
-                    <h4 className="font-black text-gray-900 dark:text-primary">Public Access</h4>
-                    <p className="text-sm text-muted dark:text-slate-400 mt-0.5">Let others view this playbook.</p>
+                    <h4 className="text-sm font-bold text-primary">Public Access</h4>
+                    <p className="text-xs text-muted">Let others view this playbook.</p>
                   </div>
                 </div>
-                <button 
+                <button
+                  type="button"
                   onClick={togglePublicStatus}
-                  className={`w-14 h-8 rounded-full transition-colors relative flex items-center shrink-0 border-2 ${strategyToShare.is_public ? 'bg-emerald-500 border-emerald-500' : 'bg-gray-200 dark:bg-slate-700 border-gray-200 dark:border-slate-700'}`}
+                  className={`w-12 h-7 rounded-full transition-colors relative flex items-center shrink-0 cursor-pointer ${
+                    strategyToShare.is_public ? "bg-emerald-500" : "bg-elevated border border-default"
+                  }`}
                 >
-                  <div className={`w-6 h-6 bg-white rounded-full absolute transition-all duration-300 shadow-sm ${strategyToShare.is_public ? 'left-7' : 'left-0.5'}`}></div>
+                  <span
+                    className={`w-5 h-5 bg-white rounded-full absolute transition-all shadow-sm ${
+                      strategyToShare.is_public ? "left-6" : "left-1"
+                    }`}
+                  />
                 </button>
               </div>
 
               {strategyToShare.is_public ? (
-                <div className="animate-in slide-in-from-bottom-4 duration-500 bg-gray-50 dark:bg-[#0a0f1c] rounded-2xl p-5 border border-gray-100 dark:border-white/5">
-                  <label className="block text-[11px] font-black uppercase tracking-widest text-muted dark:text-slate-400 mb-3">Your Shareable Link</label>
-                  <div className="flex items-center gap-3">
-                    <div className="flex-1 bg-white dark:bg-black/40 border border-gray-200 dark:border-white/10 rounded-xl px-4 py-3.5 text-sm text-gray-900 dark:text-primary font-medium truncate overflow-hidden shadow-inner">
+                <div className="bg-base rounded-xl p-4 border border-default space-y-3">
+                  <label className="block text-[11px] font-bold uppercase tracking-wider text-muted">
+                    Shareable Link
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <div className="flex-1 bg-surface border border-default rounded-lg px-3 py-2 text-xs text-primary font-mono truncate">
                       {window.location.origin}/strategy/{strategyToShare.id}
                     </div>
-                    <button 
+                    <Button
+                      type="button"
                       onClick={copyPublicLink}
-                      className="w-14 h-[52px] shrink-0 rounded-xl bg-gray-900 dark:bg-white text-primary dark:text-black hover:bg-gray-800 dark:hover:bg-gray-200 flex items-center justify-center transition-all shadow-md hover:shadow-lg"
+                      variant="primary"
+                      size="sm"
                       title="Copy Link"
                     >
-                      <i className="las la-copy text-2xl"></i>
-                    </button>
+                      <i className="las la-copy text-base" />
+                    </Button>
                   </div>
-                  <div className="mt-4 text-center">
-                    <a href={`/strategy/${strategyToShare.id}`} target="_blank" className="text-sm font-bold text-blue-500 hover:text-blue-600 transition-colors">
-                      Preview public page &rarr;
+                  <div className="text-center">
+                    <a
+                      href={`/strategy/${strategyToShare.id}`}
+                      target="_blank"
+                      className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline"
+                    >
+                      Preview public page →
                     </a>
                   </div>
                 </div>
               ) : (
-                <div className="bg-yellow-50 dark:bg-yellow-500/10 border border-yellow-200 dark:border-yellow-500/20 rounded-2xl p-5 text-sm text-yellow-700 dark:text-yellow-400 font-medium text-center">
-                  This strategy is completely hidden from the public. Enable access above to get your link.
+                <div className="bg-amber-500/10 border border-amber-500/20 rounded-xl p-4 text-xs text-amber-700 dark:text-amber-400 text-center">
+                  This strategy is private. Enable Public Access above to generate a link.
                 </div>
               )}
             </div>
-
           </div>
         </div>
       )}
 
-      {/* Create/Edit Modal - Premium Redesign */}
+      {/* Create/Edit Modal */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex justify-center overflow-y-auto p-4 sm:p-6 bg-gray-900/40 dark:bg-black/60 backdrop-blur-md animate-in fade-in duration-300">
-          <div className="bg-white dark:bg-[#111318] rounded-[2rem] w-full max-w-2xl shadow-[0_30px_60px_-15px_rgba(0,0,0,0.3)] border border-gray-100 dark:border-white/10 my-auto scale-in-95 duration-300">
-            
-            <div className="px-8 py-6 border-b border-gray-100 dark:border-white/5 flex justify-between items-center sticky top-0 bg-white/90 dark:bg-[#111318]/90 backdrop-blur-xl rounded-t-[2rem] z-10">
-              <h2 className="text-2xl font-black text-gray-900 dark:text-primary tracking-tight">
-                {isEditing ? "Manage Playbook" : "Draft New Playbook"}
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in">
+          <div className="bg-surface rounded-2xl w-full max-w-2xl shadow-2xl border border-default flex flex-col max-h-[90vh] overflow-hidden">
+            <div className="px-6 py-4 border-b border-subtle flex justify-between items-center bg-elevated/50 shrink-0">
+              <h2 className="text-lg font-bold text-primary tracking-tight">
+                {isEditing ? "Edit Playbook" : "Create New Playbook"}
               </h2>
-              <button 
+              <button
+                type="button"
                 onClick={() => setIsModalOpen(false)}
-                className="w-10 h-10 rounded-full bg-gray-100 dark:bg-white/5 text-muted hover:text-gray-900 dark:hover:text-primary flex items-center justify-center transition-colors shadow-sm"
+                className="w-8 h-8 rounded-lg text-secondary hover:text-primary hover:bg-elevated flex items-center justify-center transition-colors cursor-pointer"
               >
-                <i className="las la-times text-xl"></i>
+                <i className="las la-times text-lg" />
               </button>
             </div>
 
-            <div className="p-8 overflow-y-auto max-h-[60vh] custom-scrollbar">
-              <form id="strategy-form" onSubmit={handleSave} className="space-y-8">
-                
-                <div className="space-y-6 bg-gray-50/50 dark:bg-black/10 p-6 rounded-3xl border border-gray-100 dark:border-white/5">
-                  {/* Image Upload Area */}
+            <div className="p-6 overflow-y-auto flex-1">
+              <form id="strategy-form" onSubmit={handleSave} className="space-y-6">
+                <div className="space-y-4 bg-base p-5 rounded-xl border border-default">
                   <div>
-                    <label className="block text-sm font-black text-gray-900 dark:text-primary mb-2">Cover Image (Optional)</label>
+                    <label className="block text-xs font-bold uppercase tracking-wider text-secondary mb-2">
+                      Cover Image (Optional)
+                    </label>
                     <div className="flex items-center gap-4">
                       {imageUrl ? (
-                        <div className="relative w-32 h-20 rounded-xl overflow-hidden shadow-sm group">
-                          <img src={imageUrl} alt="Cover" className="w-full h-full object-cover" />
-                          <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                            <button 
-                              type="button" 
-                              onClick={() => setImageUrl("")}
-                              className="text-primary hover:text-rose-400"
-                            >
-                              <i className="las la-trash-alt text-xl"></i>
-                            </button>
-                          </div>
+                        <div className="relative w-28 h-16 rounded-xl overflow-hidden border border-default group shrink-0">
+                          <img
+                            src={imageUrl}
+                            alt="Cover"
+                            className="w-full h-full object-cover"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setImageUrl("")}
+                            className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white"
+                          >
+                            <i className="las la-trash-alt text-lg" />
+                          </button>
                         </div>
                       ) : (
-                        <div className="w-32 h-20 rounded-xl bg-gray-100 dark:bg-white/5 border border-dashed border-gray-300 dark:border-white/10 flex items-center justify-center">
-                          <i className="las la-image text-3xl text-secondary"></i>
+                        <div className="w-28 h-16 rounded-xl bg-surface border border-dashed border-default flex items-center justify-center shrink-0 text-muted">
+                          <i className="las la-image text-2xl" />
                         </div>
                       )}
-                      
-                      <div className="flex-1">
-                        <label className="cursor-pointer inline-flex items-center gap-2 px-4 py-2 bg-white dark:bg-white/5 border border-gray-200 dark:border-white/10 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-50 dark:hover:bg-white/10 transition-colors shadow-sm font-bold text-sm">
-                          {uploadingImage ? <LoadingSpinner className="w-4 h-4 border-[2px]" /> : <i className="las la-upload text-lg"></i>}
+
+                      <div>
+                        <label className="cursor-pointer inline-flex items-center gap-2 px-3.5 py-2 bg-surface border border-default text-primary rounded-lg hover:bg-elevated transition-colors font-semibold text-xs">
+                          {uploadingImage ? (
+                            <LoadingSpinner className="w-3.5 h-3.5 border-[2px]" />
+                          ) : (
+                            <i className="las la-upload text-base" />
+                          )}
                           {uploadingImage ? "Uploading..." : "Upload Image"}
-                          <input 
-                            type="file" 
-                            accept="image/*" 
-                            className="hidden" 
+                          <input
+                            type="file"
+                            accept="image/*"
+                            className="hidden"
                             onChange={handleImageUpload}
                             disabled={uploadingImage}
                           />
                         </label>
-                        <p className="text-xs text-muted dark:text-slate-500 mt-2 font-medium">Recommended size: 800x400px. Max 30MB.</p>
+                        <p className="text-[11px] text-muted mt-1.5">
+                          Recommended: 800x400px (max 30MB)
+                        </p>
                       </div>
                     </div>
                   </div>
 
                   <div>
-                    <label className="block text-sm font-black text-gray-900 dark:text-primary mb-2">Playbook Name <span className="text-rose-500">*</span></label>
-                    <input 
-                      type="text" 
+                    <label className="block text-xs font-bold uppercase tracking-wider text-secondary mb-1.5">
+                      Playbook Name <span className="text-rose-500">*</span>
+                    </label>
+                    <input
+                      type="text"
                       value={name}
-                      onChange={e => setName(e.target.value)}
-                      placeholder="e.g. The London Breakout"
-                      className="w-full bg-white dark:bg-black/40 border border-gray-200 dark:border-white/10 rounded-2xl px-5 py-4 text-gray-900 dark:text-primary placeholder:text-secondary dark:placeholder:text-slate-600 focus:outline-none focus:border-yellow-500/50 focus:ring-2 focus:ring-yellow-500/20 font-bold transition-all shadow-sm"
+                      onChange={(e) => setName(e.target.value)}
+                      placeholder="e.g. London Breakout"
+                      className="w-full bg-surface border border-default rounded-xl px-4 py-2.5 text-sm text-primary placeholder:text-muted focus:outline-none focus:border-blue-500 font-semibold"
                       required
                     />
                   </div>
-                  
+
                   <div>
-                    <label className="block text-sm font-black text-gray-900 dark:text-primary mb-2">Core Philosophy</label>
-                    <textarea 
+                    <label className="block text-xs font-bold uppercase tracking-wider text-secondary mb-1.5">
+                      Core Philosophy
+                    </label>
+                    <textarea
                       value={description}
-                      onChange={e => setDescription(e.target.value)}
-                      placeholder="Describe the overall edge and market condition this strategy exploits..."
-                      rows={4}
-                      className="w-full bg-white dark:bg-black/40 border border-gray-200 dark:border-white/10 rounded-2xl px-5 py-4 text-gray-900 dark:text-primary placeholder:text-secondary dark:placeholder:text-slate-600 focus:outline-none focus:border-yellow-500/50 focus:ring-2 focus:ring-yellow-500/20 font-medium transition-all resize-none shadow-sm"
-                    ></textarea>
+                      onChange={(e) => setDescription(e.target.value)}
+                      placeholder="Describe the edge and market conditions for this setup..."
+                      rows={3}
+                      className="w-full bg-surface border border-default rounded-xl px-4 py-2.5 text-sm text-primary placeholder:text-muted focus:outline-none focus:border-blue-500 resize-none"
+                    />
                   </div>
                 </div>
 
-                <div className="p-6 rounded-3xl border border-gray-200 dark:border-white/10 bg-white dark:bg-[#111318]">
-                  <div className="flex items-center justify-between mb-6 pb-4 border-b border-gray-100 dark:border-white/5">
+                <div className="p-5 rounded-xl border border-default bg-base space-y-4">
+                  <div className="flex items-center justify-between border-b border-subtle pb-3">
                     <div>
-                      <h3 className="text-lg font-black text-gray-900 dark:text-primary">Strict Rules</h3>
-                      <p className="text-sm text-muted dark:text-slate-400 mt-1">If these rules are broken, you do not take the trade.</p>
+                      <h3 className="text-sm font-bold text-primary">Entry Rules Checklist</h3>
+                      <p className="text-xs text-secondary">
+                        Conditions required before taking a trade.
+                      </p>
                     </div>
-                    <button 
-                      type="button" 
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
                       onClick={handleAddRule}
-                      className="px-4 py-2 bg-yellow-50 dark:bg-yellow-500/10 text-yellow-600 dark:text-yellow-500 font-bold rounded-xl hover:bg-yellow-100 dark:hover:bg-yellow-500/20 transition-colors flex items-center gap-2"
+                      leftIcon={<i className="las la-plus" />}
                     >
-                      <i className="las la-plus"></i> Add Rule
-                    </button>
+                      Add Rule
+                    </Button>
                   </div>
-                  
-                  <div className="space-y-4">
+
+                  <div className="space-y-2.5">
                     {rules.map((rule, idx) => (
-                      <div key={idx} className="flex items-start gap-3 group/rule">
-                        <div className="w-12 h-[52px] shrink-0 bg-gray-50 dark:bg-white/5 rounded-xl border border-gray-100 dark:border-white/5 flex items-center justify-center text-secondary dark:text-slate-500 font-black text-lg">
+                      <div key={idx} className="flex items-center gap-2.5">
+                        <div className="w-9 h-9 shrink-0 bg-surface rounded-lg border border-default flex items-center justify-center text-secondary font-mono font-bold text-xs">
                           {idx + 1}
                         </div>
-                        <input 
-                          type="text" 
+                        <input
+                          type="text"
                           value={rule}
                           onChange={(e) => handleRuleChange(idx, e.target.value)}
                           placeholder="What must happen for this trade to be valid?"
-                          className="flex-1 bg-white dark:bg-black/40 border border-gray-200 dark:border-white/10 rounded-xl px-4 py-3.5 text-gray-900 dark:text-primary placeholder:text-secondary dark:placeholder:text-slate-600 focus:outline-none focus:border-yellow-500/50 focus:ring-2 focus:ring-yellow-500/20 font-medium transition-all shadow-sm"
+                          className="flex-1 bg-surface border border-default rounded-lg px-3.5 py-2 text-sm text-primary placeholder:text-muted focus:outline-none focus:border-blue-500"
                         />
-                        <button 
+                        <button
                           type="button"
                           onClick={() => handleRemoveRule(idx)}
-                          className="w-12 h-[52px] shrink-0 rounded-xl bg-white dark:bg-black/20 border border-gray-200 dark:border-white/10 text-secondary hover:bg-rose-50 hover:border-rose-200 hover:text-rose-500 dark:hover:bg-rose-500/10 dark:hover:border-rose-500/30 transition-all flex items-center justify-center shadow-sm opacity-0 group-hover/rule:opacity-100 focus:opacity-100"
+                          className="w-9 h-9 shrink-0 rounded-lg bg-surface border border-default text-secondary hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 transition-colors flex items-center justify-center cursor-pointer"
+                          title="Remove rule"
                         >
-                          <i className="las la-trash-alt text-xl"></i>
+                          <i className="las la-trash-alt text-base" />
                         </button>
                       </div>
                     ))}
-                    {rules.length === 0 && (
-                      <div className="text-center py-6 text-secondary dark:text-slate-500 font-medium border-2 border-dashed border-gray-100 dark:border-white/5 rounded-2xl">
-                        Click "Add Rule" to define your parameters.
-                      </div>
-                    )}
                   </div>
                 </div>
-
               </form>
             </div>
 
-            <div className="px-8 py-6 bg-gray-50/50 dark:bg-black/20 border-t border-gray-100 dark:border-white/5 flex flex-col sm:flex-row justify-end gap-4 shrink-0 rounded-b-[2rem]">
-              <button 
+            <div className="px-6 py-4 bg-elevated/40 border-t border-subtle flex justify-end gap-3 shrink-0">
+              <Button
                 type="button"
+                variant="outline"
                 onClick={() => setIsModalOpen(false)}
-                className="w-full sm:w-auto px-8 py-3.5 rounded-2xl font-black text-gray-600 dark:text-slate-300 bg-white dark:bg-white/5 border border-gray-200 dark:border-white/10 hover:bg-gray-50 dark:hover:bg-white/10 transition-colors shadow-sm order-2 sm:order-1"
                 disabled={isSaving}
               >
                 Cancel
-              </button>
-              <button 
+              </Button>
+              <Button
                 form="strategy-form"
                 type="submit"
+                variant="primary"
                 disabled={isSaving}
-                className="w-full sm:w-auto px-8 py-3.5 bg-gradient-to-r from-yellow-400 to-yellow-500 hover:from-yellow-300 hover:to-yellow-400 text-black font-black rounded-2xl shadow-sm hover:shadow-sm hover:-translate-y-0.5 transition-all flex items-center justify-center gap-3 disabled:opacity-70 disabled:hover:translate-y-0 order-1 sm:order-2"
               >
-                {isSaving ? <LoadingSpinner className="w-5 h-5 border-[2.5px] border-black/30 border-t-black" /> : (isEditing ? "Save Changes" : "Publish Strategy")}
-              </button>
+                {isSaving ? (
+                  <LoadingSpinner className="w-4 h-4 text-white" />
+                ) : isEditing ? (
+                  "Save Changes"
+                ) : (
+                  "Publish Strategy"
+                )}
+              </Button>
             </div>
-
           </div>
         </div>
       )}
-
     </div>
   );
 }

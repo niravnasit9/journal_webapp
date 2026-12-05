@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useState, useEffect } from "react";
 import { collection, getDocs, query, doc, addDoc, updateDoc, deleteDoc, writeBatch, where } from "firebase/firestore";
@@ -197,7 +197,7 @@ export default function AdminStrategiesPage() {
       {/* Top Metric Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
         <div className="premium-card p-6 shadow-xl relative overflow-hidden group border-default">
-          <div className="absolute top-0 left-0 w-full h-1 bg-neutral-600"></div>
+          <div className="absolute top-0 left-0 w-full h-1 bg-elevated"></div>
           <div className="text-xs font-bold text-secondary uppercase tracking-widest mb-1">Total Strategies</div>
           <div className="text-3xl font-bold text-primary">{totalStrategies}</div>
         </div>
@@ -263,7 +263,7 @@ export default function AdminStrategiesPage() {
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-3">
                         <span className="font-bold text-primary w-8">{strat.winRate}%</span>
-                        <div className="w-full h-1.5 bg-neutral-800 rounded-full overflow-hidden">
+                        <div className="w-full h-1.5 bg-elevated rounded-full overflow-hidden">
                           <div 
                             className="h-full bg-blue-500 rounded-full" 
                             style={{ width: `${strat.winRate}%` }}
@@ -443,7 +443,7 @@ export default function AdminStrategiesPage() {
                         id="isActive"
                         checked={formData.is_active}
                         onChange={e => setFormData({...formData, is_active: e.target.checked})}
-                        className="w-4 h-4 rounded border-strong bg-neutral-800 text-blue-500 focus:ring-blue-500 focus:ring-offset-neutral-900"
+                        className="w-4 h-4 rounded border-strong bg-elevated text-blue-500 focus:ring-blue-500 focus:ring-offset-neutral-900"
                       />
                       <label htmlFor="isActive" className="text-sm font-bold text-neutral-300">Active</label>
                     </div>
@@ -453,7 +453,7 @@ export default function AdminStrategiesPage() {
                         id="isPublic"
                         checked={formData.is_public}
                         onChange={e => setFormData({...formData, is_public: e.target.checked})}
-                        className="w-4 h-4 rounded border-strong bg-neutral-800 text-blue-500 focus:ring-blue-500 focus:ring-offset-neutral-900"
+                        className="w-4 h-4 rounded border-strong bg-elevated text-blue-500 focus:ring-blue-500 focus:ring-offset-neutral-900"
                       />
                       <label htmlFor="isPublic" className="text-sm font-bold text-neutral-300">Public</label>
                     </div>

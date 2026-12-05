@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useState, useEffect } from "react";
 import { collection, query, getDocs, deleteDoc, doc, where } from "firebase/firestore";
@@ -130,7 +130,7 @@ export default function AdminAccountsPage() {
       {/* Top Metric Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
         <div className="premium-card p-6 shadow-xl relative overflow-hidden group">
-          <div className="absolute top-0 left-0 w-full h-1 bg-neutral-700"></div>
+          <div className="absolute top-0 left-0 w-full h-1 bg-elevated"></div>
           <div className="text-xs font-bold text-secondary uppercase tracking-widest mb-1">Total Accounts (All Time)</div>
           <div className="text-3xl font-bold text-primary">{totalAccounts}</div>
         </div>

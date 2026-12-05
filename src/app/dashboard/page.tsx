@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { useAuth } from "@/lib/firebase/authContext";
 import { useDemo } from "@/lib/demoContext";
 import { useAccountData } from "@/hooks/useAccountData";
@@ -10,289 +11,419 @@ import { AccountDoc, TradeDoc } from "@/lib/firebase/schema";
 import LoadingSpinner from "@/components/ui/LoadingSpinner";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
-import Link from "next/link";
 import { Badge } from "@/components/ui/Badge";
 import { PlanStatusCard } from "@/components/subscription/PlanStatusCard";
-import TradeInsightsEngine from "@/components/dashboard/TradeInsightsEngine";
 import NeedsReviewModal from "@/components/dashboard/NeedsReviewModal";
-import dynamic from 'next/dynamic';
 
-// Lazy loading heavy components (if any are extracted in the future, e.g., Charts)
-// const DynamicRecentTradesTable = dynamic(() => import('@/components/dashboard/RecentTradesTable'), { ssr: false });
+function getNetPnL(trade: TradeDoc, isDomestic: boolean): number {
+  const t = trade as any;
+  if (isDomestic) {
+    return t.net_pnl ?? trade.profit_loss;
+  }
+  return trade.profit_loss - (trade.commission || 0);
+}
+
+function formatMoney(amount: number, symbol: string): string {
+  return `${symbol}${Math.abs(amount).toLocaleString("en-IN", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
+}
 
 export default function UserDashboardCommandCenter() {
   const { user, role } = useAuth();
   const { isDemoMode } = useDemo();
 
-  // 1. Consume Account Logic Layer
   const { accounts, loading: accLoading } = useAccountData(user?.uid, isDemoMode, role);
-
-  // Get active workspace for filtering
-  const { activeWorkspace } = useUiStore();
+  const { activeWorkspace, setWorkspace } = useUiStore();
   const isDomestic = activeWorkspace === "DOMESTIC";
   const currencySymbol = isDomestic ? "₹" : "$";
 
-  // Filter accounts by active workspace
   const activeAccounts = useMemo(() => {
-    return accounts.filter((a: AccountDoc) =>
-      (isDomestic && a.market_type === "DOMESTIC") ||
-      (!isDomestic && a.market_type !== "DOMESTIC")
+    return accounts.filter(
+      (a: AccountDoc) =>
+        (isDomestic && a.market_type === "DOMESTIC") ||
+        (!isDomestic && a.market_type !== "DOMESTIC")
     );
   }, [accounts, isDomestic]);
 
-  // 2. Consume Trade Logic Layer by passing mapped account IDs
-  const accountIds = useMemo(() => activeAccounts.map((a: AccountDoc) => a.id), [activeAccounts]);
+  const accountIds = useMemo(
+    () => activeAccounts.map((a: AccountDoc) => a.id),
+    [activeAccounts]
+  );
   const { trades: recentTrades, loading: tradeLoading } = useTradeData(accountIds);
-
   const loading = accLoading || tradeLoading;
 
-  // Memoized Metrics Calculations to prevent re-renders
   const metrics = useMemo(() => {
     let totalInitialBalance = 0;
     activeAccounts.forEach((acc: AccountDoc) => {
-      totalInitialBalance += (acc.initial_balance || 0);
+      totalInitialBalance += acc.initial_balance || 0;
     });
 
     const totalTradesCount = recentTrades.length;
     let totalPnL = 0;
     let winningTrades = 0;
+    let grossProfit = 0;
+    let grossLoss = 0;
     let todaysPnL = 0;
+    let todaysCount = 0;
 
     const todayStart = new Date();
     todayStart.setHours(0, 0, 0, 0);
 
-    recentTrades.forEach((t: TradeDoc) => {
-      const net = isDomestic ? ((t as any).net_pnl ?? ((t as any).domestic_segment === 'IPO' ? t.profit_loss : 0)) : (t.profit_loss - (t.commission || 0));
+    const chronological = [...recentTrades].sort(
+      (a, b) => new Date(a.close_time).getTime() - new Date(b.close_time).getTime()
+    );
+
+    const pnlPoints: number[] = [0];
+    let runningPnl = 0;
+
+    chronological.forEach((t: TradeDoc) => {
+      const net = getNetPnL(t, isDomestic);
       totalPnL += net;
-      if (net > 0) winningTrades++;
+      runningPnl += net;
+      pnlPoints.push(runningPnl);
+
+      if (net > 0) {
+        winningTrades++;
+        grossProfit += net;
+      } else if (net < 0) {
+        grossLoss += Math.abs(net);
+      }
 
       if (new Date(t.close_time).getTime() >= todayStart.getTime()) {
         todaysPnL += net;
+        todaysCount++;
       }
     });
 
     const totalBalance = totalInitialBalance + totalPnL;
     const winRate = totalTradesCount > 0 ? (winningTrades / totalTradesCount) * 100 : 0;
+    const profitFactor =
+      grossLoss > 0 ? grossProfit / grossLoss : grossProfit > 0 ? Infinity : 0;
 
-    return { totalBalance, totalPnL, todaysPnL, winRate, totalTradesCount };
+    return {
+      totalBalance,
+      totalPnL,
+      todaysPnL,
+      todaysCount,
+      winRate,
+      profitFactor,
+      totalTradesCount,
+      pnlPoints: pnlPoints.slice(-25),
+    };
   }, [activeAccounts, recentTrades, isDomestic]);
 
-  // Trades needing review
   const tradesNeedingReview = useMemo(() => {
-    return recentTrades.filter((t: any) => !t.is_reviewed && t.domestic_segment !== 'IPO');
+    return recentTrades.filter((t: any) => !t.is_reviewed && t.domestic_segment !== "IPO");
   }, [recentTrades]);
 
   const [isReviewModalOpen, setIsReviewModalOpen] = useState(false);
 
+  const svgPath = useMemo(() => {
+    const pts = metrics.pnlPoints;
+    if (pts.length < 2) return null;
+    const min = Math.min(...pts, 0);
+    const max = Math.max(...pts, 0);
+    const range = max - min || 1;
+    const width = 320;
+    const height = 110;
+    const pad = 8;
+
+    const coords = pts.map((val, i) => {
+      const x = (i / (pts.length - 1)) * width;
+      const y = height - pad - ((val - min) / range) * (height - pad * 2);
+      return { x: Number(x.toFixed(1)), y: Number(y.toFixed(1)), val };
+    });
+
+    const zeroY = Number((height - pad - ((0 - min) / range) * (height - pad * 2)).toFixed(1));
+    const offsetPct = Math.max(0, Math.min(100, (zeroY / height) * 100));
+
+    const line = `M ${coords.map((c) => `${c.x} ${c.y}`).join(" L ")}`;
+    const area = `${line} L ${width} ${zeroY} L 0 ${zeroY} Z`;
+    const last = coords[coords.length - 1];
+    return { line, area, last, zeroY, offsetPct };
+  }, [metrics.pnlPoints]);
+
   if (loading) {
-    return <div className="p-8 flex items-center justify-center min-h-[50vh]"><LoadingSpinner className="w-10 h-10" /></div>;
+    return (
+      <div className="p-8 flex items-center justify-center min-h-[50vh]">
+        <LoadingSpinner className="w-10 h-10" />
+      </div>
+    );
   }
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto font-sans animate-in fade-in w-full overflow-x-hidden">
-      
-      {/* Needs Review Alert Banner */}
+    <div className="space-y-5 max-w-7xl mx-auto font-sans animate-in fade-in w-full overflow-x-hidden">
+      {/* Needs Review Alert */}
       {tradesNeedingReview.length > 0 && (
-        <div className="bg-blue-500/10 border border-blue-500/20 rounded-xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 animate-in fade-in slide-in-from-top-4">
+        <div className="bg-blue-500/10 border border-blue-500/20 rounded-xl px-4 py-3 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-full bg-blue-500/20 flex items-center justify-center shrink-0">
-              <i className="las la-bell text-blue-500 text-xl animate-pulse"></i>
-            </div>
-            <div>
-              <h3 className="text-blue-500 font-bold">Action Required</h3>
-              <p className="text-sm text-secondary">You have <strong>{tradesNeedingReview.length} trades</strong> that need to be reviewed and tagged.</p>
-            </div>
+            <i className="las la-bell text-blue-600 dark:text-blue-400 text-xl shrink-0" />
+            <p className="text-sm text-secondary">
+              <strong className="text-primary">{tradesNeedingReview.length} trades</strong> need review and tagging.
+            </p>
           </div>
-          <Button 
+          <Button
             onClick={() => setIsReviewModalOpen(true)}
-            className="bg-blue-600 hover:bg-blue-700 text-white shrink-0 w-full sm:w-auto"
+            size="sm"
+            className="bg-blue-600 hover:bg-blue-700 text-white shrink-0"
           >
-            Review Now <i className="las la-arrow-right ml-1"></i>
+            Review Now
           </Button>
         </div>
       )}
 
+      {/* Compact Plan Status */}
       <PlanStatusCard />
 
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 border-b border-subtle pb-6">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 pb-2">
         <div>
-          <h1 className="text-2xl font-bold text-primary tracking-tight flex items-center gap-3">
-            <i className="las la-home text-3xl text-info"></i>
-            Command Center
-          </h1>
-          <p className="text-secondary text-sm mt-1 font-medium">Welcome back, here's your {isDomestic ? 'domestic' : 'global'} trading overview.</p>
+          <h1 className="text-2xl font-bold text-primary tracking-tight">Dashboard</h1>
+          <p className="text-secondary text-sm mt-0.5">
+            {isDomestic ? "Indian Domestic (INR)" : "Global (USD)"} trading overview
+          </p>
         </div>
-        <div className="flex flex-wrap gap-3 w-full md:w-auto items-center">
-          
-          <Link href="/dashboard/accounts">
-            <Button variant="secondary" leftIcon={<i className="las la-wallet text-lg"></i>}>
-              Accounts
-            </Button>
-          </Link>
-          <Link href="/dashboard/analytics">
-            <Button variant="primary" leftIcon={<i className="las la-chart-bar text-lg"></i>}>
-              Analytics
-            </Button>
-          </Link>
+
+        <div className="flex items-center bg-surface border border-default rounded-xl p-0.5">
+          <button
+            type="button"
+            onClick={() => setWorkspace("GLOBAL")}
+            className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
+              !isDomestic
+                ? "bg-blue-600 text-white"
+                : "text-secondary hover:text-primary"
+            }`}
+          >
+            Global (USD)
+          </button>
+          <button
+            type="button"
+            onClick={() => setWorkspace("DOMESTIC")}
+            className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
+              isDomestic
+                ? "bg-emerald-600 text-white"
+                : "text-secondary hover:text-primary"
+            }`}
+          >
+            Domestic (INR)
+          </button>
         </div>
       </div>
 
-      <TradeInsightsEngine trades={recentTrades} isDomestic={isDomestic} />
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
-        {/* Balance Card */}
-        <div className="premium-card p-6 border-t-2 border-t-blue-500 relative overflow-hidden group">
-          <div className="absolute inset-0 bg-gradient-to-br from-blue-500/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500"></div>
-          <div className="relative z-10">
-            <h3 className="text-xs font-bold text-muted uppercase tracking-widest">{isDomestic ? 'Domestic' : 'Global'} Balance</h3>
-            <p className="text-3xl font-black text-slate-900 dark:text-white mt-2 drop-shadow-md truncate" title={`${currencySymbol}${metrics.totalBalance.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}>
-              {currencySymbol}{metrics.totalBalance.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-            </p>
-            <div className="text-xs font-bold text-muted mt-2 border-t border-default pt-2">Across {activeAccounts.length} active accounts</div>
-          </div>
+      {/* 4 Clean KPI Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="rounded-xl bg-surface border border-default p-5">
+          <span className="text-xs font-semibold text-muted uppercase tracking-wider">
+            Balance
+          </span>
+          <p className="text-2xl font-extrabold font-mono text-primary mt-1.5 truncate">
+            {formatMoney(metrics.totalBalance, currencySymbol)}
+          </p>
+          <p className="text-xs text-secondary mt-1.5">
+            {activeAccounts.length} active {activeAccounts.length === 1 ? "account" : "accounts"}
+          </p>
         </div>
 
-        {/* Net P/L Card */}
-        <div className={`premium-card p-6 border-t-2 relative overflow-hidden group ${metrics.totalPnL >= 0 ? 'border-t-emerald-500' : 'border-t-rose-500'}`}>
-          <div className={`absolute inset-0 bg-gradient-to-br opacity-0 group-hover:opacity-100 transition-opacity duration-500 ${metrics.totalPnL >= 0 ? 'from-emerald-500/10 to-transparent' : 'from-rose-500/10 to-transparent'}`}></div>
-          <div className="relative z-10">
-            <h3 className="text-xs font-bold text-muted uppercase tracking-widest">Net P/L</h3>
-            <p className={`text-3xl font-black mt-2 drop-shadow-md truncate ${metrics.totalPnL >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`} title={`${metrics.totalPnL >= 0 ? '+' : ''}${currencySymbol}${metrics.totalPnL.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}>
-              {metrics.totalPnL >= 0 ? '+' : ''}{currencySymbol}{metrics.totalPnL.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-            </p>
-            <div className="text-xs font-bold text-muted mt-2 border-t border-default pt-2">All-time profit/loss</div>
-          </div>
+        <div className="rounded-xl bg-surface border border-default p-5">
+          <span className="text-xs font-semibold text-muted uppercase tracking-wider">
+            Net P&amp;L
+          </span>
+          <p
+            className={`text-2xl font-extrabold font-mono mt-1.5 truncate ${
+              metrics.totalPnL >= 0
+                ? "text-emerald-600 dark:text-emerald-400"
+                : "text-rose-600 dark:text-rose-400"
+            }`}
+          >
+            {metrics.totalPnL >= 0 ? "+" : "-"}
+            {formatMoney(metrics.totalPnL, currencySymbol)}
+          </p>
+          <p className="text-xs text-secondary mt-1.5">All-time net realized</p>
         </div>
 
-        {/* Today's P/L Card */}
-        <div className={`premium-card p-6 border-t-2 relative overflow-hidden group ${metrics.todaysPnL >= 0 ? 'border-t-emerald-500' : 'border-t-rose-500'}`}>
-          <div className={`absolute inset-0 bg-gradient-to-br opacity-0 group-hover:opacity-100 transition-opacity duration-500 ${metrics.todaysPnL >= 0 ? 'from-emerald-500/10 to-transparent' : 'from-rose-500/10 to-transparent'}`}></div>
-          <div className="relative z-10">
-            <h3 className="text-xs font-bold text-muted uppercase tracking-widest">Today's P/L</h3>
-            <p className={`text-3xl font-black mt-2 drop-shadow-md truncate ${metrics.todaysPnL >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`} title={`${metrics.todaysPnL >= 0 ? '+' : ''}${currencySymbol}${metrics.todaysPnL.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}>
-              {metrics.todaysPnL >= 0 ? '+' : ''}{currencySymbol}{metrics.todaysPnL.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-            </p>
-            <div className="text-xs font-bold text-muted mt-2 border-t border-default pt-2">Reset at midnight</div>
-          </div>
+        <div className="rounded-xl bg-surface border border-default p-5">
+          <span className="text-xs font-semibold text-muted uppercase tracking-wider">
+            Today&apos;s P&amp;L
+          </span>
+          <p
+            className={`text-2xl font-extrabold font-mono mt-1.5 truncate ${
+              metrics.todaysPnL >= 0
+                ? "text-emerald-600 dark:text-emerald-400"
+                : "text-rose-600 dark:text-rose-400"
+            }`}
+          >
+            {metrics.todaysPnL >= 0 ? "+" : "-"}
+            {formatMoney(metrics.todaysPnL, currencySymbol)}
+          </p>
+          <p className="text-xs text-secondary mt-1.5">
+            {metrics.todaysCount} {metrics.todaysCount === 1 ? "trade" : "trades"} today
+          </p>
         </div>
 
-        {/* Win Rate Card */}
-        <div className="premium-card p-4 sm:p-6 border-t-2 border-t-blue-500 relative overflow-hidden group">
-          <div className="relative z-10">
-            <h3 className="text-xs font-bold text-muted uppercase tracking-widest">Win Rate</h3>
-            <p className="text-2xl sm:text-3xl font-black text-blue-600 dark:text-blue-400 mt-2">
+        <div className="rounded-xl bg-surface border border-default p-5">
+          <span className="text-xs font-semibold text-muted uppercase tracking-wider">
+            Win Rate
+          </span>
+          <div className="flex items-baseline gap-2.5 mt-1.5">
+            <p className="text-2xl font-extrabold font-mono text-blue-600 dark:text-blue-400">
               {metrics.winRate.toFixed(1)}%
             </p>
-            <div className="text-xs font-bold text-muted mt-2 border-t border-default pt-2">From {metrics.totalTradesCount} total trades</div>
+            <span className="text-xs font-mono font-semibold text-secondary">
+              PF {metrics.profitFactor === Infinity ? "∞" : metrics.profitFactor.toFixed(2)}
+            </span>
           </div>
+          <p className="text-xs text-secondary mt-1.5">
+            {metrics.totalTradesCount} total trades
+          </p>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 w-full">
-        {/* Recent Trades Table */}
+      {/* Main Content: Recent Trades + Equity Curve */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
         <Card className="lg:col-span-2 overflow-hidden border-default shadow-sm min-w-0">
-          <CardHeader className="bg-elevated/50 border-b border-subtle py-4 flex flex-row items-center justify-between">
-            <CardTitle className="text-sm font-bold text-primary uppercase tracking-widest flex items-center gap-2">
-              <i className="las la-history text-lg"></i>
-              Recent Trades
-            </CardTitle>
-            <Link href="/dashboard/trades" className="text-xs font-bold text-info hover:text-primary transition-colors uppercase tracking-widest">
-              View All
+          <CardHeader className="bg-elevated/40 border-b border-subtle py-3.5 flex flex-row items-center justify-between">
+            <CardTitle className="text-sm font-bold text-primary">Recent Trades</CardTitle>
+            <Link
+              href="/dashboard/trades"
+              className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline"
+            >
+              View All →
             </Link>
           </CardHeader>
-          <div className="overflow-x-auto pb-2">
+          <div className="overflow-x-auto">
             <table className="w-full text-left text-sm whitespace-nowrap">
               <thead>
-                <tr className="bg-surface text-secondary text-[11px] font-bold uppercase tracking-widest border-b border-subtle">
-                  <th className="px-6 py-3">Symbol</th>
-                  <th className="px-6 py-3">Type</th>
-                  <th className="px-6 py-3">Close Time</th>
-                  <th className="px-6 py-3 text-right">Net P/L</th>
+                <tr className="bg-surface text-secondary text-[11px] font-bold uppercase tracking-wider border-b border-subtle">
+                  <th className="px-5 py-3">Symbol</th>
+                  <th className="px-5 py-3">Type</th>
+                  <th className="px-5 py-3">Close Time</th>
+                  <th className="px-5 py-3 text-right">Net P&amp;L</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-subtle">
                 {recentTrades.length === 0 ? (
                   <tr>
-                    <td colSpan={4} className="px-6 py-16 text-center">
-                      <div className="flex flex-col items-center justify-center max-w-sm mx-auto">
-                        <div className="w-16 h-16 rounded-2xl bg-blue-500/10 dark:bg-blue-500/20 text-blue-500 flex items-center justify-center mb-4 ring-1 ring-blue-500/20">
-                          <i className="las la-file-invoice text-3xl"></i>
-                        </div>
-                        <h4 className="text-primary font-bold text-lg mb-1">No trades recorded yet</h4>
-                        <p className="text-secondary text-sm mb-6">Connect your brokerage account or upload a CSV to see your trading data here.</p>
-                        <Link href="/dashboard/accounts">
-                          <Button variant="primary" size="sm" className="shadow-lg shadow-blue-500/20">
-                            Connect Account
-                          </Button>
-                        </Link>
-                      </div>
+                    <td colSpan={4} className="px-5 py-12 text-center">
+                      <p className="text-sm font-semibold text-primary mb-1">
+                        No trades recorded yet
+                      </p>
+                      <p className="text-xs text-secondary mb-4">
+                        Connect an account or import a CSV to get started.
+                      </p>
+                      <Link href="/dashboard/accounts">
+                        <Button variant="primary" size="sm">
+                          Connect Account
+                        </Button>
+                      </Link>
                     </td>
                   </tr>
                 ) : (
-                  recentTrades.slice(0, 5).map((trade: TradeDoc) => (
-                    <tr key={trade.id} className="hover:bg-elevated/50 transition-colors">
-                      <td className="px-6 py-3 font-bold text-primary">{trade.symbol}</td>
-                      <td className="px-6 py-3">
-                        <Badge variant={trade.direction === 'BUY' ? 'info' : 'warning'} size="sm">
-                          {trade.direction}
-                        </Badge>
-                      </td>
-                      <td className="px-6 py-3 text-secondary font-medium">
-                        {new Date(trade.close_time).toLocaleString()}
-                      </td>
-                      <td className={`px-6 py-3 text-right font-bold ${trade.profit_loss >= 0 ? 'text-success' : 'text-danger'}`}>
-                        {trade.profit_loss >= 0 ? '+' : '-'}{currencySymbol}{Math.abs(trade.profit_loss).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                      </td>
-                    </tr>
-                  ))
+                  recentTrades.slice(0, 6).map((trade: TradeDoc) => {
+                    const net = getNetPnL(trade, isDomestic);
+                    return (
+                      <tr key={trade.id} className="hover:bg-elevated/40 transition-colors">
+                        <td className="px-5 py-3 font-bold text-primary">{trade.symbol}</td>
+                        <td className="px-5 py-3">
+                          <Badge variant={trade.direction === "BUY" ? "info" : "warning"} size="sm">
+                            {trade.direction}
+                          </Badge>
+                        </td>
+                        <td className="px-5 py-3 text-secondary text-xs font-mono">
+                          {new Date(trade.close_time).toLocaleString()}
+                        </td>
+                        <td
+                          className={`px-5 py-3 text-right font-mono font-bold ${
+                            net >= 0
+                              ? "text-emerald-600 dark:text-emerald-400"
+                              : "text-rose-600 dark:text-rose-400"
+                          }`}
+                        >
+                          {net >= 0 ? "+" : "-"}
+                          {formatMoney(net, currencySymbol)}
+                        </td>
+                      </tr>
+                    );
+                  })
                 )}
               </tbody>
             </table>
           </div>
         </Card>
 
-        {/* Quick Links & Tips */}
         <Card className="lg:col-span-1 border-default shadow-sm min-w-0">
-          <CardHeader className="bg-elevated/50 border-b border-subtle py-4">
-            <CardTitle className="text-sm font-bold text-primary uppercase tracking-widest flex items-center gap-2">
-              <i className="las la-bolt text-lg"></i>
-              Quick Actions
-            </CardTitle>
+          <CardHeader className="bg-elevated/40 border-b border-subtle py-3.5 flex flex-row items-center justify-between">
+            <CardTitle className="text-sm font-bold text-primary">Profit / Loss Curve</CardTitle>
+            <Link
+              href="/dashboard/analytics"
+              className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline"
+            >
+              Analytics →
+            </Link>
           </CardHeader>
-          <CardContent className="p-4 space-y-3">
-
-            <Link href="/dashboard/goals" className="group flex items-center justify-between p-3 rounded-lg border border-subtle hover:border-success hover:bg-success/5 transition-all hover:shadow-[0_4_12px_rgba(22,163,74,0.1)]">
-              <div className="flex items-center gap-3">
-                <i className="las la-bullseye text-xl text-success group-hover:scale-110 transition-transform duration-300"></i>
-                <div className="font-bold text-primary text-sm group-hover:text-success transition-colors">Trading Goals</div>
+          <CardContent className="p-5">
+            {svgPath ? (
+              <svg
+                viewBox="0 0 320 110"
+                className="w-full h-36 overflow-visible"
+                role="img"
+                aria-label="Profit and loss curve"
+              >
+                <defs>
+                  <linearGradient id="dashSplitStroke" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset={`${svgPath.offsetPct}%`} stopColor="#10b981" />
+                    <stop offset={`${svgPath.offsetPct}%`} stopColor="#f43f5e" />
+                  </linearGradient>
+                  <linearGradient id="dashSplitFill" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#10b981" stopOpacity="0.24" />
+                    <stop offset={`${svgPath.offsetPct}%`} stopColor="#10b981" stopOpacity="0.03" />
+                    <stop offset={`${svgPath.offsetPct}%`} stopColor="#f43f5e" stopOpacity="0.03" />
+                    <stop offset="100%" stopColor="#f43f5e" stopOpacity="0.24" />
+                  </linearGradient>
+                </defs>
+                <line
+                  x1="0"
+                  y1={svgPath.zeroY}
+                  x2="320"
+                  y2={svgPath.zeroY}
+                  stroke="currentColor"
+                  strokeOpacity="0.2"
+                  strokeDasharray="3 3"
+                  className="text-muted"
+                />
+                <path d={svgPath.area} fill="url(#dashSplitFill)" />
+                <path
+                  d={svgPath.line}
+                  fill="none"
+                  stroke="url(#dashSplitStroke)"
+                  strokeWidth="2.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                <circle
+                  cx={svgPath.last.x}
+                  cy={svgPath.last.y}
+                  r="4"
+                  className={
+                    svgPath.last.val >= 0 ? "fill-emerald-500" : "fill-rose-500"
+                  }
+                />
+              </svg>
+            ) : (
+              <div className="h-36 flex items-center justify-center text-xs text-muted text-center">
+                Add at least 2 closed trades to view your profit/loss curve.
               </div>
-              <i className="las la-angle-right text-secondary group-hover:translate-x-1 group-hover:text-success transition-all duration-300"></i>
-            </Link>
-            <Link href="/dashboard/reports" className="group flex items-center justify-between p-3 rounded-lg border border-subtle hover:border-info hover:bg-info/5 transition-all hover:shadow-[0_4_12px_rgba(37,99,235,0.1)]">
-              <div className="flex items-center gap-3">
-                <i className="las la-file-download text-xl text-info group-hover:scale-110 transition-transform duration-300"></i>
-                <div className="font-bold text-primary text-sm group-hover:text-info transition-colors">Export Reports</div>
-              </div>
-              <i className="las la-angle-right text-secondary group-hover:translate-x-1 group-hover:text-info transition-all duration-300"></i>
-            </Link>
-            <Link href="/dashboard/insights" className="group flex items-center justify-between p-3 rounded-lg border border-subtle hover:border-warning hover:bg-warning/5 transition-all hover:shadow-[0_4_12px_rgba(234,88,12,0.1)]">
-              <div className="flex items-center gap-3">
-                <i className="las la-lightbulb text-xl text-warning group-hover:scale-110 transition-transform duration-300"></i>
-                <div className="font-bold text-primary text-sm group-hover:text-warning transition-colors">View Insights</div>
-              </div>
-              <i className="las la-angle-right text-secondary group-hover:translate-x-1 group-hover:text-warning transition-all duration-300"></i>
-            </Link>
+            )}
           </CardContent>
         </Card>
       </div>
 
-      <NeedsReviewModal 
-        isOpen={isReviewModalOpen} 
-        onClose={() => setIsReviewModalOpen(false)} 
-        trades={tradesNeedingReview} 
-        onComplete={() => {
-           // Modal completion handler (can refetch or rely on reactive state)
-        }}
+      <NeedsReviewModal
+        isOpen={isReviewModalOpen}
+        onClose={() => setIsReviewModalOpen(false)}
+        trades={tradesNeedingReview}
+        onComplete={() => {}}
       />
     </div>
   );

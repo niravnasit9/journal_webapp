@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useState, useEffect } from "react";
 import { collection, getDocs, query, updateDoc, doc, orderBy } from "firebase/firestore";
@@ -127,12 +127,12 @@ export default function AdminSupportPage() {
               placeholder="Search tickets..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="input-premium bg-black border-default text-sm"
+              className="input-premium bg-base border-default text-sm"
             />
             <select 
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value as any)}
-              className="input-premium bg-black border-default text-sm font-bold text-secondary"
+              className="input-premium bg-base border-default text-sm font-bold text-secondary"
             >
               <option value="all">All Statuses</option>
               <option value="open">Open</option>
@@ -167,7 +167,7 @@ export default function AdminSupportPage() {
                     <td className="px-6 py-4">
                       {t.status === "open" 
                         ? <span className="bg-amber-500/10 text-amber-400 border border-amber-500/20 px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-widest">Open</span>
-                        : <span className="bg-neutral-800 text-muted px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-widest">Closed</span>
+                        : <span className="bg-elevated text-muted px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-widest">Closed</span>
                       }
                     </td>
                     <td className="px-6 py-4 text-muted font-mono text-xs">
@@ -208,7 +208,7 @@ export default function AdminSupportPage() {
               </button>
             </div>
             
-            <div className="p-6 flex-1 overflow-y-auto space-y-4 bg-black/50">
+            <div className="p-6 flex-1 overflow-y-auto space-y-4 bg-base">
               {messages.length === 0 ? (
                 <div className="text-center text-muted italic py-12">No messages found.</div>
               ) : (
@@ -236,7 +236,7 @@ export default function AdminSupportPage() {
                     value={replyText}
                     onChange={e => setReplyText(e.target.value)}
                     placeholder="Type your reply here..."
-                    className="input-premium w-full bg-black border-default h-24 resize-none"
+                    className="input-premium w-full bg-base border-default h-24 resize-none"
                   ></textarea>
                   <div className="flex justify-between items-center">
                     <button onClick={handleCloseTicket} className="btn-ghost text-rose-400 hover:text-rose-300 hover:bg-rose-500/10" disabled={isSubmitting}>

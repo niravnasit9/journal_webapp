@@ -118,7 +118,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
       {/* Sidebar (Desktop & Mobile Drawer) */}
       <aside 
-        className={`fixed md:sticky top-0 left-0 z-50 h-screen w-[260px] bg-surface border-r border-default transition-transform duration-300 ease-in-out flex flex-col shadow-2xl md:shadow-none animate-slide-in-left ${
+        className={`fixed md:sticky top-0 left-0 z-50 h-[100dvh] w-[260px] bg-surface border-r border-default transition-transform duration-300 ease-in-out flex flex-col shadow-2xl md:shadow-none animate-slide-in-left ${
           isMobileMenuOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"
         }`}
       >
@@ -180,7 +180,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             ))}
           </nav>
         </div>
-        <div className="mt-auto border-t border-subtle bg-elevated/30 p-4">
+        <div className="mt-auto shrink-0 border-t border-subtle bg-elevated/30 p-4">
           <div className="flex items-center gap-3 mb-4">
             <div className="w-10 h-10 rounded-full bg-elevated border border-default flex items-center justify-center shrink-0">
               <span className="text-sm font-black text-info">
@@ -222,8 +222,17 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                 ADMIN<span className="text-info">PANEL</span>
               </h1>
           </Link>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
             <ThemeToggle variant="icon" />
+            <button
+              type="button"
+              onClick={handleLogout}
+              title="Sign Out"
+              aria-label="Sign Out"
+              className="w-10 h-10 flex items-center justify-center rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400 hover:bg-rose-500/20 transition-colors cursor-pointer"
+            >
+              <i className="las la-sign-out-alt text-lg"></i>
+            </button>
             <button 
               className="w-10 h-10 flex items-center justify-center rounded-xl bg-elevated text-secondary hover:text-primary border border-default"
               onClick={() => setIsMobileMenuOpen(true)}

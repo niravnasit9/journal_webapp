@@ -117,6 +117,11 @@ export interface TradeDoc {
   exit_chart_url?: string;
   mistake_tags: string[];
 
+  // Public Sharing
+  is_public?: boolean;
+  shared_at?: string;
+  shared_currency?: "USD" | "INR";
+
   // Smart Form Fields
   stop_loss_price?: number;
   take_profit_price?: number;

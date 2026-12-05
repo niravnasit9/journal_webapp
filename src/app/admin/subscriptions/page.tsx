@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useState, useEffect } from "react";
 import { collection, getDocs, query, doc, updateDoc } from "firebase/firestore";
@@ -172,12 +172,12 @@ export default function AdminSubscriptionsPage() {
               placeholder="Search users..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="input-premium bg-black border-default text-sm"
+              className="input-premium bg-base border-default text-sm"
             />
             <select 
               value={filter}
               onChange={(e) => setFilter(e.target.value as any)}
-              className="input-premium bg-black border-default text-sm font-bold text-secondary"
+              className="input-premium bg-base border-default text-sm font-bold text-secondary"
             >
               <option value="All">All Users</option>
               <option value="Active">Active Plans</option>
@@ -218,7 +218,7 @@ export default function AdminSubscriptionsPage() {
                     <tr key={user.id} className="hover:bg-elevated/50 transition-colors border-b border-default">
                       <td className="px-6 py-4">
                         <div className="flex items-center gap-3">
-                          <div className="w-8 h-8 rounded-full bg-neutral-800 flex items-center justify-center overflow-hidden border border-strong">
+                          <div className="w-8 h-8 rounded-full bg-elevated flex items-center justify-center overflow-hidden border border-strong">
                             {user.photo_url ? (
                               <img src={user.photo_url} alt="" className="w-full h-full object-cover" />
                             ) : (
@@ -232,7 +232,7 @@ export default function AdminSubscriptionsPage() {
                         </div>
                       </td>
                       <td className="px-6 py-4">
-                        {user.subscription_tier === "free" && <span className="bg-neutral-800 text-neutral-300 px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-widest">Free</span>}
+                        {user.subscription_tier === "free" && <span className="bg-elevated text-neutral-300 px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-widest">Free</span>}
                         {user.subscription_tier === "starter" && <span className="bg-blue-500/10 text-blue-400 border border-blue-500/20 px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-widest">Starter</span>}
                         {user.subscription_tier === "pro" && <span className="bg-teal-500/10 text-teal-400 border border-teal-500/20 px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-widest">Pro</span>}
                         {user.subscription_tier === "elite" && <span className="bg-amber-500/10 text-amber-400 border border-amber-500/20 px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-widest shadow-sm">Elite</span>}
@@ -298,7 +298,7 @@ export default function AdminSubscriptionsPage() {
                       onClick={() => setSelectedTier(tier)}
                       className={`py-2 px-1 text-center rounded-xl text-xs font-bold uppercase tracking-widest transition-all border ${
                         selectedTier === tier 
-                          ? tier === "FREE" ? "bg-neutral-800 text-white border-neutral-600" 
+                          ? tier === "FREE" ? "bg-elevated text-white border-neutral-600" 
                           : tier === "STARTER" ? "bg-blue-500/20 text-blue-400 border-blue-500" 
                           : tier === "PRO" ? "bg-teal-500/20 text-teal-400 border-teal-500" 
                           : "bg-amber-500/20 text-amber-400 border-amber-500 shadow-sm"
@@ -322,7 +322,7 @@ export default function AdminSubscriptionsPage() {
                         onClick={() => setSelectedDuration(dur)}
                         className={`py-2 px-1 text-center rounded-xl text-xs font-bold uppercase tracking-widest transition-all border ${
                           selectedDuration === dur 
-                            ? "bg-white/10 text-white border-white/20" 
+                            ? "bg-elevated text-primary border-default" 
                             : "bg-elevated text-muted border-default hover:border-strong"
                         }`}
                       >

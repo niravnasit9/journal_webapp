@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useState, useEffect } from "react";
 import { doc, getDoc, setDoc } from "firebase/firestore";
@@ -102,7 +102,7 @@ export default function AdminSettingsPage() {
                       checked={settings.maintenance_mode} 
                       onChange={e => setSettings({...settings, maintenance_mode: e.target.checked})} 
                     />
-                    <div className="w-11 h-6 bg-neutral-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-neutral-400 peer-checked:after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-amber-500"></div>
+                    <div className="w-11 h-6 bg-elevated peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-neutral-400 peer-checked:after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-amber-500"></div>
                   </label>
                 </div>
 
@@ -118,7 +118,7 @@ export default function AdminSettingsPage() {
                       checked={newRegistrations} 
                       onChange={e => setNewRegistrations(e.target.checked)} 
                     />
-                    <div className="w-11 h-6 bg-neutral-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-500"></div>
+                    <div className="w-11 h-6 bg-elevated peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-500"></div>
                   </label>
                 </div>
 
@@ -136,7 +136,7 @@ export default function AdminSettingsPage() {
                       checked={settings.enable_domestic_markets || false} 
                       onChange={e => setSettings({...settings, enable_domestic_markets: e.target.checked})} 
                     />
-                    <div className="w-11 h-6 bg-neutral-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-orange-500"></div>
+                    <div className="w-11 h-6 bg-elevated peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-orange-500"></div>
                   </label>
                 </div>
 
@@ -163,7 +163,7 @@ export default function AdminSettingsPage() {
                       checked={strictAiEnforcement} 
                       onChange={e => setStrictAiEnforcement(e.target.checked)} 
                     />
-                    <div className="w-11 h-6 bg-neutral-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-neutral-400 peer-checked:after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-teal-500"></div>
+                    <div className="w-11 h-6 bg-elevated peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-neutral-400 peer-checked:after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-teal-500"></div>
                   </label>
                 </div>
 
@@ -177,7 +177,7 @@ export default function AdminSettingsPage() {
                       type="number" 
                       value={settings.ai_revenge_gap_mins}
                       onChange={e => setSettings({...settings, ai_revenge_gap_mins: Number(e.target.value)})}
-                      className="input-premium w-full bg-black border-default text-sm"
+                      className="input-premium w-full bg-base border-default text-sm"
                       min="1" max="120"
                     />
                   </div>
@@ -203,7 +203,7 @@ export default function AdminSettingsPage() {
                       type={showFmpKey ? "text" : "password"}
                       value={settings.fmp_api_key || ""}
                       onChange={e => setSettings({...settings, fmp_api_key: e.target.value})}
-                      className="input-premium w-full bg-black border-default text-sm pr-10"
+                      className="input-premium w-full bg-base border-default text-sm pr-10"
                       placeholder="Enter FMP API Key..."
                     />
                     <button
@@ -236,7 +236,7 @@ export default function AdminSettingsPage() {
                       type="number" 
                       value={defaultFreeTrialDays}
                       onChange={e => setDefaultFreeTrialDays(Number(e.target.value))}
-                      className="input-premium w-full bg-black border-default text-sm"
+                      className="input-premium w-full bg-base border-default text-sm"
                       min="0" max="365"
                     />
                   </div>
@@ -252,7 +252,7 @@ export default function AdminSettingsPage() {
                       type="email" 
                       value={supportEmail}
                       onChange={e => setSupportEmail(e.target.value)}
-                      className="input-premium w-full bg-black border-default text-sm"
+                      className="input-premium w-full bg-base border-default text-sm"
                     />
                   </div>
                 </div>

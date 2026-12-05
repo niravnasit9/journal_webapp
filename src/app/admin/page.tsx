@@ -93,215 +93,222 @@ export default function AdminOverview() {
   }
 
   return (
-    <div className="space-y-8 animate-fade-in-up font-sans">
-      <div className="flex items-center justify-between mb-8">
-        <div>
-          <h1 className="text-3xl font-black text-gray-900 dark:text-primary tracking-tight flex items-center gap-3">
-            <i className="las la-chart-pie text-4xl text-blue-500"></i>
-            Platform Overview
-          </h1>
-          <p className="text-muted dark:text-slate-400 font-medium mt-2">
-            Real-time analytics and user distribution.
+    <div className="space-y-6 max-w-7xl mx-auto animate-fade-in-up font-sans">
+      {/* Cockpit Hero Card */}
+      <div className="rounded-2xl bg-surface border border-default overflow-hidden shadow-sm">
+        <div className="h-1 w-full bg-blue-600" />
+        <div className="p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="flex items-start gap-4">
+            <div className="w-11 h-11 rounded-2xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center shrink-0 text-blue-600 dark:text-blue-400">
+              <i className="las la-chart-pie text-2xl" />
+            </div>
+            <div>
+              <h1 className="text-xl sm:text-2xl font-extrabold text-primary tracking-tight">
+                Platform Overview
+              </h1>
+              <p className="text-secondary text-xs sm:text-sm mt-0.5">
+                Real-time platform analytics, subscription breakdown, and user registrations.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3 bg-base p-2 rounded-xl border border-default">
+            <span className="text-xs font-bold text-muted pl-2">Market:</span>
+            <div className="w-28">
+              <CustomSelect
+                options={[
+                  { value: "GLOBAL", label: "Global" },
+                  { value: "DOMESTIC", label: "Domestic" },
+                ]}
+                value={marketFilter}
+                onChange={(val) => setMarketFilter(val as "GLOBAL" | "DOMESTIC")}
+              />
+            </div>
+            <div className="w-px h-5 bg-border-default" />
+            <span className="text-xs font-bold text-muted">Users:</span>
+            <div className="w-36">
+              <CustomSelect
+                options={[
+                  { value: "ALL", label: "All Tiers" },
+                  { value: "elite", label: "Elite Only" },
+                  { value: "pro", label: "Pro Only" },
+                  { value: "starter", label: "Starter Only" },
+                  { value: "free", label: "Free Only" },
+                ]}
+                value={tierFilter}
+                onChange={setTierFilter}
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Top 4 Subscription & User KPIs */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="rounded-2xl bg-surface border border-default border-t-2 border-t-blue-500 p-5">
+          <div className="flex items-center justify-between text-muted text-[11px] font-bold uppercase tracking-wider mb-2">
+            <span>Total Users</span>
+            <i className="las la-users text-base text-blue-600 dark:text-blue-400" />
+          </div>
+          <p className="text-2xl sm:text-3xl font-extrabold font-mono text-primary">
+            {stats.totalUsers}
           </p>
         </div>
-        
-        <div className="flex items-center gap-4 bg-white dark:bg-[#111318] p-2 rounded-xl border border-gray-200 dark:border-white/5 shadow-sm">
-          <span className="text-sm font-bold text-muted dark:text-slate-400 pl-3">Market:</span>
-          <div className="w-32">
-            <CustomSelect 
-              options={[
-                { value: "GLOBAL", label: "Global" },
-                { value: "DOMESTIC", label: "Domestic" }
-              ]}
-              value={marketFilter}
-              onChange={val => setMarketFilter(val as "GLOBAL" | "DOMESTIC")}
-            />
+
+        <div className="rounded-2xl bg-surface border border-default border-t-2 border-t-amber-500 p-5">
+          <div className="flex items-center justify-between text-muted text-[11px] font-bold uppercase tracking-wider mb-2">
+            <span>Elite Tier</span>
+            <i className="las la-crown text-base text-amber-600 dark:text-amber-400" />
           </div>
-          <div className="w-px h-6 bg-gray-200 dark:bg-white/10 mx-1"></div>
-          <span className="text-sm font-bold text-muted dark:text-slate-400">Users:</span>
-          <div className="w-40">
-            <CustomSelect 
-              options={[
-                { value: "ALL", label: "All Tiers" },
-                { value: "elite", label: "Elite Only" },
-                { value: "pro", label: "Pro Only" },
-                { value: "starter", label: "Starter Only" },
-                { value: "free", label: "Free Only" }
-              ]}
-              value={tierFilter}
-              onChange={setTierFilter}
-            />
+          <p className="text-2xl sm:text-3xl font-extrabold font-mono text-amber-600 dark:text-amber-400">
+            {stats.eliteUsers}
+          </p>
+        </div>
+
+        <div className="rounded-2xl bg-surface border border-default border-t-2 border-t-sky-500 p-5">
+          <div className="flex items-center justify-between text-muted text-[11px] font-bold uppercase tracking-wider mb-2">
+            <span>Pro Tier</span>
+            <i className="las la-star text-base text-sky-600 dark:text-sky-400" />
           </div>
+          <p className="text-2xl sm:text-3xl font-extrabold font-mono text-sky-600 dark:text-sky-400">
+            {stats.proUsers}
+          </p>
+        </div>
+
+        <div className="rounded-2xl bg-surface border border-default border-t-2 border-t-emerald-500 p-5">
+          <div className="flex items-center justify-between text-muted text-[11px] font-bold uppercase tracking-wider mb-2">
+            <span>Playbooks</span>
+            <i className="las la-book text-base text-emerald-600 dark:text-emerald-400" />
+          </div>
+          <p className="text-2xl sm:text-3xl font-extrabold font-mono text-emerald-600 dark:text-emerald-400">
+            {stats.totalStrategies}
+          </p>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        
-        {/* Total Users */}
-        <div className="bg-white dark:bg-[#111318] p-6 rounded-2xl border border-gray-200 dark:border-white/5 shadow-sm flex flex-col justify-between">
-          <div className="flex items-center gap-3 mb-4">
-            <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-500/10 flex items-center justify-center text-blue-500">
-              <i className="las la-users text-xl"></i>
-            </div>
-            <h3 className="text-sm font-bold text-muted dark:text-slate-400 uppercase tracking-widest">Total Users</h3>
+      {/* Bottom 4 Platform Activity KPIs */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="rounded-2xl bg-surface border border-default border-t-2 border-t-blue-500 p-5">
+          <div className="flex items-center justify-between text-muted text-[11px] font-bold uppercase tracking-wider mb-2">
+            <span>{marketFilter} Accounts</span>
+            <i className="las la-server text-base text-blue-600 dark:text-blue-400" />
           </div>
-          <p className="text-4xl font-black text-gray-900 dark:text-primary">{stats.totalUsers}</p>
+          <p className="text-2xl sm:text-3xl font-extrabold font-mono text-primary">
+            {marketAccounts}
+          </p>
+          <p className="text-xs text-muted mt-1">Out of {stats.totalAccounts} total</p>
         </div>
 
-        {/* Elite Users */}
-        <div className="bg-white dark:bg-[#111] p-4 sm:p-6 rounded-2xl border border-amber-200 dark:border-amber-500/20 shadow-sm relative overflow-hidden flex flex-col justify-between">
-          <div className="relative z-10 flex items-center gap-3 mb-4">
-            <div className="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-500/10 flex items-center justify-center text-amber-500">
-              <i className="las la-crown text-xl"></i>
-            </div>
-            <h3 className="text-sm font-bold text-amber-600 dark:text-amber-400 uppercase tracking-widest">Elite Subscriptions</h3>
+        <div className="rounded-2xl bg-surface border border-default border-t-2 border-t-emerald-500 p-5 min-w-0">
+          <div className="flex items-center justify-between text-muted text-[11px] font-bold uppercase tracking-wider mb-2">
+            <span>{marketFilter} Assets</span>
+            <i className="las la-wallet text-base text-emerald-600 dark:text-emerald-400" />
           </div>
-          <p className="relative z-10 text-4xl font-black text-amber-600 dark:text-amber-400">{stats.eliteUsers}</p>
-        </div>
-
-        {/* Pro Users */}
-        <div className="bg-white dark:bg-[#111] p-4 sm:p-6 rounded-2xl border border-teal-200 dark:border-teal-500/20 shadow-sm flex flex-col justify-between">
-          <div className="flex items-center gap-3 mb-4">
-            <div className="w-10 h-10 rounded-xl bg-yellow-50 dark:bg-yellow-500/10 flex items-center justify-center text-yellow-500">
-              <i className="las la-star text-xl"></i>
-            </div>
-            <h3 className="text-sm font-bold text-yellow-600 dark:text-yellow-500 uppercase tracking-widest">Pro Subscriptions</h3>
-          </div>
-          <p className="text-4xl font-black text-yellow-600 dark:text-yellow-500">{stats.proUsers}</p>
-        </div>
-
-        {/* Strategies Created */}
-        <div className="bg-white dark:bg-[#111318] p-6 rounded-2xl border border-emerald-200 dark:border-[#1c3026] shadow-sm flex flex-col justify-between">
-          <div className="flex items-center gap-3 mb-4">
-            <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 flex items-center justify-center text-emerald-500">
-              <i className="las la-book text-xl"></i>
-            </div>
-            <h3 className="text-sm font-bold text-emerald-600 dark:text-emerald-500 uppercase tracking-widest">Total Playbooks</h3>
-          </div>
-          <p className="text-4xl font-black text-emerald-600 dark:text-emerald-400">{stats.totalStrategies}</p>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        
-        {/* Connected Accounts */}
-        <div className="bg-white dark:bg-[#111318] p-6 rounded-2xl border border-blue-200 dark:border-[#1a2838] shadow-sm flex flex-col justify-between">
-          <div className="flex items-center gap-3 mb-4">
-            <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-500/10 flex items-center justify-center text-blue-500">
-              <i className="las la-server text-xl"></i>
-            </div>
-            <h3 className="text-sm font-bold text-blue-600 dark:text-blue-500 uppercase tracking-widest">{marketFilter} Accounts</h3>
-          </div>
-          <p className="text-4xl font-black text-blue-600 dark:text-blue-400">{marketAccounts}</p>
-          <div className="text-xs font-medium text-muted mt-2">Out of {stats.totalAccounts} total</div>
-        </div>
-
-        {/* Total Assets */}
-        <div className="bg-white dark:bg-[#111318] p-6 rounded-2xl border border-emerald-200 dark:border-[#1c3026] shadow-sm flex flex-col justify-between">
-          <div className="flex items-center gap-3 mb-4">
-            <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 flex items-center justify-center text-emerald-500">
-              <i className="las la-wallet text-xl"></i>
-            </div>
-            <h3 className="text-sm font-bold text-emerald-600 dark:text-emerald-500 uppercase tracking-widest">{marketFilter} Assets</h3>
-          </div>
-          <p className="text-4xl font-black text-emerald-600 dark:text-emerald-400">
+          <p className="text-2xl sm:text-3xl font-extrabold font-mono text-emerald-600 dark:text-emerald-400 truncate">
             {marketFilter === "DOMESTIC" ? "₹" : "$"}
-            {totalMarketAssets.toLocaleString(marketFilter === "DOMESTIC" ? 'en-IN' : 'en-US', { maximumFractionDigits: 0 })}
+            {totalMarketAssets.toLocaleString(
+              marketFilter === "DOMESTIC" ? "en-IN" : "en-US",
+              { maximumFractionDigits: 0 }
+            )}
           </p>
         </div>
 
-        {/* Total Trades */}
-        <div className="bg-white dark:bg-[#111318] p-6 rounded-2xl border border-orange-200 dark:border-[#33221c] shadow-sm flex flex-col justify-between">
-          <div className="flex items-center gap-3 mb-4">
-            <div className="w-10 h-10 rounded-xl bg-orange-50 dark:bg-orange-500/10 flex items-center justify-center text-orange-500">
-              <i className="las la-exchange-alt text-xl"></i>
-            </div>
-            <h3 className="text-sm font-bold text-orange-600 dark:text-orange-500 uppercase tracking-widest">Total Trades Logged</h3>
+        <div className="rounded-2xl bg-surface border border-default border-t-2 border-t-amber-500 p-5">
+          <div className="flex items-center justify-between text-muted text-[11px] font-bold uppercase tracking-wider mb-2">
+            <span>Total Trades</span>
+            <i className="las la-exchange-alt text-base text-amber-600 dark:text-amber-400" />
           </div>
-          <p className="text-4xl font-black text-orange-600 dark:text-orange-400">{stats.totalTrades}</p>
+          <p className="text-2xl sm:text-3xl font-extrabold font-mono text-primary">
+            {stats.totalTrades}
+          </p>
         </div>
 
-        {/* Estimated MRR */}
-        <div className="bg-white dark:bg-[#111318] p-4 sm:p-6 rounded-2xl border border-emerald-200 dark:border-emerald-500/20 shadow-sm flex flex-col justify-between">
-          <div className="flex items-center gap-3 mb-4">
-            <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 flex items-center justify-center text-emerald-500">
-              <i className="las la-dollar-sign text-xl"></i>
-            </div>
-            <h3 className="text-sm font-bold text-emerald-600 dark:text-emerald-500 uppercase tracking-widest">Estimated MRR</h3>
+        <div className="rounded-2xl bg-surface border border-default border-t-2 border-t-emerald-500 p-5">
+          <div className="flex items-center justify-between text-muted text-[11px] font-bold uppercase tracking-wider mb-2">
+            <span>Estimated MRR</span>
+            <i className="las la-dollar-sign text-base text-emerald-600 dark:text-emerald-400" />
           </div>
-          <p className="text-4xl font-black text-emerald-600 dark:text-emerald-400">${estimatedMRR.toLocaleString()}<span className="text-lg text-emerald-600/50">/mo</span></p>
+          <p className="text-2xl sm:text-3xl font-extrabold font-mono text-emerald-600 dark:text-emerald-400">
+            ${estimatedMRR.toLocaleString()}
+            <span className="text-sm text-muted font-normal">/mo</span>
+          </p>
         </div>
       </div>
 
-      {/* Complex Analytics Section */}
-      <div className="mt-8">
-        
-        {/* Recent Registrations Table */}
-        <div className="w-full bg-white dark:bg-[#111318] rounded-3xl border border-gray-200 dark:border-white/5 shadow-xl overflow-hidden flex flex-col">
-          <div className="p-6 md:p-8 border-b border-gray-100 dark:border-white/5 flex items-center justify-between">
-            <h2 className="text-xl font-black text-gray-900 dark:text-primary flex items-center gap-3">
-              <i className="las la-user-clock text-2xl text-blue-500"></i>
-              Recent Registrations
-            </h2>
-            <span className="px-3 py-1 bg-gray-100 dark:bg-white/5 text-muted dark:text-slate-400 text-[10px] font-black uppercase tracking-widest rounded-lg">Top 10</span>
-          </div>
-          <div className="overflow-x-auto flex-1">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-[#fafafa] dark:bg-[#0a0f1c] text-xs font-bold text-secondary dark:text-slate-500 uppercase tracking-widest">
+      {/* Recent Registrations Table */}
+      <div className="w-full rounded-2xl bg-surface border border-default shadow-sm overflow-hidden">
+        <div className="px-6 py-4 bg-elevated/40 border-b border-subtle flex items-center justify-between">
+          <h2 className="text-base font-bold text-primary flex items-center gap-2">
+            <i className="las la-user-clock text-xl text-blue-600 dark:text-blue-400" />
+            Recent Registrations
+          </h2>
+          <span className="px-2.5 py-1 bg-base border border-subtle text-secondary text-[11px] font-bold uppercase tracking-wider rounded-lg">
+            Top 10
+          </span>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead className="bg-base text-[11px] font-bold text-muted uppercase tracking-wider border-b border-subtle">
+              <tr>
+                <th className="px-6 py-3">User</th>
+                <th className="px-6 py-3">Tier</th>
+                <th className="px-6 py-3 text-right">Joined</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-subtle">
+              {filteredUsers.length === 0 ? (
                 <tr>
-                  <th className="px-6 py-4">User</th>
-                  <th className="px-6 py-4">Tier</th>
-                  <th className="px-6 py-4 text-right">Joined</th>
+                  <td colSpan={3} className="px-6 py-8 text-center text-secondary">
+                    No users found in this tier.
+                  </td>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100 dark:divide-white/5">
-                {filteredUsers.length === 0 ? (
-                  <tr>
-                    <td colSpan={3} className="px-6 py-8 text-center text-muted dark:text-slate-400">
-                      No users found in this tier.
+              ) : (
+                filteredUsers.slice(0, 10).map((u) => (
+                  <tr key={u.uid} className="hover:bg-elevated/40 transition-colors">
+                    <td className="px-6 py-3.5">
+                      <div className="flex items-center gap-3">
+                        <div className="w-8 h-8 rounded-lg bg-elevated flex items-center justify-center shrink-0 border border-default overflow-hidden">
+                          {u.photo_url ? (
+                            <img src={u.photo_url} alt="Profile" className="w-full h-full object-cover" />
+                          ) : (
+                            <i className="las la-user text-secondary" />
+                          )}
+                        </div>
+                        <div>
+                          <p className="font-semibold text-primary">{u.name || "Unknown"}</p>
+                          <p className="text-xs text-muted">{u.email}</p>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-6 py-3.5">
+                      <span
+                        className={`text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full border ${
+                          u.subscription_tier === "elite"
+                            ? "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20"
+                            : u.subscription_tier === "pro"
+                            ? "bg-sky-500/10 text-sky-600 dark:text-sky-400 border-sky-500/20"
+                            : u.subscription_tier === "starter"
+                            ? "bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20"
+                            : "bg-elevated text-muted border-subtle"
+                        }`}
+                      >
+                        {u.subscription_tier || "free"}
+                      </span>
+                    </td>
+                    <td className="px-6 py-3.5 text-right font-mono text-secondary text-xs">
+                      {new Date(u.created_at).toLocaleDateString(undefined, {
+                        month: "short",
+                        day: "numeric",
+                        year: "numeric",
+                      })}
                     </td>
                   </tr>
-                ) : (
-                  filteredUsers.slice(0, 10).map(u => (
-                    <tr key={u.uid} className="hover:bg-gray-50 dark:hover:bg-white/5 transition-colors">
-                      <td className="px-6 py-4">
-                        <div className="flex items-center gap-3">
-                          <div className="w-8 h-8 rounded-lg bg-gray-100 dark:bg-white/5 flex items-center justify-center shrink-0 border border-gray-200 dark:border-white/10">
-                            {u.photo_url ? (
-                              <img src={u.photo_url} alt="Profile" className="w-full h-full rounded-lg object-cover" />
-                            ) : (
-                              <i className="las la-user text-secondary"></i>
-                            )}
-                          </div>
-                          <div>
-                            <p className="font-bold text-gray-900 dark:text-primary">{u.name || "Unknown"}</p>
-                            <p className="text-[10px] text-muted">{u.email}</p>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="px-6 py-4">
-                        {u.subscription_tier === "elite" ? (
-                          <span className="text-amber-600 dark:text-amber-400 font-black uppercase tracking-widest text-[10px]">ELITE</span>
-                        ) : u.subscription_tier === "pro" ? (
-                          <span className="text-yellow-600 dark:text-yellow-500 font-black uppercase tracking-widest text-[10px]">PRO</span>
-                        ) : u.subscription_tier === "starter" ? (
-                          <span className="text-blue-600 dark:text-blue-500 font-black uppercase tracking-widest text-[10px]">STARTER</span>
-                        ) : (
-                          <span className="text-muted font-black uppercase tracking-widest text-[10px]">FREE</span>
-                        )}
-                      </td>
-                      <td className="px-6 py-4 text-right font-medium text-muted dark:text-slate-400 text-xs">
-                        {new Date(u.created_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
+                ))
+              )}
+            </tbody>
+          </table>
         </div>
       </div>
-      
     </div>
   );
 }

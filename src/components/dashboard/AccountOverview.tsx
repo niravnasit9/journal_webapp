@@ -1,9 +1,9 @@
-﻿"use client";
+"use client";
 
 import { useState } from "react";
 import { useUiStore } from "@/store/useUiStore";
 import { AccountDoc, TradeDoc } from "@/lib/firebase/schema";
-import { Area, AreaChart, ResponsiveContainer, XAxis, YAxis, Tooltip, CartesianGrid } from "recharts";
+import { Area, AreaChart, ResponsiveContainer, XAxis, YAxis, Tooltip, CartesianGrid, ReferenceLine } from "recharts";
 
 interface AccountOverviewProps {
   account: AccountDoc;
@@ -15,6 +15,7 @@ export default function AccountOverview({ account, trades }: AccountOverviewProp
   const isDomestic = activeWorkspace === "DOMESTIC";
 
   const [includeIpo, setIncludeIpo] = useState(false);
+  const [chartMode, setChartMode] = useState<"pnl" | "equity">("pnl");
 
   const formatCurrency = (val: number) => {
     return new Intl.NumberFormat('en-IN', {
@@ -27,7 +28,9 @@ export default function AccountOverview({ account, trades }: AccountOverviewProp
   let actualTradePnl = 0;
   let actualIpoPnl = 0;
   trades.forEach(t => {
-    const pnl = isDomestic ? ((t as any).net_pnl ?? ((t as any).domestic_segment === 'IPO' ? t.profit_loss : 0)) : (t.profit_loss || 0);
+    const pnl = isDomestic
+      ? ((t as any).net_pnl ?? t.profit_loss ?? 0)
+      : ((t.profit_loss || 0) - (t.commission || 0));
     if ((t as any).domestic_segment === 'IPO') {
       actualIpoPnl += pnl;
     } else {
@@ -55,10 +58,12 @@ export default function AccountOverview({ account, trades }: AccountOverviewProp
   let ipoPnl = 0;
   let tradePnl = 0;
 
-  const equityCurve = [{ tradeIndex: 0, label: 'Start', equity: account.initial_balance }];
+  const equityCurve = [{ tradeIndex: 0, label: 'Start', equity: account.initial_balance, netPnl: 0, tradePnl: 0 }];
 
   chronoTrades.forEach((t, i) => {
-    const pnl = isDomestic ? ((t as any).net_pnl ?? ((t as any).domestic_segment === 'IPO' ? t.profit_loss : 0)) : (t.profit_loss || 0);
+    const pnl = isDomestic
+      ? ((t as any).net_pnl ?? t.profit_loss ?? 0)
+      : ((t.profit_loss || 0) - (t.commission || 0));
     currentEquity += pnl;
 
     if (pnl > 0) {
@@ -82,9 +87,22 @@ export default function AccountOverview({ account, trades }: AccountOverviewProp
     equityCurve.push({
       tradeIndex: i + 1,
       label: new Date(t.close_time).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }),
-      equity: currentEquity
+      equity: currentEquity,
+      netPnl: currentEquity - account.initial_balance,
+      tradePnl: pnl,
     });
   });
+
+  const baseline = chartMode === "pnl" ? 0 : account.initial_balance;
+  const chartValues = equityCurve.map((d) => (chartMode === "pnl" ? d.netPnl : d.equity));
+  const dataMax = Math.max(...chartValues);
+  const dataMin = Math.min(...chartValues);
+  const splitOffset =
+    dataMax <= baseline
+      ? 0
+      : dataMin >= baseline
+      ? 1
+      : (dataMax - baseline) / (dataMax - dataMin);
 
   const totalTrades = totalWins + totalLosses;
   const winRate = totalTrades > 0 ? (totalWins / totalTrades) * 100 : 0;
@@ -95,19 +113,21 @@ export default function AccountOverview({ account, trades }: AccountOverviewProp
   return (
     <div className="space-y-6">
       <div className="flex justify-between items-center">
-        <h2 className="text-lg font-black text-slate-900 dark:text-white tracking-tight">Account Overview</h2>
-        <button 
-          onClick={() => setIncludeIpo(!includeIpo)}
-          className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors border ${
-            includeIpo 
-              ? 'bg-blue-500/10 border-blue-500/50 text-blue-500' 
-              : 'bg-elevated border-default text-secondary hover:text-primary hover:border-primary/30'
-          }`}
-          title="Toggle Combined IPO + Trading"
-        >
-          <i className={`las ${includeIpo ? 'la-compress-arrows-alt' : 'la-expand-arrows-alt'} text-lg`}></i>
-          {includeIpo ? 'Combined View' : 'Trading Only'}
-        </button>
+        <h2 className="text-lg font-bold text-primary tracking-tight">Account Overview</h2>
+        {isDomestic && (
+          <button 
+            onClick={() => setIncludeIpo(!includeIpo)}
+            className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors border cursor-pointer ${
+              includeIpo 
+                ? 'bg-blue-500/10 border-blue-500/40 text-blue-600 dark:text-blue-400' 
+                : 'bg-elevated border-default text-secondary hover:text-primary'
+            }`}
+            title="Toggle Combined IPO + Trading"
+          >
+            <i className={`las ${includeIpo ? 'la-compress-arrows-alt' : 'la-expand-arrows-alt'} text-base`}></i>
+            {includeIpo ? 'Combined View' : 'Trading Only'}
+          </button>
+        )}
       </div>
 
       {/* Top Metrics Grid */}
@@ -142,20 +162,22 @@ export default function AccountOverview({ account, trades }: AccountOverviewProp
             </div>
 
             {/* P&L Breakdown */}
-            <div className="mt-5 pt-4 border-t border-subtle grid grid-cols-2 gap-4 text-sm">
-              <div>
-                <span className="text-[10px] text-secondary uppercase font-bold tracking-widest block mb-1">Trades P&L</span>
-                <span className={`font-bold ${actualTradePnl >= 0 ? 'text-emerald-500' : 'text-rose-500'}`}>
-                  {actualTradePnl > 0 ? '+' : ''}{formatCurrency(actualTradePnl)}
-                </span>
+            {isDomestic && (
+              <div className="mt-5 pt-4 border-t border-subtle grid grid-cols-2 gap-4 text-sm">
+                <div>
+                  <span className="text-[10px] text-secondary uppercase font-bold tracking-widest block mb-1">Trades P&amp;L</span>
+                  <span className={`font-bold ${actualTradePnl >= 0 ? 'text-emerald-500' : 'text-rose-500'}`}>
+                    {actualTradePnl > 0 ? '+' : ''}{formatCurrency(actualTradePnl)}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[10px] text-secondary uppercase font-bold tracking-widest block mb-1">IPO P&amp;L</span>
+                  <span className={`font-bold ${actualIpoPnl >= 0 ? 'text-emerald-500' : 'text-rose-500'}`}>
+                    {actualIpoPnl > 0 ? '+' : ''}{formatCurrency(actualIpoPnl)}
+                  </span>
+                </div>
               </div>
-              <div>
-                <span className="text-[10px] text-secondary uppercase font-bold tracking-widest block mb-1">IPO P&L</span>
-                <span className={`font-bold ${actualIpoPnl >= 0 ? 'text-emerald-500' : 'text-rose-500'}`}>
-                  {actualIpoPnl > 0 ? '+' : ''}{formatCurrency(actualIpoPnl)}
-                </span>
-              </div>
-            </div>
+            )}
           </div>
         </div>
 
@@ -176,50 +198,133 @@ export default function AccountOverview({ account, trades }: AccountOverviewProp
       {/* Equity Curve & Secondary Metrics */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Chart */}
-        <div className="lg:col-span-2 bg-surface/50 border border-default rounded-xl p-6">
-          <div className="flex items-center justify-between mb-6">
-            <h3 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-widest">Equity Curve {includeIpo && <span className="text-blue-500 ml-1">(Combined)</span>}</h3>
+        <div className="lg:col-span-2 bg-surface border border-default rounded-2xl p-5 sm:p-6 shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+            <div>
+              <h3 className="text-sm font-bold text-primary uppercase tracking-wider flex items-center gap-2">
+                {chartMode === "pnl" ? "Cumulative Profit / Loss" : "Account Equity Curve"}
+                {includeIpo && isDomestic && (
+                  <span className="text-blue-600 dark:text-blue-400 text-xs font-semibold">(Combined)</span>
+                )}
+              </h3>
+              <p className="text-xs text-secondary mt-0.5">
+                Green above {chartMode === "pnl" ? "breakeven" : "starting balance"}, rose below
+              </p>
+            </div>
+
+            <div className="flex items-center bg-base border border-default rounded-xl p-0.5 text-xs font-semibold">
+              <button
+                type="button"
+                onClick={() => setChartMode("pnl")}
+                className={`px-3 py-1 rounded-lg transition-colors cursor-pointer ${
+                  chartMode === "pnl"
+                    ? "bg-blue-600 text-white"
+                    : "text-secondary hover:text-primary"
+                }`}
+              >
+                Net P&amp;L
+              </button>
+              <button
+                type="button"
+                onClick={() => setChartMode("equity")}
+                className={`px-3 py-1 rounded-lg transition-colors cursor-pointer ${
+                  chartMode === "equity"
+                    ? "bg-blue-600 text-white"
+                    : "text-secondary hover:text-primary"
+                }`}
+              >
+                Equity
+              </button>
+            </div>
           </div>
-          <div className="h-[250px] w-full">
+
+          <div className="h-[260px] w-full">
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={equityCurve} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
                 <defs>
-                  <linearGradient id="colorEquity" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.3}/>
-                    <stop offset="95%" stopColor="#3b82f6" stopOpacity={0}/>
+                  <linearGradient id="splitStroke" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset={splitOffset} stopColor="#10b981" stopOpacity={1} />
+                    <stop offset={splitOffset} stopColor="#f43f5e" stopOpacity={1} />
+                  </linearGradient>
+                  <linearGradient id="splitFill" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#10b981" stopOpacity={0.28} />
+                    <stop offset={splitOffset} stopColor="#10b981" stopOpacity={0.04} />
+                    <stop offset={splitOffset} stopColor="#f43f5e" stopOpacity={0.04} />
+                    <stop offset="100%" stopColor="#f43f5e" stopOpacity={0.28} />
                   </linearGradient>
                 </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="var(--border-default)" vertical={false} />
-                <XAxis dataKey="tradeIndex" stroke="var(--text-muted)" fontSize={12} tickLine={false} axisLine={false} minTickGap={10} tickFormatter={(val) => val === 0 ? 'Start' : `T${val}`} />
-                <YAxis 
-                  stroke="var(--text-muted)" 
-                  fontSize={12} 
-                  tickLine={false} 
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--border-subtle)" vertical={false} />
+                <XAxis
+                  dataKey="tradeIndex"
+                  stroke="var(--text-muted)"
+                  fontSize={11}
+                  tickLine={false}
                   axisLine={false}
-                  tickFormatter={(val) => `₹${(val / 1000).toFixed(0)}k`}
-                  domain={['auto', 'auto']}
+                  minTickGap={12}
+                  tickFormatter={(val) => (val === 0 ? "Start" : `T${val}`)}
                 />
-                <Tooltip 
-                  contentStyle={{ backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border-default)', borderRadius: '8px' }}
-                  itemStyle={{ color: 'var(--text-primary)', fontWeight: 'bold' }}
-                  formatter={(value: any) => [formatCurrency(Number(value || 0)), 'Equity']}
-                  labelFormatter={(label, payload) => {
-                    if (payload && payload.length > 0) {
-                      const data = payload[0].payload;
-                      return data.tradeIndex === 0 ? 'Start' : `Trade #${data.tradeIndex} (${data.label})`;
-                    }
-                    return label;
+                <YAxis
+                  stroke="var(--text-muted)"
+                  fontSize={11}
+                  tickLine={false}
+                  axisLine={false}
+                  tickFormatter={(val) => {
+                    const sym = isDomestic ? "₹" : "$";
+                    const sign = val < 0 ? "-" : "";
+                    const abs = Math.abs(val);
+                    return abs >= 1000 ? `${sign}${sym}${(abs / 1000).toFixed(1)}k` : `${sign}${sym}${abs}`;
                   }}
-                  labelStyle={{ color: 'var(--text-muted)', marginBottom: '4px' }}
+                  domain={["auto", "auto"]}
                 />
-                <Area 
-                  type="monotone" 
-                  dataKey="equity" 
-                  stroke="#3b82f6" 
-                  strokeWidth={3}
-                  fillOpacity={1} 
-                  fill="url(#colorEquity)" 
-                  animationDuration={1500}
+                <ReferenceLine
+                  y={baseline}
+                  stroke="var(--text-muted)"
+                  strokeDasharray="4 4"
+                  strokeOpacity={0.6}
+                />
+                <Tooltip
+                  content={({ active, payload }) => {
+                    if (!active || !payload || payload.length === 0) return null;
+                    const pt = payload[0].payload;
+                    const isPos = pt.netPnl >= 0;
+                    const isTradeWin = pt.tradePnl >= 0;
+                    return (
+                      <div className="rounded-xl bg-surface border border-default shadow-lg p-3 text-xs space-y-1.5 min-w-[170px]">
+                        <div className="font-bold text-primary border-b border-subtle pb-1">
+                          {pt.tradeIndex === 0 ? "Starting Balance" : `Trade #${pt.tradeIndex} · ${pt.label}`}
+                        </div>
+                        {pt.tradeIndex > 0 && (
+                          <div className="flex justify-between gap-4">
+                            <span className="text-muted">Trade P&amp;L</span>
+                            <span className={`font-mono font-bold ${isTradeWin ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}`}>
+                              {isTradeWin ? "+" : ""}{formatCurrency(pt.tradePnl)}
+                            </span>
+                          </div>
+                        )}
+                        <div className="flex justify-between gap-4">
+                          <span className="text-muted">Net P&amp;L</span>
+                          <span className={`font-mono font-bold ${isPos ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}`}>
+                            {isPos ? "+" : ""}{formatCurrency(pt.netPnl)}
+                          </span>
+                        </div>
+                        <div className="flex justify-between gap-4">
+                          <span className="text-muted">Equity</span>
+                          <span className="font-mono font-bold text-primary">
+                            {formatCurrency(pt.equity)}
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  }}
+                />
+                <Area
+                  type="monotone"
+                  dataKey={chartMode === "pnl" ? "netPnl" : "equity"}
+                  stroke="url(#splitStroke)"
+                  strokeWidth={2.5}
+                  fillOpacity={1}
+                  fill="url(#splitFill)"
+                  animationDuration={900}
                 />
               </AreaChart>
             </ResponsiveContainer>

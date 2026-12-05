@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import React, { useState, useMemo } from "react";
 import { useUiStore } from "@/store/useUiStore";
@@ -12,17 +12,18 @@ interface TradingHistoryProps {
   onDeleteTrade?: (tradeId: string) => void;
 }
 
-export default function TradingHistory({ executions, onEditTrade, onDeleteTrade }: TradingHistoryProps) {
+export default function TradingHistory({ executions }: TradingHistoryProps) {
   const { activeWorkspace } = useUiStore();
   const isDomestic = activeWorkspace === "DOMESTIC";
 
-  // ── Filter state ──────────────────────────────────────────────────────────
   const [symbolSearch, setSymbolSearch] = useState("");
-  const [datePreset, setDatePreset] = useState<DateRangePreset>('all');
+  const [datePreset, setDatePreset] = useState<DateRangePreset>("all");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [directionFilter, setDirectionFilter] = useState<"ALL" | "BUY" | "SELL">("ALL");
   const [segmentFilter, setSegmentFilter] = useState("ALL");
+  const [sortOrder, setSortOrder] = useState<"desc" | "asc">("desc");
+  const [collapsedDates, setCollapsedDates] = useState<Record<string, boolean>>({});
 
   const formatCurrency = (val: number) =>
     new Intl.NumberFormat("en-IN", {
@@ -30,21 +31,24 @@ export default function TradingHistory({ executions, onEditTrade, onDeleteTrade 
       currency: isDomestic ? "INR" : "USD",
     }).format(val);
 
-  const formatDate = (dateStr: string) => {
-    try { return format(new Date(dateStr), "dd/MM/yy HH:mm:ss"); }
-    catch { return dateStr || "—"; }
+  const formatTime = (dateStr: string) => {
+    try {
+      return format(new Date(dateStr), "HH:mm:ss");
+    } catch {
+      return dateStr || "—";
+    }
   };
 
-  // Unique segments from data
   const segments = useMemo(() => {
     const s = new Set<string>();
-    executions.forEach(e => { if ((e as any).domestic_segment) s.add((e as any).domestic_segment); });
+    executions.forEach((e) => {
+      if ((e as any).domestic_segment) s.add((e as any).domestic_segment);
+    });
     return Array.from(s);
   }, [executions]);
 
-  // ── Apply filters ─────────────────────────────────────────────────────────
   const filtered = useMemo(() => {
-    return executions.filter(e => {
+    const list = executions.filter((e) => {
       const execDate = (e.time || "").split("T")[0];
       if (dateFrom && execDate < dateFrom) return false;
       if (dateTo && execDate > dateTo) return false;
@@ -59,87 +63,132 @@ export default function TradingHistory({ executions, onEditTrade, onDeleteTrade 
       if (segmentFilter !== "ALL" && (e as any).domestic_segment !== segmentFilter) return false;
       return true;
     });
-  }, [executions, dateFrom, dateTo, symbolSearch, directionFilter, segmentFilter]);
 
-  // Group by date (descending)
+    return [...list].sort((a, b) => {
+      const diff = new Date(a.time).getTime() - new Date(b.time).getTime();
+      return sortOrder === "desc" ? -diff : diff;
+    });
+  }, [executions, dateFrom, dateTo, symbolSearch, directionFilter, segmentFilter, sortOrder]);
+
   const groupedByDate = useMemo(() => {
     const groups: Record<string, RawExecutionDoc[]> = {};
-    filtered.forEach(e => {
+    filtered.forEach((e) => {
       const date = (e.time || "").split("T")[0];
       if (!groups[date]) groups[date] = [];
       groups[date].push(e);
     });
     return Object.keys(groups)
-      .sort((a, b) => b.localeCompare(a)) // descending
-      .map(date => {
+      .sort((a, b) => (sortOrder === "desc" ? b.localeCompare(a) : a.localeCompare(b)))
+      .map((date) => {
         const dayExecs = groups[date];
-        const dailyBuys = dayExecs.filter(e => e.direction === "BUY").length;
-        const dailySells = dayExecs.filter(e => e.direction === "SELL").length;
-        const dailyTaxes = dayExecs.reduce((s, e) => s + ((e.brokerage || 0) + (e.stt || 0) + (e.transaction_charges || 0) + (e.gst || 0) + (e.sebi || 0) + (e.stamp_duty || 0)), 0);
-        return { date, dayExecs, dailyBuys, dailySells, dailyTaxes };
+        const dailyBuys = dayExecs.filter((e) => e.direction === "BUY").length;
+        const dailySells = dayExecs.filter((e) => e.direction === "SELL").length;
+        const dailyTurnover = dayExecs.reduce(
+          (s, e) => s + (e.quantity || 0) * (e.price || 0),
+          0
+        );
+        const dailyTaxes = dayExecs.reduce(
+          (s, e) =>
+            s +
+            ((e.brokerage || 0) +
+              (e.stt || 0) +
+              (e.transaction_charges || 0) +
+              (e.gst || 0) +
+              (e.sebi || 0) +
+              (e.stamp_duty || 0)),
+          0
+        );
+        return { date, dayExecs, dailyBuys, dailySells, dailyTurnover, dailyTaxes };
       });
-  }, [filtered]);
+  }, [filtered, sortOrder]);
 
-  // ── Summary ───────────────────────────────────────────────────────────────
-  const totalBuys = filtered.filter(e => e.direction === "BUY").length;
-  const totalSells = filtered.filter(e => e.direction === "SELL").length;
-  const totalTaxes = filtered.reduce((s, e) => s + ((e.brokerage || 0) + (e.stt || 0) + (e.transaction_charges || 0) + (e.gst || 0) + (e.sebi || 0) + (e.stamp_duty || 0)), 0);
+  const totalBuys = filtered.filter((e) => e.direction === "BUY").length;
+  const totalSells = filtered.filter((e) => e.direction === "SELL").length;
+  const totalFills = totalBuys + totalSells;
+  const buyPct = totalFills > 0 ? (totalBuys / totalFills) * 100 : 50;
+  const totalTaxes = filtered.reduce(
+    (s, e) =>
+      s +
+      ((e.brokerage || 0) +
+        (e.stt || 0) +
+        (e.transaction_charges || 0) +
+        (e.gst || 0) +
+        (e.sebi || 0) +
+        (e.stamp_duty || 0)),
+    0
+  );
 
-  const hasActiveFilters = dateFrom || dateTo || symbolSearch || directionFilter !== "ALL" || segmentFilter !== "ALL";
+  const hasActiveFilters =
+    dateFrom || dateTo || symbolSearch || directionFilter !== "ALL" || segmentFilter !== "ALL";
 
   const clearFilters = () => {
-    setDateFrom(""); setDateTo(""); setSymbolSearch("");
-    setDirectionFilter("ALL"); setSegmentFilter("ALL");
+    setDateFrom("");
+    setDateTo("");
+    setSymbolSearch("");
+    setDirectionFilter("ALL");
+    setSegmentFilter("ALL");
+    setDatePreset("all");
+  };
+
+  const toggleDate = (date: string) => {
+    setCollapsedDates((prev) => ({ ...prev, [date]: !prev[date] }));
   };
 
   return (
-    <div className="premium-card p-0 overflow-hidden">
-      {/* Header */}
-      <div className="bg-elevated border-b border-default p-5 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-sm font-bold text-primary uppercase tracking-widest">Trading History</h2>
-          <p className="text-xs text-muted mt-0.5">
-            {filtered.length} of {executions.length} execution{executions.length !== 1 ? "s" : ""}
-            {hasActiveFilters && <span className="ml-1 text-blue-400">(filtered)</span>}
-          </p>
-        </div>
-        <div className="flex items-center gap-2 flex-wrap">
-          <span className="text-xs font-bold px-3 py-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 text-emerald-400">
-            {totalBuys} BUY
-          </span>
-          <span className="text-xs font-bold px-3 py-1.5 rounded-full border border-rose-500/25 bg-rose-500/10 text-rose-400">
-            {totalSells} SELL
-          </span>
-          {isDomestic && (
-            <span className="text-xs font-mono px-3 py-1.5 rounded-full border border-rose-500/20 bg-rose-500/5 text-rose-400">
-              Total Tax {formatCurrency(totalTaxes)}
-            </span>
-          )}
-          <span className="text-xs font-mono px-3 py-1.5 rounded-full border border-default bg-background text-secondary">
-            {filtered.length} Trades
-          </span>
-        </div>
-      </div>
-
-      {/* Filter Bar */}
-      <div className="border-b border-default bg-background/50 px-5 py-4 flex flex-col gap-4">
-        {/* Top Row: Search and Date */}
+    <div className="space-y-5">
+      {/* Top Filter & Summary Card */}
+      <div className="rounded-2xl bg-surface border border-default p-5 space-y-4 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h2 className="text-lg font-bold text-primary tracking-tight">
+              Execution History
+            </h2>
+            <p className="text-xs text-secondary mt-0.5">
+              {filtered.length} of {executions.length} fills across{" "}
+              {groupedByDate.length} {groupedByDate.length === 1 ? "day" : "days"}
+            </p>
+          </div>
+
           <div className="flex flex-wrap items-center gap-3">
-            {/* Symbol Search */}
+            {/* Buy / Sell Ratio Pill */}
+            <div className="flex items-center gap-2.5 bg-base border border-default rounded-xl px-3 py-1.5">
+              <span className="text-xs font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                {totalBuys} BUY
+              </span>
+              <div className="w-16 h-1.5 rounded-full bg-rose-500/40 overflow-hidden">
+                <div
+                  className="h-full bg-emerald-500"
+                  style={{ width: `${buyPct}%` }}
+                />
+              </div>
+              <span className="text-xs font-mono font-bold text-rose-600 dark:text-rose-400">
+                {totalSells} SELL
+              </span>
+            </div>
+
+            {isDomestic && totalTaxes > 0 && (
+              <span className="text-xs font-mono px-3 py-1.5 rounded-xl border border-rose-500/20 bg-rose-500/5 text-rose-600 dark:text-rose-400">
+                Tax {formatCurrency(totalTaxes)}
+              </span>
+            )}
+          </div>
+        </div>
+
+        {/* Filter Controls */}
+        <div className="pt-3 border-t border-subtle flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
             <div className="relative">
-              <i className="las la-search absolute left-3 top-1/2 -translate-y-1/2 text-muted text-sm"></i>
+              <i className="las la-search absolute left-3 top-1/2 -translate-y-1/2 text-muted text-sm" />
               <input
                 type="text"
-                placeholder="Symbol..."
+                placeholder="Filter symbol..."
                 value={symbolSearch}
-                onChange={e => setSymbolSearch(e.target.value)}
-                className="input-premium pl-8 py-1.5 text-xs w-48"
+                onChange={(e) => setSymbolSearch(e.target.value)}
+                className="bg-base border border-default rounded-xl pl-8 pr-3 py-1.5 text-xs text-primary outline-none focus:border-blue-500 w-44"
               />
             </div>
 
-            {/* Date Range Picker */}
-            <div className="z-50">
+            <div className="z-40">
               <DateRangePicker
                 value={datePreset}
                 onChange={(range: DateRange) => {
@@ -149,171 +198,243 @@ export default function TradingHistory({ executions, onEditTrade, onDeleteTrade 
                 }}
               />
             </div>
+
+            <button
+              type="button"
+              onClick={() => setSortOrder(sortOrder === "desc" ? "asc" : "desc")}
+              className="px-3 py-1.5 rounded-xl bg-base border border-default text-xs font-semibold text-secondary hover:text-primary transition-colors cursor-pointer flex items-center gap-1.5"
+            >
+              <i className={`las ${sortOrder === "desc" ? "la-sort-amount-down" : "la-sort-amount-up"}`} />
+              {sortOrder === "desc" ? "Newest" : "Oldest"}
+            </button>
+
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="px-3 py-1.5 rounded-xl text-xs font-semibold text-rose-600 dark:text-rose-400 bg-rose-500/10 border border-rose-500/20 hover:bg-rose-500/15 transition-colors cursor-pointer"
+              >
+                Reset
+              </button>
+            )}
           </div>
 
-          {/* Clear Button */}
-          {hasActiveFilters && (
-            <button onClick={clearFilters}
-              className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold text-rose-400 hover:bg-rose-500/10 transition-colors border border-rose-500/20">
-              <i className="las la-times"></i> Clear Filters
-            </button>
-          )}
-        </div>
-
-        {/* Bottom Row: Toggle Buttons */}
-        <div className="flex flex-wrap items-center gap-4">
-          {/* Direction toggle */}
-          <div className="flex items-center gap-2">
-            <span className="text-[10px] font-bold text-muted uppercase tracking-widest">Direction:</span>
-            <div className="flex rounded-lg border border-default overflow-hidden text-xs font-bold">
-              {(["ALL", "BUY", "SELL"] as const).map((v, i) => (
-                <button key={v} onClick={() => setDirectionFilter(v)}
-                  className={`px-3 py-1.5 transition-colors ${directionFilter === v
-                    ? v === "BUY" ? "bg-emerald-500/20 text-emerald-400"
-                      : v === "SELL" ? "bg-rose-500/20 text-rose-400"
-                        : "bg-elevated text-primary"
-                    : "text-muted hover:text-secondary"} ${i > 0 ? "border-l border-default" : ""}`}>
-                  {v === "ALL" ? "All" : v}
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex rounded-xl border border-default overflow-hidden text-xs font-semibold bg-base">
+              {(["ALL", "BUY", "SELL"] as const).map((v) => (
+                <button
+                  key={v}
+                  type="button"
+                  onClick={() => setDirectionFilter(v)}
+                  className={`px-3 py-1.5 transition-colors cursor-pointer ${
+                    directionFilter === v
+                      ? v === "BUY"
+                        ? "bg-emerald-600 text-white"
+                        : v === "SELL"
+                        ? "bg-rose-600 text-white"
+                        : "bg-blue-600 text-white"
+                      : "text-secondary hover:text-primary"
+                  }`}
+                >
+                  {v === "ALL" ? "All Sides" : v}
                 </button>
               ))}
             </div>
-          </div>
 
-          {/* Segment (domestic only) */}
-          {isDomestic && segments.length > 0 && (
-            <div className="flex items-center gap-2 max-w-full">
-              <span className="text-[10px] font-bold text-muted uppercase tracking-widest shrink-0">Segment:</span>
-              <div className="flex rounded-lg border border-default overflow-x-auto no-scrollbar text-xs font-bold whitespace-nowrap">
+            {isDomestic && segments.length > 0 && (
+              <div className="flex rounded-xl border border-default overflow-x-auto no-scrollbar text-xs font-semibold bg-base">
                 <button
+                  type="button"
                   onClick={() => setSegmentFilter("ALL")}
-                  className={`px-3 py-1.5 transition-colors ${segmentFilter === "ALL" ? "bg-elevated text-primary" : "text-muted hover:text-secondary"}`}
+                  className={`px-2.5 py-1.5 transition-colors cursor-pointer ${
+                    segmentFilter === "ALL"
+                      ? "bg-blue-600 text-white"
+                      : "text-secondary hover:text-primary"
+                  }`}
                 >
                   All
                 </button>
-                {segments.map(s => (
+                {segments.map((s) => (
                   <button
                     key={s}
+                    type="button"
                     onClick={() => setSegmentFilter(s)}
-                    className={`px-3 py-1.5 transition-colors border-l border-default ${segmentFilter === s ? "bg-elevated text-primary" : "text-muted hover:text-secondary"}`}
+                    className={`px-2.5 py-1.5 transition-colors border-l border-default cursor-pointer ${
+                      segmentFilter === s
+                        ? "bg-blue-600 text-white"
+                        : "text-secondary hover:text-primary"
+                    }`}
                   >
                     {s}
                   </button>
                 ))}
               </div>
-            </div>
-          )}
+            )}
+          </div>
         </div>
       </div>
 
-      {/* Table */}
-      <div className="overflow-x-auto pb-2">
-        <table className="w-full text-left text-sm whitespace-nowrap">
-          <thead>
-            <tr className="bg-elevated text-muted text-[10px] font-bold uppercase tracking-widest border-b border-default">
-              <th className="px-6 py-4">Time</th>
-              {isDomestic ? (
-                <>
-                  <th className="px-6 py-4">Asset</th>
-                  <th className="px-6 py-4 hidden md:table-cell">Segment</th>
-                  <th className="px-6 py-4">Direction</th>
-                  <th className="px-6 py-4 hidden sm:table-cell">Qty</th>
-                  <th className="px-6 py-4 text-right hidden sm:table-cell">Price</th>
-                  <th className="px-6 py-4 text-right hidden lg:table-cell">Turnover</th>
-                  <th className="px-6 py-4 text-right hidden md:table-cell">Taxes</th>
-                </>
-              ) : (
-                <>
-                  <th className="px-6 py-4">Asset</th>
-                  <th className="px-6 py-4">Direction</th>
-                  <th className="px-6 py-4 hidden sm:table-cell">Qty</th>
-                  <th className="px-6 py-4 text-right hidden sm:table-cell">Price</th>
-                </>
-              )}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-default">
-            {groupedByDate.map(group => (
-              <React.Fragment key={group.date}>
-                {/* Date Group Header */}
-                <tr className="bg-surface border-b border-default border-t border-t-white/10">
-                  <td colSpan={isDomestic ? 8 : 4} className="px-6 py-3">
-                    <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-                      <div className="flex flex-wrap items-center gap-3">
-                        <span className="font-bold text-slate-900 dark:text-white uppercase tracking-widest text-sm bg-elevated px-3 py-1 rounded border border-default">
-                          {format(new Date(group.date), "EEE, dd MMM yyyy")}
-                        </span>
-                        <span className="text-xs font-bold text-muted uppercase">
-                          {group.dayExecs.length} Executions
-                        </span>
-                      </div>
-                      <div className="flex flex-wrap items-center gap-3 text-xs font-mono font-bold">
-                        <span className="text-emerald-600 dark:text-emerald-400">{group.dailyBuys} BUY</span>
-                        <span className="text-rose-600 dark:text-rose-400">{group.dailySells} SELL</span>
-                        {isDomestic && <span className="text-rose-600 dark:text-rose-400 ml-2">Tax: {formatCurrency(group.dailyTaxes)}</span>}
-                      </div>
-                    </div>
-                  </td>
-                </tr>
+      {/* Collapsible Day Execution Cards */}
+      {groupedByDate.length === 0 ? (
+        <div className="rounded-2xl bg-surface border border-dashed border-default p-12 text-center">
+          <p className="text-sm font-bold text-primary mb-1">No executions found</p>
+          <p className="text-xs text-secondary mb-4">
+            Adjust your filters or import trade executions.
+          </p>
+          {hasActiveFilters && (
+            <button
+              type="button"
+              onClick={clearFilters}
+              className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+            >
+              Reset all filters
+            </button>
+          )}
+        </div>
+      ) : (
+        <div className="space-y-4">
+          {groupedByDate.map((group) => {
+            const isCollapsed = !!collapsedDates[group.date];
 
-                {/* Date Group Executions */}
-                {group.dayExecs.map(t => {
-                  const totalTax = (t.brokerage || 0) + (t.stt || 0) + (t.transaction_charges || 0) + (t.gst || 0) + (t.sebi || 0) + (t.stamp_duty || 0);
-                  const turnover = (t.quantity || 0) * (t.price || 0);
-                  return (
-                    <tr key={t.id} className="hover:bg-elevated/50 transition-colors group">
-                      <td className="px-6 py-4 text-secondary font-mono text-xs">{formatDate(t.time)}</td>
-                      {isDomestic ? (
-                        <>
-                          <td className="px-6 py-4 font-bold text-primary whitespace-normal break-words min-w-[120px]">
-                            {(t as any).domestic_segment === "FNO_OPTIONS"
-                              ? `${t.symbol || "Unknown Asset"} ${t.symbol?.includes((t as any).strike_price?.toString()) ? "" : ((t as any).strike_price || "")} ${t.symbol?.includes((t as any).option_type) ? "" : ((t as any).option_type || "")}`.trim()
-                              : (t.symbol || "Unknown Asset")}
-                          </td>
-                          <td className="px-6 py-4 hidden md:table-cell">
-                            <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${(t as any).domestic_segment === "COMMODITY" ? "bg-amber-500/15 text-amber-600 dark:text-amber-400"
-                                : (t as any).domestic_segment === "FNO_OPTIONS" ? "bg-teal-500/15 text-teal-600 dark:text-teal-400"
-                                  : (t as any).domestic_segment === "IPO" ? "bg-sky-500/15 text-sky-600 dark:text-sky-400 font-black border border-sky-500/20"
-                                    : "bg-blue-500/15 text-blue-600 dark:text-blue-400"
-                              }`}>
-                              {(t as any).domestic_segment || "EQUITY"}
+            return (
+              <div
+                key={group.date}
+                className="rounded-2xl bg-surface border border-default overflow-hidden shadow-sm"
+              >
+                <button
+                  type="button"
+                  onClick={() => toggleDate(group.date)}
+                  className="w-full px-5 py-3.5 bg-elevated/40 border-b border-subtle flex flex-wrap items-center justify-between gap-3 text-left hover:bg-elevated/70 transition-colors cursor-pointer"
+                >
+                  <div className="flex flex-wrap items-center gap-3">
+                    <span className="text-sm font-bold text-primary">
+                      {group.date ? format(new Date(group.date), "EEE, dd MMM yyyy") : "Undated"}
+                    </span>
+                    <span className="text-xs font-mono px-2.5 py-0.5 rounded-full bg-base border border-subtle text-secondary">
+                      {group.dayExecs.length} fills
+                    </span>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2.5 text-xs font-mono">
+                    <span className="font-bold text-emerald-600 dark:text-emerald-400">
+                      {group.dailyBuys} BUY
+                    </span>
+                    <span className="text-muted">·</span>
+                    <span className="font-bold text-rose-600 dark:text-rose-400">
+                      {group.dailySells} SELL
+                    </span>
+                    {isDomestic && group.dailyTaxes > 0 && (
+                      <>
+                        <span className="text-muted">·</span>
+                        <span className="text-rose-600 dark:text-rose-400">
+                          Tax {formatCurrency(group.dailyTaxes)}
+                        </span>
+                      </>
+                    )}
+                    <i
+                      className={`las ${
+                        isCollapsed ? "la-angle-down" : "la-angle-up"
+                      } text-secondary text-sm ml-1`}
+                    />
+                  </div>
+                </button>
+
+                {!isCollapsed && (
+                  <div className="divide-y divide-subtle">
+                    {group.dayExecs.map((t) => {
+                      const totalTax =
+                        (t.brokerage || 0) +
+                        (t.stt || 0) +
+                        (t.transaction_charges || 0) +
+                        (t.gst || 0) +
+                        (t.sebi || 0) +
+                        (t.stamp_duty || 0);
+                      const turnover = (t.quantity || 0) * (t.price || 0);
+                      const isBuy = t.direction === "BUY";
+                      const assetName =
+                        isDomestic && (t as any).domestic_segment === "FNO_OPTIONS"
+                          ? `${t.symbol || "Asset"} ${
+                              t.symbol?.includes((t as any).strike_price?.toString())
+                                ? ""
+                                : (t as any).strike_price || ""
+                            } ${
+                              t.symbol?.includes((t as any).option_type)
+                                ? ""
+                                : (t as any).option_type || ""
+                            }`.trim()
+                          : t.symbol || "Asset";
+
+                      return (
+                        <div
+                          key={t.id}
+                          className="px-5 py-3 grid grid-cols-1 sm:grid-cols-12 items-center gap-2 sm:gap-3 hover:bg-elevated/30 transition-colors"
+                        >
+                          {/* Time + Side */}
+                          <div className="sm:col-span-3 flex items-center gap-2.5">
+                            <span
+                              className={`w-2 h-2 rounded-full shrink-0 ${
+                                isBuy ? "bg-emerald-500" : "bg-rose-500"
+                              }`}
+                            />
+                            <span className="text-xs font-mono text-muted">
+                              {formatTime(t.time)}
                             </span>
-                          </td>
-                          <td className="px-6 py-4 font-bold">
-                            <span className={t.direction === "BUY" ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}>{t.direction}</span>
-                          </td>
-                          <td className="px-6 py-4 text-secondary font-mono hidden sm:table-cell">{t.quantity || 0}</td>
-                          <td className="px-6 py-4 text-right font-mono text-xs text-secondary hidden sm:table-cell">{formatCurrency(t.price || 0)}</td>
-                          <td className="px-6 py-4 text-right font-mono text-xs text-secondary hidden lg:table-cell">{formatCurrency(turnover)}</td>
-                          <td className="px-6 py-4 text-right text-rose-600 dark:text-rose-400 font-mono text-xs hidden md:table-cell">{formatCurrency(totalTax)}</td>
-                        </>
-                      ) : (
-                        <>
-                          <td className="px-6 py-4 font-bold text-primary whitespace-normal break-words min-w-[120px]">{t.symbol}</td>
-                          <td className="px-6 py-4 font-bold">
-                            <span className={t.direction === "BUY" ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}>{t.direction}</span>
-                          </td>
-                          <td className="px-6 py-4 text-secondary font-mono hidden sm:table-cell">{t.quantity || 0}</td>
-                          <td className="px-6 py-4 text-right font-mono text-xs text-secondary hidden sm:table-cell">{formatCurrency(t.price || 0)}</td>
-                        </>
-                      )}
-                    </tr>
-                  );
-                })}
-              </React.Fragment>
-            ))}
-            {filtered.length === 0 && (
-              <tr>
-                <td colSpan={10} className="px-6 py-12 text-center">
-                  <p className="text-muted font-bold mb-1">No executions found</p>
-                  {hasActiveFilters && (
-                    <button onClick={clearFilters} className="text-xs text-blue-400 hover:underline">Clear filters</button>
-                  )}
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
+                            <span
+                              className={`text-[10px] font-bold px-2 py-0.5 rounded shrink-0 ${
+                                isBuy
+                                  ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+                                  : "bg-rose-500/15 text-rose-600 dark:text-rose-400"
+                              }`}
+                            >
+                              {t.direction}
+                            </span>
+                          </div>
+
+                          {/* Asset + Segment */}
+                          <div className="sm:col-span-4 flex items-center gap-2 min-w-0">
+                            <span className="font-bold text-sm text-primary truncate">
+                              {assetName}
+                            </span>
+                            {isDomestic && (t as any).domestic_segment && (
+                              <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-elevated border border-subtle text-secondary shrink-0">
+                                {(t as any).domestic_segment}
+                              </span>
+                            )}
+                          </div>
+
+                          {/* Qty & Price */}
+                          <div className="sm:col-span-3 text-xs font-mono text-secondary sm:text-right">
+                            <strong className="text-primary">{t.quantity || 0}</strong> @{" "}
+                            {formatCurrency(t.price || 0)}
+                          </div>
+
+                          {/* Turnover / Tax */}
+                          <div className="sm:col-span-2 text-xs font-mono sm:text-right flex sm:flex-col justify-between sm:items-end gap-1">
+                            {isDomestic ? (
+                              <>
+                                <span className="text-primary font-semibold">
+                                  {formatCurrency(turnover)}
+                                </span>
+                                {totalTax > 0 && (
+                                  <span className="text-[11px] text-rose-600 dark:text-rose-400">
+                                    Tax {formatCurrency(totalTax)}
+                                  </span>
+                                )}
+                              </>
+                            ) : (
+                              <span className="text-muted">Fill</span>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }

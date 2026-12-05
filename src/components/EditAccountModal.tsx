@@ -171,38 +171,38 @@ export default function EditAccountModal({ isOpen, onClose, account, onUpdated }
   };
 
   return (
-    <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-[9999] flex items-center justify-center p-4">
-      <div className="bg-surface border border-white/5 w-full max-w-md rounded-2xl overflow-hidden animate-in fade-in zoom-in duration-200 relative shadow-2xl shadow-black/50">
-        <div className="flex justify-between items-center p-5 border-b border-white/5 bg-black/20 backdrop-blur-md">
-          <h3 className="text-lg font-black text-primary flex items-center gap-2 tracking-tight">
-            <i className="las la-pen text-2xl text-blue-500"></i> Edit Account
+    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[9999] flex items-center justify-center p-4">
+      <div className="bg-surface border border-default w-full max-w-md rounded-2xl overflow-hidden animate-in fade-in zoom-in duration-200 relative shadow-xl">
+        <div className="flex justify-between items-center p-5 border-b border-subtle bg-elevated/50">
+          <h3 className="text-lg font-bold text-primary flex items-center gap-2 tracking-tight">
+            <i className="las la-pen text-xl text-blue-600 dark:text-blue-400"></i> Edit Account
           </h3>
-          <button onClick={onClose} className="text-secondary hover:text-primary transition-colors bg-white/5 hover:bg-white/10 w-8 h-8 rounded-full flex items-center justify-center">
-            <i className="las la-times text-lg"></i>
+          <button type="button" onClick={onClose} className="text-secondary hover:text-primary transition-colors bg-elevated hover:bg-base border border-subtle w-8 h-8 rounded-full flex items-center justify-center cursor-pointer">
+            <i className="las la-times text-base"></i>
           </button>
         </div>
 
         <form onSubmit={handleSubmit} className="p-6 space-y-5">
-          <div className="space-y-2">
-            <label className="block text-[10px] font-bold text-secondary uppercase tracking-widest pl-1">
+          <div className="space-y-1.5">
+            <label className="block text-[11px] font-semibold text-secondary uppercase tracking-wider pl-0.5">
               Account Name
             </label>
             <input 
               required type="text"
               value={formData.label} onChange={e => setFormData({...formData, label: e.target.value})}
-              className="w-full bg-black/20 border border-white/5 rounded-xl px-4 py-3 text-primary outline-none focus:border-blue-500/50 focus:bg-black/40 transition-all font-semibold"
+              className="w-full bg-base border border-default rounded-xl px-4 py-2.5 text-sm text-primary outline-none focus:border-blue-500 transition-colors font-semibold"
             />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div className="space-y-2">
-              <label className="block text-[10px] font-bold text-secondary uppercase tracking-widest pl-1">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+            <div className="space-y-1.5">
+              <label className="block text-[11px] font-semibold text-secondary uppercase tracking-wider pl-0.5">
                 Account Type
               </label>
               <select 
                 value={formData.account_type} 
                 onChange={e => setFormData({...formData, account_type: e.target.value})}
-                className="w-full bg-black/20 border border-white/5 rounded-xl px-4 py-3 text-primary outline-none focus:border-blue-500/50 focus:bg-black/40 transition-all font-semibold appearance-none"
+                className="w-full bg-base border border-default rounded-xl px-3 py-2.5 text-sm text-primary outline-none focus:border-blue-500 transition-colors font-semibold"
               >
                 <option value="Real">Real</option>
                 {formData.market_type === "GLOBAL" && <option value="Funded">Funded</option>}
@@ -210,28 +210,28 @@ export default function EditAccountModal({ isOpen, onClose, account, onUpdated }
               </select>
             </div>
             
-            <div className="space-y-2">
-              <label className="block text-[10px] font-bold text-secondary uppercase tracking-widest pl-1">
+            <div className="space-y-1.5">
+              <label className="block text-[11px] font-semibold text-secondary uppercase tracking-wider pl-0.5">
                 Market Type
               </label>
               <select 
                 value={formData.market_type} 
                 onChange={e => setFormData({...formData, market_type: e.target.value as "GLOBAL" | "DOMESTIC"})}
-                className="w-full bg-black/20 border border-white/5 rounded-xl px-4 py-3 text-primary outline-none focus:border-blue-500/50 focus:bg-black/40 transition-all font-semibold appearance-none"
+                className="w-full bg-base border border-default rounded-xl px-3 py-2.5 text-sm text-primary outline-none focus:border-blue-500 transition-colors font-semibold"
               >
                 <option value="GLOBAL">Global</option>
                 <option value="DOMESTIC">Domestic</option>
               </select>
             </div>
 
-            <div className="space-y-2">
-              <label className="block text-[10px] font-bold text-secondary uppercase tracking-widest pl-1">
+            <div className="space-y-1.5">
+              <label className="block text-[11px] font-semibold text-secondary uppercase tracking-wider pl-0.5">
                 Currency
               </label>
               <select 
                 value={formData.currency} 
                 onChange={e => setFormData({...formData, currency: e.target.value as "USD" | "INR"})}
-                className="w-full bg-black/20 border border-white/5 rounded-xl px-4 py-3 text-primary outline-none focus:border-blue-500/50 focus:bg-black/40 transition-all font-semibold appearance-none"
+                className="w-full bg-base border border-default rounded-xl px-3 py-2.5 text-sm text-primary outline-none focus:border-blue-500 transition-colors font-semibold"
               >
                 <option value="USD">USD ($)</option>
                 <option value="INR">INR (₹)</option>
@@ -241,13 +241,13 @@ export default function EditAccountModal({ isOpen, onClose, account, onUpdated }
 
           {formData.market_type === "GLOBAL" && (
           <div className="space-y-2">
-            <label className="block text-[10px] font-bold text-secondary uppercase tracking-widest pl-1">
+            <label className="block text-[11px] font-semibold text-secondary uppercase tracking-wider pl-0.5">
               Prop Firm Tracker
             </label>
             <select 
               value={formData.prop_firm} 
               onChange={e => setFormData({...formData, prop_firm: e.target.value})}
-              className="w-full bg-black/20 border border-white/5 rounded-xl px-4 py-3 text-primary outline-none focus:border-blue-500/50 focus:bg-black/40 transition-all font-semibold appearance-none mb-3"
+              className="w-full bg-base border border-default rounded-xl px-4 py-2.5 text-sm text-primary outline-none focus:border-blue-500 transition-colors font-semibold mb-3"
             >
               <option value="">None (Standard Account)</option>
               {propFirms.map((firm: PropFirmDoc) => (
@@ -330,46 +330,46 @@ export default function EditAccountModal({ isOpen, onClose, account, onUpdated }
               });
 
               return (
-                <div className="mt-4 border-t border-gray-200 dark:border-white/10 pt-4 animate-in slide-in-from-top-2 duration-300">
-                  <h4 className="text-xs font-black text-muted dark:text-slate-400 uppercase tracking-widest mb-3 flex items-center gap-2">
-                    <i className="las la-list-alt text-indigo-500"></i>
+                <div className="mt-4 border-t border-subtle pt-4">
+                  <h4 className="text-xs font-bold text-muted uppercase tracking-wider mb-3 flex items-center gap-2">
+                    <i className="las la-list-alt text-blue-600 dark:text-blue-400"></i>
                     Account Rules Summary
                   </h4>
-                  <div className="bg-[#fafafa] dark:bg-[#0a0f1c] rounded-xl border border-gray-200 dark:border-white/10 p-4 space-y-3 shadow-inner">
-                    <div className="flex justify-between items-center pb-2 border-b border-gray-200 dark:border-white/5">
+                  <div className="bg-base rounded-xl border border-default p-4 space-y-3">
+                    <div className="flex justify-between items-center pb-2 border-b border-subtle">
                       <span className="text-sm text-muted font-medium">Prop Firm</span>
-                      <span className="text-sm font-bold text-gray-900 dark:text-primary flex items-center gap-1">
+                      <span className="text-sm font-bold text-primary flex items-center gap-1">
                         {firm.name} {firm.is_popular && <i className="las la-star text-yellow-500 text-xs"></i>}
                       </span>
                     </div>
-                    <div className="flex justify-between items-center pb-2 border-b border-gray-200 dark:border-white/5">
+                    <div className="flex justify-between items-center pb-2 border-b border-subtle">
                       <span className="text-sm text-muted font-medium">Account Size</span>
-                      <span className="text-sm font-bold text-gray-900 dark:text-primary">${plan.account_size.toLocaleString()}</span>
+                      <span className="text-sm font-bold text-primary">${plan.account_size.toLocaleString()}</span>
                     </div>
-                    <div className="flex justify-between items-center pb-2 border-b border-gray-200 dark:border-white/5">
+                    <div className="flex justify-between items-center pb-2 border-b border-subtle">
                       <span className="text-sm text-muted font-medium">Daily Drawdown</span>
                       <span className="text-sm font-bold text-rose-500">{plan.daily_loss_limit_pct}% <span className="text-[10px] text-secondary font-normal">({plan.daily_drawdown_type || 'Balance'})</span></span>
                     </div>
-                    <div className="flex justify-between items-center pb-2 border-b border-gray-200 dark:border-white/5">
+                    <div className="flex justify-between items-center pb-2 border-b border-subtle">
                       <span className="text-sm text-muted font-medium">Maximum Drawdown</span>
                       <span className="text-sm font-bold text-rose-500">{plan.max_drawdown_pct}% <span className="text-[10px] text-secondary font-normal">({plan.drawdown_type || 'Static'})</span></span>
                     </div>
-                    <div className="flex justify-between items-center pb-2 border-b border-gray-200 dark:border-white/5">
+                    <div className="flex justify-between items-center pb-2 border-b border-subtle">
                       <span className="text-sm text-muted font-medium">Phase / Type</span>
-                      <span className="text-sm font-bold text-blue-500">{plan.program_name || plan.name} {plan.phase_name ? `- ${plan.phase_name}` : ''}</span>
+                      <span className="text-sm font-bold text-blue-600 dark:text-blue-400">{plan.program_name || plan.name} {plan.phase_name ? `- ${plan.phase_name}` : ''}</span>
                     </div>
                     {plan.rule_version_id && (
                       <div className="flex justify-between items-center">
                         <span className="text-sm text-muted font-medium">Rule Version</span>
-                        <span className="text-[10px] font-bold text-secondary bg-gray-100 dark:bg-white/5 px-2 py-0.5 rounded-md tracking-widest">{plan.rule_version_id}</span>
+                        <span className="text-[10px] font-bold text-secondary bg-elevated px-2 py-0.5 rounded-md tracking-wider">{plan.rule_version_id}</span>
                       </div>
                     )}
                   </div>
                   
                   {applicableRules.length > 0 && (
-                    <div className="mt-3 bg-blue-50 dark:bg-blue-500/5 border border-blue-100 dark:border-blue-500/10 rounded-xl p-3 flex gap-3 items-start">
-                      <i className="las la-info-circle text-blue-500 text-lg mt-0.5"></i>
-                      <p className="text-xs text-blue-800 dark:text-blue-300 leading-relaxed">
+                    <div className="mt-3 bg-blue-500/10 border border-blue-500/20 rounded-xl p-3 flex gap-3 items-start">
+                      <i className="las la-info-circle text-blue-600 dark:text-blue-400 text-lg mt-0.5"></i>
+                      <p className="text-xs text-primary leading-relaxed">
                         This firm has <b>{applicableRules.length} specific rules</b> attached to this phase. They will be actively tracked in your journal dashboard.
                       </p>
                     </div>
@@ -381,10 +381,10 @@ export default function EditAccountModal({ isOpen, onClose, account, onUpdated }
           )}
 
           <div className="pt-2 flex gap-3">
-            <button type="button" onClick={onClose} className="flex-1 px-4 py-3 rounded-xl border border-white/5 bg-black/20 hover:bg-black/40 text-secondary font-bold transition-all">
+            <button type="button" onClick={onClose} className="flex-1 px-4 py-2.5 rounded-xl border border-default bg-elevated hover:bg-base text-primary font-semibold transition-colors cursor-pointer">
               Cancel
             </button>
-            <button type="submit" disabled={loading} className={`flex-1 px-4 py-3 rounded-xl font-bold shadow-lg shadow-black/20 flex items-center justify-center gap-2 ${loading ? 'opacity-70 cursor-not-allowed ' + theme.buttonPrimary : theme.buttonPrimary}`}>
+            <button type="submit" disabled={loading} className={`flex-1 px-4 py-2.5 rounded-xl font-semibold flex items-center justify-center gap-2 cursor-pointer ${loading ? 'opacity-70 cursor-not-allowed ' + theme.buttonPrimary : theme.buttonPrimary}`}>
               {loading ? <i className="las la-spinner la-spin text-xl"></i> : <i className="las la-save text-xl"></i>}
               Save Changes
             </button>

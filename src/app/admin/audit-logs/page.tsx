@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useState, useEffect } from "react";
 import { collection, getDocs, query, orderBy, limit } from "firebase/firestore";
@@ -101,7 +101,7 @@ export default function AdminAuditLogsPage() {
             placeholder="Search by IP, Email, or Action Type..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="input-premium w-full max-w-md bg-black border-default text-sm font-mono"
+            className="input-premium w-full max-w-md bg-base border-default text-sm font-mono"
           />
         </div>
         
@@ -127,7 +127,7 @@ export default function AdminAuditLogsPage() {
                     <td className="px-6 py-3">{new Date(log.created_at).toISOString().replace('T', ' ').substring(0,19)}</td>
                     <td className="px-6 py-3 text-neutral-300 font-bold">{log.admin_email}</td>
                     <td className="px-6 py-3">
-                      <span className="bg-neutral-800 text-neutral-300 px-2 py-1 rounded border border-strong font-bold">
+                      <span className="bg-elevated text-neutral-300 px-2 py-1 rounded border border-strong font-bold">
                         {log.action_type}
                       </span>
                     </td>

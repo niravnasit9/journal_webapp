@@ -1,5 +1,5 @@
-﻿"use client";
-import React, { useState, useEffect, useMemo, useCallback } from "react";
+"use client";
+import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useAuth } from "@/lib/firebase/authContext";
 import { db } from "@/lib/firebase/config";
@@ -64,7 +64,7 @@ export function matchesIpoName(target?: string, candidate?: string): boolean {
     if (matchCount >= Math.min(tokens1.length, 2)) return true;
   }
   return false;
-}
+} 
 
 interface MultiPanAllotmentModalProps {
   isOpen: boolean;
@@ -85,6 +85,7 @@ export default function MultiPanAllotmentModal({
 }: MultiPanAllotmentModalProps) {
   const { user } = useAuth();
   const [mounted, setMounted] = useState(false);
+  const resultsRef = useRef<HTMLDivElement | null>(null);
   const [activeTab, setActiveTab] = useState<"CHECK" | "MANAGE_PANS">("CHECK");
 
   // Registrars & Companies
@@ -752,7 +753,7 @@ export default function MultiPanAllotmentModal({
 
   return createPortal(
     <div className="fixed inset-0 z-[999] bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto animate-fade-in">
-      <div className="w-full max-w-2xl bg-surface border-t sm:border border-default shadow-2xl rounded-t-3xl sm:rounded-2xl flex flex-col max-h-[92vh] sm:max-h-[88vh] overflow-hidden text-primary transition-colors">
+      <div className="w-full max-w-5xl bg-surface border-t sm:border border-default shadow-2xl rounded-t-3xl sm:rounded-2xl flex flex-col max-h-[94vh] sm:max-h-[90vh] overflow-hidden text-primary transition-colors">
         {/* Mobile Swipe Handle */}
         <div className="w-12 h-1 bg-default rounded-full mx-auto sm:hidden mt-2 mb-1 shrink-0"></div>
 
@@ -819,9 +820,11 @@ export default function MultiPanAllotmentModal({
 
         {/* Content Body */}
         <div className="p-4 sm:p-6 space-y-4 overflow-y-auto flex-1">
-          {/* TAB 1: ALLOTMENT CHECK VIEW */}
+          {/* TAB 1: ALLOTMENT CHECK VIEW (2-Column Split Cockpit) */}
           {activeTab === "CHECK" && (
-            <>
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+              {/* LEFT PANE: Issue Selector, Saved PANs & Check CTA */}
+              <div className="lg:col-span-5 space-y-3.5 min-w-0">
               {/* If no PANs saved, show friendly prompt to add PANs */}
               {profiles.length === 0 && !loadingProfiles && (
                 <div className="p-4 rounded-xl bg-blue-500/5 border border-blue-500/20 text-xs space-y-2.5 text-center">
@@ -845,11 +848,11 @@ export default function MultiPanAllotmentModal({
                 </div>
               )}
 
-              {/* IPO Selector Section */}
-              <div className="space-y-2">
-                <div className="flex flex-col xs:flex-row xs:items-center justify-between gap-1.5">
-                  <label className="text-[11px] font-bold text-secondary uppercase tracking-wider flex items-center gap-1.5">
-                    <span>Select Live Issue</span>
+              {/* IPO Selector Card */}
+              <div className="rounded-xl bg-base border border-default p-4 space-y-3">
+                <div className="flex flex-col gap-2">
+                  <label className="text-[11px] font-bold text-secondary uppercase tracking-wider flex items-center justify-between gap-1.5">
+                    <span>1. Select Issue &amp; Registrar</span>
                     {loadingCompanies && (
                       <span className="text-muted font-normal lowercase flex items-center gap-1">
                         <LoadingSpinner className="w-3 h-3 text-blue-500" /> fetching...
@@ -869,9 +872,9 @@ export default function MultiPanAllotmentModal({
                             setResults(null);
                             setSavedPanRecords({});
                           }}
-                          className={`px-2.5 py-0.5 rounded-full whitespace-nowrap transition-all border ${registrar === reg
+                          className={`px-2.5 py-1 rounded-lg whitespace-nowrap transition-all border cursor-pointer ${registrar === reg
                               ? "bg-blue-600 text-white border-blue-600"
-                              : "bg-elevated text-secondary border-default hover:border-strong"
+                              : "bg-surface text-secondary border-default hover:text-primary"
                             }`}
                         >
                           {reg === "ALL"
@@ -887,72 +890,73 @@ export default function MultiPanAllotmentModal({
                   </div>
                 </div>
 
-                {/* Dropdown with Quick Next/Prev controls */}
-                <div className="flex items-center gap-1.5">
-                  <select
-                    className="flex-1 bg-elevated border border-default rounded-xl px-3 py-2.5 text-xs sm:text-sm font-semibold text-primary focus:outline-none focus:border-blue-500 cursor-pointer transition-colors truncate"
-                    value={selectedIpoKey}
-                    onChange={(e) => {
-                      setSelectedIpoKey(e.target.value);
-                      setResults(null);
-                      setSavedPanRecords({});
-                    }}
-                    disabled={loadingCompanies || filteredIpos.length === 0}
-                  >
-                    {filteredIpos.length === 0 ? (
-                      <option value="">
-                        {loadingCompanies
-                          ? "Connecting to registrar servers..."
-                          : "No active issues found"}
-                      </option>
-                    ) : (
-                      filteredIpos.map((item) => (
-                        <option
-                          key={item.key}
-                          value={item.key}
-                          className="bg-surface text-primary"
-                        >
-                          [{item.regLabel}] {item.name}
+                {/* Search + Dropdown with Quick Next/Prev controls */}
+                <div className="space-y-2">
+                  <div className="relative">
+                    <i className="las la-search absolute left-3 top-1/2 -translate-y-1/2 text-muted text-sm" />
+                    <input
+                      type="text"
+                      placeholder="Filter IPO name..."
+                      value={searchIpoQuery}
+                      onChange={(e) => setSearchIpoQuery(e.target.value)}
+                      className="w-full bg-surface border border-default rounded-xl pl-8 pr-3 py-2 text-xs text-primary placeholder:text-muted focus:outline-none focus:border-blue-500"
+                    />
+                  </div>
+
+                  <div className="flex items-center gap-1.5">
+                    <select
+                      className="flex-1 bg-surface border border-default rounded-xl px-3 py-2 text-xs font-semibold text-primary focus:outline-none focus:border-blue-500 cursor-pointer transition-colors truncate"
+                      value={selectedIpoKey}
+                      onChange={(e) => {
+                        setSelectedIpoKey(e.target.value);
+                        setResults(null);
+                        setSavedPanRecords({});
+                      }}
+                      disabled={loadingCompanies || filteredIpos.length === 0}
+                    >
+                      {filteredIpos.length === 0 ? (
+                        <option value="">
+                          {loadingCompanies
+                            ? "Connecting to registrar servers..."
+                            : "No active issues found"}
                         </option>
-                      ))
-                    )}
-                  </select>
+                      ) : (
+                        filteredIpos.map((item) => (
+                          <option
+                            key={item.key}
+                            value={item.key}
+                            className="bg-surface text-primary"
+                          >
+                            [{item.regLabel}] {item.name}
+                          </option>
+                        ))
+                      )}
+                    </select>
 
-                  <button
-                    type="button"
-                    onClick={() => handleNextPrevIpo("prev")}
-                    disabled={filteredIpos.length <= 1 || checking}
-                    className="w-10 h-10 shrink-0 bg-elevated hover:bg-surface border border-default rounded-xl flex items-center justify-center text-secondary hover:text-primary transition-colors disabled:opacity-40"
-                    title="Previous IPO"
-                  >
-                    <i className="las la-angle-left text-base"></i>
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() => handleNextPrevIpo("prev")}
+                      disabled={filteredIpos.length <= 1 || checking}
+                      className="w-9 h-9 shrink-0 bg-surface hover:bg-elevated border border-default rounded-xl flex items-center justify-center text-secondary hover:text-primary transition-colors disabled:opacity-40 cursor-pointer"
+                      title="Previous IPO"
+                    >
+                      <i className="las la-angle-left text-base"></i>
+                    </button>
 
-                  <button
-                    type="button"
-                    onClick={() => handleNextPrevIpo("next")}
-                    disabled={filteredIpos.length <= 1 || checking}
-                    className="w-10 h-10 shrink-0 bg-elevated hover:bg-surface border border-default rounded-xl flex items-center justify-center text-secondary hover:text-primary transition-colors disabled:opacity-40"
-                    title="Next IPO"
-                  >
-                    <i className="las la-angle-right text-base"></i>
-                  </button>
-
-                  {/* Quick Next & Check Button */}
-                  <button
-                    type="button"
-                    onClick={() => handleNextPrevIpo("next", true)}
-                    disabled={filteredIpos.length <= 1 || checking || profiles.length === 0}
-                    className="hidden sm:flex items-center gap-1.5 h-10 px-3 bg-blue-500/10 hover:bg-blue-500/20 text-blue-600 dark:text-blue-400 border border-blue-500/30 rounded-xl text-xs font-bold transition-all disabled:opacity-40 shrink-0"
-                    title="Switch to next IPO and immediately check all saved PAN accounts"
-                  >
-                    <i className="las la-forward text-sm"></i>
-                    <span>Next & Check</span>
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() => handleNextPrevIpo("next")}
+                      disabled={filteredIpos.length <= 1 || checking}
+                      className="w-9 h-9 shrink-0 bg-surface hover:bg-elevated border border-default rounded-xl flex items-center justify-center text-secondary hover:text-primary transition-colors disabled:opacity-40 cursor-pointer"
+                      title="Next IPO"
+                    >
+                      <i className="las la-angle-right text-base"></i>
+                    </button>
+                  </div>
                 </div>
 
                 {selectedIpo && (
-                  <div className="flex items-center justify-between text-[11px] text-secondary px-1 pt-0.5">
+                  <div className="flex items-center justify-between text-[11px] text-secondary pt-1 border-t border-subtle">
                     <span>
                       Registrar:{" "}
                       <strong className="text-primary font-bold">
@@ -963,7 +967,7 @@ export default function MultiPanAllotmentModal({
                       <button
                         type="button"
                         onClick={() => setShowQuickAdd((prev) => !prev)}
-                        className="text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-1 font-semibold"
+                        className="text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-1 font-semibold cursor-pointer"
                       >
                         <i className={`las ${showQuickAdd ? "la-times" : "la-plus-circle"}`}></i>
                         <span>{showQuickAdd ? "Close" : "+ Add PAN"}</span>
@@ -972,11 +976,33 @@ export default function MultiPanAllotmentModal({
                       <button
                         type="button"
                         onClick={() => setActiveTab("MANAGE_PANS")}
-                        className="text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-1 font-semibold"
+                        className="text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-1 font-semibold cursor-pointer"
                       >
-                        <i className="las la-user-friends"></i> {profiles.length} Account{profiles.length !== 1 ? "s" : ""}
+                        {profiles.length} PAN{profiles.length !== 1 ? "s" : ""}
                       </button>
                     </div>
+                  </div>
+                )}
+
+                {/* Saved PANs Quick Preview Strip */}
+                {profiles.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                    {profiles.slice(0, 6).map((p) => (
+                      <span
+                        key={p.id}
+                        className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-surface border border-subtle text-[11px] font-medium text-primary"
+                      >
+                        <span className="font-semibold">{p.name}</span>
+                        <span className="font-mono text-muted text-[10px]">
+                          {p.pan.slice(0, 5)}••{p.pan.slice(-2)}
+                        </span>
+                      </span>
+                    ))}
+                    {profiles.length > 6 && (
+                      <span className="text-[11px] font-semibold text-secondary px-1">
+                        +{profiles.length - 6} more
+                      </span>
+                    )}
                   </div>
                 )}
 
@@ -989,7 +1015,7 @@ export default function MultiPanAllotmentModal({
                     <div className="flex items-center justify-between">
                       <span className="font-bold text-primary flex items-center gap-1">
                         <i className="las la-user-plus text-blue-600"></i>
-                        <span>Add Account (Saved to Firebase for all IPOs)</span>
+                        <span>Add PAN Account</span>
                       </span>
                       <button
                         type="button"
@@ -999,10 +1025,10 @@ export default function MultiPanAllotmentModal({
                         <i className="las la-times"></i>
                       </button>
                     </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <div className="grid grid-cols-1 gap-2">
                       <input
                         type="text"
-                        placeholder="Account / Member Name (e.g. Dad)"
+                        placeholder="Member Name (e.g. Dad)"
                         className="bg-surface border border-default rounded-lg px-2.5 py-1.5 text-xs text-primary placeholder:text-muted focus:outline-none focus:border-blue-500"
                         value={quickName}
                         onChange={(e) => setQuickName(e.target.value)}
@@ -1044,27 +1070,26 @@ export default function MultiPanAllotmentModal({
               </div>
 
               {/* Check Action Buttons */}
-              <div className="grid grid-cols-1 sm:grid-cols-4 gap-2 mt-1">
+              <div className="grid grid-cols-4 gap-2">
                 <Button
-                  onClick={() => handleCheck()}
+                  onClick={() => {
+                    handleCheck();
+                    setTimeout(() => {
+                      resultsRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+                    }, 350);
+                  }}
                   disabled={checking || !selectedIpoKey || profiles.length === 0}
-                  className="sm:col-span-3 py-3 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-bold rounded-xl shadow-md shadow-blue-600/20 text-xs sm:text-sm flex items-center justify-center gap-2 transition-all min-h-[44px]"
+                  className="col-span-3 py-2.5 px-3 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-bold rounded-xl text-xs sm:text-sm flex items-center justify-center gap-2 transition-all min-h-[44px]"
                 >
                   {checking ? (
                     <>
-                      <LoadingSpinner className="w-4 h-4 text-white" />
-                      <span>
-                        Querying {selectedIpo?.regLabel || "Registrar"} for{" "}
-                        {profiles.length} account{profiles.length > 1 ? "s" : ""}...
-                      </span>
+                      <LoadingSpinner className="w-4 h-4 text-white shrink-0" />
+                      <span className="truncate">Querying...</span>
                     </>
                   ) : (
                     <>
-                      <i className="las la-search text-base"></i>
-                      <span>
-                        Check Allotment ({profiles.length} Account
-                        {profiles.length !== 1 ? "s" : ""})
-                      </span>
+                      <i className="las la-search text-base shrink-0"></i>
+                      <span className="truncate">Check ({profiles.length} PANs)</span>
                     </>
                   )}
                 </Button>
@@ -1072,17 +1097,33 @@ export default function MultiPanAllotmentModal({
                 <Button
                   onClick={() => handleNextPrevIpo("next", true)}
                   disabled={checking || filteredIpos.length <= 1 || profiles.length === 0}
-                  className="py-3 bg-elevated hover:bg-surface border border-default text-primary font-bold rounded-xl text-xs sm:text-sm flex items-center justify-center gap-1.5 transition-all min-h-[44px]"
+                  className="col-span-1 py-2.5 px-2 bg-elevated hover:bg-surface border border-default text-primary font-bold rounded-xl text-xs flex items-center justify-center gap-1 transition-all min-h-[44px]"
                   title="Move to next IPO and check all accounts"
                 >
-                  <i className="las la-forward text-base"></i>
-                  <span>Next & Check</span>
+                  <i className="las la-forward text-sm"></i>
+                  <span className="hidden xs:inline">Next</span>
                 </Button>
               </div>
+              </div>
 
-              {/* Results View */}
-              {results && (
-                <div className="space-y-3 pt-3 border-t border-default animate-fade-in">
+              {/* RIGHT PANE: Results View */}
+              <div ref={resultsRef} className="lg:col-span-7 min-w-0">
+              {!results ? (
+                <div className="rounded-xl bg-base border border-dashed border-default p-8 sm:p-12 text-center space-y-3">
+                  <div className="w-12 h-12 rounded-2xl bg-blue-500/10 border border-blue-500/20 text-blue-600 dark:text-blue-400 flex items-center justify-center text-2xl mx-auto">
+                    <i className="las la-poll-h" />
+                  </div>
+                  <h3 className="text-sm sm:text-base font-bold text-primary">
+                    Ready to Check Allotment
+                  </h3>
+                  <p className="text-xs text-secondary max-w-sm mx-auto leading-relaxed">
+                    {selectedIpo
+                      ? `Selected "${selectedIpo.name}" on ${selectedIpo.regLabel}. Click Check to query all ${profiles.length} saved PAN account${profiles.length !== 1 ? "s" : ""} simultaneously.`
+                      : "Select an IPO issue on the left and click Check to query all saved PAN accounts."}
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-3 animate-fade-in">
                   {/* Informative Banner when Registrar Allotment is Not Declared Yet */}
                   {selectedIpo?.registrar === "CUSTOM" && (
                     <div className="p-3.5 rounded-xl bg-blue-500/10 border border-blue-500/20 text-xs flex items-start gap-2.5">
@@ -1121,7 +1162,7 @@ export default function MultiPanAllotmentModal({
                       <span className="px-2 py-0.5 rounded-md text-[11px] font-bold bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20">
                         {results.filter((r) => r.status === "NOT_ALLOTTED").length} Not Allotted
                       </span>
-                      <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-400 border border-slate-200 dark:border-zinc-700">
+                      <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-elevated text-secondary border border-default">
                         {results.filter((r) => r.status === "NOT_APPLIED" || r.status === "NOT_FOUND").length} Not Applied
                       </span>
                       {results.some((r) => r.status === "REJECTED") && (
@@ -1151,7 +1192,7 @@ export default function MultiPanAllotmentModal({
                       )}
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                     {results.map((item, idx) => {
                       const isAllotted = item.status === "ALLOTTED";
                       const isNotAllotted = item.status === "NOT_ALLOTTED";
@@ -1416,7 +1457,8 @@ export default function MultiPanAllotmentModal({
                   </div>
                 </div>
               )}
-            </>
+              </div>
+            </div>
           )}
 
           {/* TAB 2: MANAGE SAVED ACCOUNTS (STORED IN FIREBASE) */}

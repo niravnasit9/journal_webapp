@@ -1,96 +1,92 @@
 export default function FeatureGrid() {
   const features = [
     {
-      title: "Automated Trade Journaling",
-      description: "Seamlessly sync your trades via API or CSV. No more manual data entry. Your dashboard updates in real-time with every execution.",
-      icon: "la-sync",
-      color: "text-blue-400",
+      title: "Global & Domestic Accounts",
+      description:
+        "Manage Forex, Gold, Crypto, and Prop Firm accounts alongside Indian Equities, F&O, and IPOs in separate USD and INR workspaces.",
+      icon: "la-wallet",
+      color: "text-blue-600 dark:text-blue-400",
       bg: "bg-blue-500/10",
-      border: "border-blue-500/20"
+      border: "border-blue-500/20",
     },
     {
-      title: "Advanced MFE/MAE Analysis",
-      description: "Identify trades that were in profit but closed for a loss. Uncover your hidden flaws and optimize your exit strategies instantly.",
-      icon: "la-chart-bar",
-      color: "text-sky-500",
+      title: "Fast Trade Sync & Bulk Import",
+      description:
+        "Connect MT5 via webhook or sync script, upload CSV/Excel statements, or paste trade tables directly with automatic deduplication.",
+      icon: "la-sync",
+      color: "text-sky-600 dark:text-sky-400",
       bg: "bg-sky-500/10",
-      border: "border-sky-500/20"
+      border: "border-sky-500/20",
     },
     {
-      title: "Interactive Equity Curves",
-      description: "Visualize your portfolio's growth over time with interactive, brushable charts. Zoom into specific drawdowns and analyze performance.",
-      icon: "la-chart-area",
-      color: "text-teal-500",
+      title: "Real Execution Analytics",
+      description:
+        "Inspect tradewise Equity and Drawdown curves, Symbol P&L, Holding Duration buckets, Long vs Short splits, and IST Session performance.",
+      icon: "la-chart-bar",
+      color: "text-teal-600 dark:text-teal-400",
       bg: "bg-teal-500/10",
-      border: "border-teal-500/20"
+      border: "border-teal-500/20",
     },
     {
-      title: "Strategic Playbooks",
-      description: "Document your A+ setups with rich text, image uploads, and checklists. Systematize your trading and stop taking random trades.",
-      icon: "la-book",
-      color: "text-pink-400",
-      bg: "bg-pink-500/10",
-      border: "border-pink-500/20"
-    },
-    {
-      title: "Goal Tracking & Milestones",
-      description: "Set daily, weekly, or monthly P&L targets. Watch your progress update automatically and celebrate when you hit your milestones.",
-      icon: "la-bullseye",
-      color: "text-emerald-400",
-      bg: "bg-emerald-500/10",
-      border: "border-emerald-500/20"
-    },
-    {
-      title: "AI Trade Insights",
-      description: "Let our Monte Carlo Simulator and AI engine analyze your win rates to predict future performance and provide actionable feedback.",
+      title: "Multilingual AI Mentor",
+      description:
+        "Ask focused questions about your win rate, leaks, or discipline in English, Hindi, Hinglish, or Gujarati and get concise, data-backed answers.",
       icon: "la-robot",
-      color: "text-amber-400",
+      color: "text-emerald-600 dark:text-emerald-400",
+      bg: "bg-emerald-500/10",
+      border: "border-emerald-500/20",
+    },
+    {
+      title: "High-Impact Economic Calendar",
+      description:
+        "Track market-moving macroeconomic releases filtered by impact and currency so you avoid unexpected volatility spikes.",
+      icon: "la-calendar",
+      color: "text-amber-600 dark:text-amber-400",
       bg: "bg-amber-500/10",
-      border: "border-amber-500/20"
-    }
+      border: "border-amber-500/20",
+    },
+    {
+      title: "Playbooks & Risk Discipline",
+      description:
+        "Document your setups with checklists, monitor daily drawdown limits, and review your trading psychology over time.",
+      icon: "la-shield-alt",
+      color: "text-rose-600 dark:text-rose-400",
+      bg: "bg-rose-500/10",
+      border: "border-rose-500/20",
+    },
   ];
 
   return (
-    <section id="features" className="py-16 sm:py-24 relative overflow-hidden bg-slate-50 dark:bg-base transition-colors duration-300">
-      <div className="absolute top-0 inset-x-0 h-px bg-slate-200 dark:bg-white/10"></div>
-      
+    <section id="features" className="py-16 sm:py-24 relative overflow-hidden bg-base transition-colors duration-300">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 relative z-10">
         <div className="text-center max-w-2xl mx-auto mb-12 sm:mb-16">
-          <h2 className="text-3xl md:text-5xl font-bold tracking-tight mb-4 text-slate-900 dark:text-white">
-            Everything you need to <span className="text-blue-600 dark:text-blue-400">master the markets</span>.
+          <h2 className="text-3xl md:text-4xl font-bold tracking-tight mb-4 text-primary">
+            Everything you need to <span className="text-blue-600 dark:text-blue-400">review your edge</span>.
           </h2>
-          <p className="text-slate-600 dark:text-slate-400 text-lg">
-            Built by traders, for traders. ProfitPulse provides institutional-grade analytics wrapped in a beautiful, intuitive interface.
+          <p className="text-secondary text-base sm:text-lg">
+            Built for active traders who want clear numbers, fast trade logging, and disciplined execution.
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-4 lg:grid-cols-6 gap-6 auto-rows-auto md:auto-rows-[220px]">
-          {features.map((feature, i) => {
-            // Create a Bento-style layout by making some cards span multiple columns/rows
-            const isLarge = i === 0 || i === 3;
-            const spanClass = isLarge 
-              ? "md:col-span-2 lg:col-span-3 row-span-2" 
-              : "md:col-span-2 lg:col-span-3 row-span-1";
-
-            return (
-              <div 
-                key={i} 
-                className={`group ${spanClass} bg-white dark:bg-surface/50 border border-slate-200 dark:border-white/10 p-6 sm:p-8 rounded-3xl transition-all duration-300 hover:shadow-lg hover:-translate-y-1 flex flex-col justify-between overflow-hidden relative`}
-              >
-                <div className="relative z-10">
-                  <div className={`w-12 h-12 rounded-xl flex items-center justify-center mb-6 ${feature.bg} ${feature.border} border transition-transform group-hover:scale-110 group-hover:rotate-3`}>
-                    <i className={`las ${feature.icon} text-2xl ${feature.color}`}></i>
-                  </div>
-                  <h3 className="text-xl font-bold mb-3 text-slate-900 dark:text-white transition-colors">
-                    {feature.title}
-                  </h3>
-                  <p className="text-slate-600 dark:text-slate-400 leading-relaxed text-sm">
-                    {feature.description}
-                  </p>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
+          {features.map((feature, i) => (
+            <div
+              key={i}
+              className="bg-surface border border-default p-6 rounded-2xl transition-shadow hover:shadow-md flex flex-col justify-between"
+            >
+              <div>
+                <div className={`w-11 h-11 rounded-xl flex items-center justify-center mb-5 ${feature.bg} ${feature.border} border`}>
+                  <i className={`las ${feature.icon} text-2xl ${feature.color}`}></i>
                 </div>
+                <h3 className="text-lg font-bold mb-2 text-primary">
+                  {feature.title}
+                </h3>
+                <p className="text-secondary leading-relaxed text-sm">
+                  {feature.description}
+                </p>
               </div>
-            );
-          })}
+            </div>
+          ))}
         </div>
       </div>
     </section>

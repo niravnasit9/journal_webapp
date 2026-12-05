@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useState, useEffect } from "react";
 import { collection, getDocs, query, doc, addDoc, updateDoc, deleteDoc } from "firebase/firestore";
@@ -393,7 +393,7 @@ export default function AdminPropFirmsPage() {
                         id="isActiveFirm"
                         checked={formData.is_active}
                         onChange={e => setFormData({...formData, is_active: e.target.checked})}
-                        className="w-4 h-4 rounded border-strong bg-neutral-800 text-blue-500 focus:ring-blue-500 focus:ring-offset-neutral-900"
+                        className="w-4 h-4 rounded border-strong bg-elevated text-blue-500 focus:ring-blue-500 focus:ring-offset-neutral-900"
                       />
                       <label htmlFor="isActiveFirm" className="text-sm font-bold text-neutral-300">Active</label>
                     </div>
@@ -403,7 +403,7 @@ export default function AdminPropFirmsPage() {
                         id="isPopularFirm"
                         checked={formData.is_popular}
                         onChange={e => setFormData({...formData, is_popular: e.target.checked})}
-                        className="w-4 h-4 rounded border-strong bg-neutral-800 text-blue-500 focus:ring-blue-500 focus:ring-offset-neutral-900"
+                        className="w-4 h-4 rounded border-strong bg-elevated text-blue-500 focus:ring-blue-500 focus:ring-offset-neutral-900"
                       />
                       <label htmlFor="isPopularFirm" className="text-sm font-bold text-neutral-300">Popular</label>
                     </div>

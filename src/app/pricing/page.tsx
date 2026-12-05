@@ -146,15 +146,15 @@ export default function PricingPage() {
 
           {/* Billing Toggle */}
           <div className="mt-10 flex items-center justify-center gap-4">
-            <span className={`text-sm font-medium ${billingCycle === 'monthly' ? 'text-white' : 'text-muted'}`}>Monthly</span>
+            <span className={`text-sm font-medium ${billingCycle === 'monthly' ? 'text-primary' : 'text-muted'}`}>Monthly</span>
             <button 
               onClick={() => setBillingCycle(billingCycle === 'monthly' ? 'yearly' : 'monthly')}
-              className="w-12 h-6 rounded-full bg-neutral-800 relative flex items-center p-1 transition-colors focus:outline-none"
+              className="w-12 h-6 rounded-full bg-elevated border border-default relative flex items-center p-1 transition-colors focus:outline-none cursor-pointer"
             >
-              <div className={`w-4 h-4 rounded-full bg-blue-500 shadow-sm transform transition-transform duration-300 ${billingCycle === 'yearly' ? 'translate-x-6' : 'translate-x-0'}`}></div>
+              <div className={`w-4 h-4 rounded-full bg-blue-600 shadow-sm transform transition-transform duration-300 ${billingCycle === 'yearly' ? 'translate-x-6' : 'translate-x-0'}`}></div>
             </button>
-            <span className={`text-sm font-medium flex items-center gap-2 ${billingCycle === 'yearly' ? 'text-white' : 'text-muted'}`}>
-              Yearly <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-blue-500/20 text-blue-400 border border-blue-500/30">Save up to 25%</span>
+            <span className={`text-sm font-medium flex items-center gap-2 ${billingCycle === 'yearly' ? 'text-primary' : 'text-muted'}`}>
+              Yearly <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-blue-500/20 text-blue-600 dark:text-blue-400 border border-blue-500/30">Save up to 25%</span>
             </span>
           </div>
         </div>
@@ -363,7 +363,7 @@ export default function PricingPage() {
               <button 
                 onClick={handleApplyCoupon}
                 disabled={isApplyingPromo}
-                className="bg-neutral-800 hover:bg-neutral-700 text-primary px-4 py-2 rounded-lg text-sm font-bold transition-colors disabled:opacity-50"
+                className="bg-elevated hover:bg-surface border border-default text-primary px-4 py-2 rounded-lg text-sm font-bold transition-colors disabled:opacity-50 cursor-pointer"
               >
                 {isApplyingPromo ? "..." : "Apply"}
               </button>

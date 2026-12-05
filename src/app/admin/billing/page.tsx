@@ -228,7 +228,7 @@ export default function AdminBillingPage() {
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                   {gateways.map(gw => (
                     <div key={gw.id} className="premium-card p-5 relative overflow-hidden group">
-                      <div className={`absolute top-0 left-0 w-full h-1 ${gw.isActive ? 'bg-emerald-500' : 'bg-neutral-600'}`}></div>
+                      <div className={`absolute top-0 left-0 w-full h-1 ${gw.isActive ? 'bg-emerald-500' : 'bg-elevated'}`}></div>
                       
                       <div className="flex justify-between items-start mb-4">
                         <div className="flex items-center gap-3">
@@ -246,7 +246,7 @@ export default function AdminBillingPage() {
                         </div>
                         <button 
                           onClick={() => toggleGateway(gw)}
-                          className={`w-10 h-6 rounded-full transition-colors relative ${gw.isActive ? 'bg-emerald-500' : 'bg-neutral-700'}`}
+                          className={`w-10 h-6 rounded-full transition-colors relative ${gw.isActive ? 'bg-emerald-500' : 'bg-elevated'}`}
                         >
                           <div className={`w-4 h-4 bg-white rounded-full absolute top-1 transition-all ${gw.isActive ? 'left-5' : 'left-1'}`}></div>
                         </button>
@@ -315,7 +315,7 @@ export default function AdminBillingPage() {
                             </td>
                             <td className="px-6 py-4 font-bold text-primary">{(tx.user_id || tx.uid)?.substring(0,10)}...</td>
                             <td className="px-6 py-4">
-                              <span className="bg-neutral-800 text-neutral-300 px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-widest">
+                              <span className="bg-elevated text-neutral-300 px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-widest">
                                 {tx.tier}
                               </span>
                             </td>
@@ -389,7 +389,7 @@ export default function AdminBillingPage() {
                             <td className="px-6 py-4">
                               {promo.is_active 
                                 ? <span className="bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-widest">Active</span>
-                                : <span className="bg-neutral-800 text-muted px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-widest">Paused</span>
+                                : <span className="bg-elevated text-muted px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-widest">Paused</span>
                               }
                             </td>
                             <td className="px-6 py-4 text-right">
@@ -613,7 +613,7 @@ export default function AdminBillingPage() {
                   id="promoActive"
                   checked={promoModal.data?.is_active ?? true}
                   onChange={e => setPromoModal({ ...promoModal, data: { ...promoModal.data!, is_active: e.target.checked } })}
-                  className="w-4 h-4 rounded border-strong bg-neutral-800 text-blue-500 focus:ring-blue-500 focus:ring-offset-neutral-900"
+                  className="w-4 h-4 rounded border-strong bg-elevated text-blue-500 focus:ring-blue-500 focus:ring-offset-neutral-900"
                 />
                 <label htmlFor="promoActive" className="text-sm font-bold text-neutral-300">Code is Active</label>
               </div>
