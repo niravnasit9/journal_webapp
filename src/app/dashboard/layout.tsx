@@ -44,7 +44,42 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const router = useRouter();
   const pathname = usePathname();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isDrawerCollapsed, setIsDrawerCollapsed] = useState(false);
   const [uploadingImage, setUploadingImage] = useState(false);
+
+  useEffect(() => {
+    try {
+      if (localStorage.getItem("dashboard_drawer_collapsed") === "true") {
+        setIsDrawerCollapsed(true);
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  useEffect(() => {
+    document.body.style.overflow = isMobileMenuOpen ? "hidden" : "";
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setIsMobileMenuOpen(false);
+    };
+    if (isMobileMenuOpen) window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = "";
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [isMobileMenuOpen]);
+
+  const toggleDrawerCollapsed = () => {
+    setIsDrawerCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem("dashboard_drawer_collapsed", String(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
   const [isEditingName, setIsEditingName] = useState(false);
   const [newDisplayName, setNewDisplayName] = useState("");
   const [globalSettings, setGlobalSettings] = useState<GlobalSettings | null>(null);
@@ -207,7 +242,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       title: "SYSTEM",
       items: [
         { name: "Notifications", href: "/dashboard/notifications", icon: "las la-bell" },
-        { name: "Transactions", href: "/dashboard/transactions", icon: "las la-cog" },
+        { name: "Transactions", href: "/dashboard/transactions", icon: "las la-receipt" },
         { name: "Settings", href: "/dashboard/settings", icon: "las la-cog" },
       ]
     }
@@ -227,64 +262,100 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       {/* Mobile Menu Overlay */}
       {isMobileMenuOpen && (
         <div 
-          className="fixed inset-0 bg-black/80 backdrop-blur-sm z-40 md:hidden"
+          className="fixed inset-0 bg-black/60 backdrop-blur-sm z-40 md:hidden animate-in fade-in"
           onClick={() => setIsMobileMenuOpen(false)}
         />
       )}
 
-      {/* Sidebar (Desktop & Mobile Drawer) */}
+      {/* Sidebar (Desktop Collapsible & Mobile Slide-Over Drawer) */}
       <aside 
-        className={`fixed md:sticky top-0 left-0 z-50 h-[100dvh] w-[280px] bg-surface border-r border-subtle transition-transform duration-300 ease-in-out flex flex-col shadow-2xl md:shadow-none animate-slide-in-left ${
+        className={`fixed md:sticky top-0 left-0 z-50 h-[100dvh] bg-surface border-r border-default transition-all duration-300 ease-in-out flex flex-col shadow-2xl md:shadow-none ${
+          isDrawerCollapsed ? "w-[272px] md:w-[76px]" : "w-[272px]"
+        } ${
           isMobileMenuOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"
         }`}
       >
         <div className="flex-1 overflow-y-auto no-scrollbar pb-6 flex flex-col">
           
-          <div className="pt-8 pb-4 px-6 flex items-center justify-between">
-            <Link href="/dashboard" className="flex flex-col gap-1" onClick={() => setIsMobileMenuOpen(false)}>
-              <Logo />
-              <UpgradeCelebration tier={tier}>
-                <span className={`${theme.textHighlight} text-[10px] uppercase tracking-wider transition-colors duration-300`}>{tier ? tier.toUpperCase() : "FREE"} PLAN</span>
-              </UpgradeCelebration>
-            </Link>
-            <button className="md:hidden text-secondary hover:text-primary" onClick={() => setIsMobileMenuOpen(false)}>
-              <i className="las la-times text-2xl"></i>
-            </button>
+          <div className={`pt-6 pb-4 flex items-center justify-between ${isDrawerCollapsed ? "px-4 md:justify-center" : "px-5"}`}>
+            {(!isDrawerCollapsed || isMobileMenuOpen) && (
+              <Link href="/dashboard" className="flex flex-col gap-1 min-w-0" onClick={() => setIsMobileMenuOpen(false)}>
+                <Logo />
+                <UpgradeCelebration tier={tier}>
+                  <span className={`${theme.textHighlight} text-[10px] uppercase tracking-wider transition-colors duration-300`}>{tier ? tier.toUpperCase() : "FREE"} PLAN</span>
+                </UpgradeCelebration>
+              </Link>
+            )}
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={toggleDrawerCollapsed}
+                title={isDrawerCollapsed ? "Expand drawer" : "Collapse drawer"}
+                aria-label={isDrawerCollapsed ? "Expand drawer" : "Collapse drawer"}
+                className="hidden md:flex w-8 h-8 items-center justify-center rounded-lg bg-base border border-default text-secondary hover:text-primary hover:border-strong transition-colors cursor-pointer"
+              >
+                <i className={`las ${isDrawerCollapsed ? "la-angle-double-right" : "la-angle-double-left"} text-sm`} />
+              </button>
+              <button
+                type="button"
+                className="md:hidden w-8 h-8 flex items-center justify-center rounded-lg bg-base border border-default text-secondary hover:text-primary cursor-pointer"
+                onClick={() => setIsMobileMenuOpen(false)}
+                aria-label="Close drawer"
+              >
+                <i className="las la-times text-lg"></i>
+              </button>
+            </div>
           </div>
 
-          <div className="px-6 pb-6 space-y-2.5">
+          <div className={`pb-5 space-y-2.5 ${isDrawerCollapsed ? "px-3 md:px-2.5" : "px-5"}`}>
             <button
               type="button"
-              onClick={() => window.dispatchEvent(new Event("open-command-palette"))}
-              className="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-base border border-default hover:border-strong text-xs text-secondary hover:text-primary transition-colors cursor-pointer"
+              onClick={() => {
+                setIsMobileMenuOpen(false);
+                window.dispatchEvent(new Event("open-command-palette"));
+              }}
+              title="Quick jump (Ctrl+K)"
+              className={`w-full flex items-center rounded-xl bg-base border border-default hover:border-strong text-xs text-secondary hover:text-primary transition-colors cursor-pointer ${
+                isDrawerCollapsed ? "md:justify-center md:px-0 px-3 py-2 justify-between" : "justify-between px-3 py-2"
+              }`}
             >
               <span className="flex items-center gap-2">
                 <i className="las la-search text-sm text-muted" />
-                <span>Quick jump...</span>
+                <span className={isDrawerCollapsed ? "md:hidden" : ""}>Quick jump...</span>
               </span>
-              <kbd className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-surface border border-default text-muted">
+              <kbd className={`text-[10px] font-mono px-1.5 py-0.5 rounded bg-surface border border-default text-muted ${isDrawerCollapsed ? "md:hidden" : ""}`}>
                 ⌘K
               </kbd>
             </button>
+
             <div 
               onClick={() => setWorkspace(activeWorkspace === 'GLOBAL' ? 'DOMESTIC' : 'GLOBAL')}
-              className="w-full flex items-center justify-between p-1 bg-surface border border-default rounded-xl cursor-pointer hover:border-strong transition-all"
+              title={`Workspace: ${activeWorkspace === 'GLOBAL' ? 'Global (USD)' : 'Domestic (INR)'} — click to switch`}
+              className={`w-full flex items-center justify-between p-1 bg-base border border-default rounded-xl cursor-pointer hover:border-strong transition-all ${
+                isDrawerCollapsed ? "md:flex-col md:gap-1" : ""
+              }`}
             >
-              <div className={`flex-1 text-center py-2 rounded-lg text-xs font-bold transition-all ${activeWorkspace === 'GLOBAL' ? 'bg-slate-800 dark:bg-slate-100 text-white dark:text-slate-900 shadow-md' : 'text-muted hover:text-primary'}`}>
-                <i className="las la-globe-americas mr-1"></i> Global
+              <div className={`flex-1 w-full text-center py-1.5 rounded-lg text-xs font-bold transition-all ${activeWorkspace === 'GLOBAL' ? 'bg-blue-600 text-white shadow-sm' : 'text-muted hover:text-primary'}`}>
+                <i className="las la-globe-americas" />
+                <span className={isDrawerCollapsed ? "md:hidden ml-1" : "ml-1"}>Global</span>
               </div>
-              <div className={`flex-1 text-center py-2 rounded-lg text-xs font-bold transition-all ${activeWorkspace === 'DOMESTIC' ? 'bg-slate-800 dark:bg-slate-100 text-white dark:text-slate-900 shadow-md' : 'text-muted hover:text-primary'}`}>
-                <i className="las la-rupee-sign mr-1"></i> Domestic
+              <div className={`flex-1 w-full text-center py-1.5 rounded-lg text-xs font-bold transition-all ${activeWorkspace === 'DOMESTIC' ? 'bg-emerald-600 text-white shadow-sm' : 'text-muted hover:text-primary'}`}>
+                <i className="las la-rupee-sign" />
+                <span className={isDrawerCollapsed ? "md:hidden ml-1" : "ml-1"}>Domestic</span>
               </div>
             </div>
           </div>
 
-          <nav className="px-3 space-y-6 flex-1">
+          <nav className="px-2.5 space-y-5 flex-1">
             {navSections.map((section, idx) => (
               <div key={idx}>
-                <h4 className="px-4 text-[10px] font-bold text-muted uppercase tracking-widest mb-3">
-                  {section.title}
-                </h4>
+                {(!isDrawerCollapsed || isMobileMenuOpen) ? (
+                  <h4 className="px-3 text-[10px] font-bold text-muted uppercase tracking-widest mb-2">
+                    {section.title}
+                  </h4>
+                ) : (
+                  <div className="mx-3 border-t border-subtle mb-2" />
+                )}
                 <div className="space-y-1">
                   {section.items.map((item) => {
                     const isActive = item.href === '/dashboard' 
@@ -294,20 +365,25 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                       <Link 
                         key={item.name} 
                         href={item.href}
+                        title={item.name}
                         onClick={() => setIsMobileMenuOpen(false)}
-                        className={`group flex items-center justify-between px-4 py-2.5 text-sm transition-all duration-200 rounded-lg ${
+                        className={`group flex items-center rounded-xl transition-all duration-200 text-sm border ${
+                          isDrawerCollapsed
+                            ? "md:w-11 md:h-11 md:mx-auto md:justify-center md:px-0 px-3 py-2.5 justify-between"
+                            : "justify-between px-3 py-2.5"
+                        } ${
                           isActive 
-                            ? theme.sidebarActive 
-                            : 'text-secondary hover:bg-elevated mx-2'
+                            ? "bg-blue-600/10 text-blue-600 dark:text-blue-400 font-semibold border-blue-500/25 shadow-sm"
+                            : "border-transparent text-secondary hover:bg-elevated hover:text-primary font-medium"
                         }`}
                       >
-                        <div className="flex items-center gap-3">
-                          <i className={`${item.icon} text-xl ${isActive ? theme.icon : "text-muted group-hover:text-primary transition-colors"}`}></i>
-                          <span className={isActive ? "font-semibold" : "font-medium"}>{item.name}</span>
+                        <div className="flex items-center gap-3 min-w-0">
+                          <i className={`${item.icon} text-lg shrink-0 ${isActive ? "text-blue-600 dark:text-blue-400" : "text-muted group-hover:text-primary transition-colors"}`}></i>
+                          <span className={`truncate ${isDrawerCollapsed ? "md:hidden" : ""}`}>{item.name}</span>
                         </div>
                         
                         {item.tag && (
-                          <Badge variant="info" size="sm">{item.tag}</Badge>
+                          <Badge variant="info" size="sm" className={isDrawerCollapsed ? "md:hidden" : ""}>{item.tag}</Badge>
                         )}
                       </Link>
                     )
@@ -318,8 +394,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           </nav>
         </div>
 
-        <div className="mt-auto border-t border-subtle bg-elevated/30 p-4">
-          <div className="flex items-center gap-3 mb-4">
+        <div className={`mt-auto border-t border-subtle bg-elevated/30 p-3.5 ${isDrawerCollapsed ? "md:px-2.5" : ""}`}>
+          <div className={`flex items-center gap-3 mb-3 ${isDrawerCollapsed ? "md:justify-center" : ""}`}>
             <label className="relative w-10 h-10 rounded-full bg-elevated flex items-center justify-center text-primary font-bold text-sm shrink-0 cursor-pointer overflow-hidden group border border-default">
               {uploadingImage ? (
                 <LoadingSpinner className="w-4 h-4 border-[2px]" />
@@ -340,7 +416,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               )}
               <input type="file" accept="image/*" className="hidden" onChange={handleProfileImageUpload} disabled={uploadingImage} />
             </label>
-            <div className="overflow-hidden flex-1">
+            <div className={`overflow-hidden flex-1 ${isDrawerCollapsed ? "md:hidden" : ""}`}>
               {isEditingName ? (
                 <div className="flex items-center gap-2">
                   <Input 
@@ -370,32 +446,35 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               </div>
             </div>
           </div>
-          <div className="pt-4 border-t border-subtle space-y-3">
+          <div className="pt-3 border-t border-subtle space-y-2">
             {role === "admin" && (
               <Button 
                 variant={isDemoMode ? "primary" : "secondary"}
+                size="sm"
+                title="Toggle Demo Mode"
                 onClick={toggleDemoMode}
-                className="w-full relative overflow-hidden group justify-start"
-                leftIcon={<i className={`las text-lg ${isDemoMode ? 'la-toggle-on text-white' : 'la-toggle-off'}`}></i>}
+                className={`w-full relative overflow-hidden group ${isDrawerCollapsed ? "md:justify-center md:px-0" : "justify-start"}`}
+                leftIcon={<i className={`las text-base ${isDemoMode ? 'la-toggle-on text-white' : 'la-toggle-off'}`}></i>}
               >
-                {isDemoMode ? (
-                  <span className="font-bold">Demo Mode Active</span>
-                ) : (
-                  <span>Enable Demo Mode</span>
-                )}
-                {isDemoMode && (
-                  <div className="absolute inset-0 bg-white/20 translate-y-full group-hover:translate-y-0 transition-transform duration-300"></div>
-                )}
+                <span className={isDrawerCollapsed ? "md:hidden" : ""}>
+                  {isDemoMode ? (
+                    <span className="font-bold">Demo Mode Active</span>
+                  ) : (
+                    <span>Enable Demo Mode</span>
+                  )}
+                </span>
               </Button>
             )}
-            <ThemeToggle />
+            {(!isDrawerCollapsed || isMobileMenuOpen) && <ThemeToggle />}
             <Button 
               variant="danger" 
+              size="sm"
+              title="Sign Out"
               onClick={handleLogout}
-              className="w-full justify-start text-sm bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 text-red-500 transition-colors"
-              leftIcon={<i className="las la-sign-out-alt text-lg"></i>}
+              className={`w-full text-xs bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 text-red-500 transition-colors ${isDrawerCollapsed ? "md:justify-center md:px-0" : "justify-start"}`}
+              leftIcon={<i className="las la-sign-out-alt text-base"></i>}
             >
-              Sign Out
+              <span className={isDrawerCollapsed ? "md:hidden" : ""}>Sign Out</span>
             </Button>
           </div>
         </div>

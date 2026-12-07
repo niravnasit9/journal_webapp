@@ -1,7 +1,9 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { startOfDay, startOfWeek, startOfMonth, startOfYear, subDays, subMonths, format, parseISO } from "date-fns";
 import { Button } from './Button';
 import DatePicker from './DatePicker';
+import Portal from './Portal';
+import { usePopoverPosition } from '@/hooks/usePopoverPosition';
 import { getStartOfDay } from '@/lib/dateUtils';
 
 export type DateRangePreset = 'all' | 'today' | '7days' | '30days' | 'thisMonth' | 'custom';
@@ -22,6 +24,8 @@ export const DateRangePicker: React.FC<DateRangePickerProps> = ({ value, onChang
   const [isOpen, setIsOpen] = useState(false);
   const [customStart, setCustomStart] = useState("");
   const [customEnd, setCustomEnd] = useState("");
+  const triggerRef = useRef<HTMLDivElement>(null);
+  const coords = usePopoverPosition(triggerRef, isOpen, 260, value === 'custom' ? 380 : 280);
 
   const presets: { id: DateRangePreset; label: string }[] = [
     { id: 'all', label: 'All Time' },
@@ -92,7 +96,7 @@ export const DateRangePicker: React.FC<DateRangePickerProps> = ({ value, onChang
   const selectedLabel = presets.find(p => p.id === value)?.label || 'All Time';
 
   return (
-    <div className={`relative ${className}`}>
+    <div className={`relative ${className}`} ref={triggerRef}>
       <button
         onClick={() => setIsOpen(!isOpen)}
         className="flex items-center justify-between gap-2 px-4 h-11 bg-surface/80 backdrop-blur-md border border-default rounded-xl text-sm font-bold text-primary hover:bg-elevated hover:shadow-md transition-all duration-300 min-w-[160px] group"
@@ -104,10 +108,18 @@ export const DateRangePicker: React.FC<DateRangePickerProps> = ({ value, onChang
         <i className={`las la-angle-down text-primary/70 group-hover:text-primary transition-all duration-300 ${isOpen ? 'rotate-180' : ''}`}></i>
       </button>
 
-      {isOpen && (
-        <>
-          <div className="fixed inset-0 z-40" onClick={() => setIsOpen(false)}></div>
-          <div className="absolute top-full mt-2 left-0 w-64 bg-surface/90 backdrop-blur-xl border border-default rounded-xl shadow-2xl z-50 overflow-hidden py-1 animate-in fade-in zoom-in-95 duration-200">
+      {isOpen && coords && (
+        <Portal>
+          <div className="fixed inset-0 z-[9989]" onClick={() => setIsOpen(false)} />
+          <div
+            style={{
+              position: "fixed",
+              top: coords.top,
+              left: coords.left,
+              transform: coords.openUp ? "translateY(-100%)" : "none",
+            }}
+            className="w-64 bg-surface border border-default rounded-2xl shadow-2xl z-[9990] overflow-hidden py-1 animate-in fade-in zoom-in-95 duration-200"
+          >
             {presets.map(preset => (
               <div key={preset.id}>
                 <button
@@ -148,7 +160,7 @@ export const DateRangePicker: React.FC<DateRangePickerProps> = ({ value, onChang
               </div>
             ))}
           </div>
-        </>
+        </Portal>
       )}
     </div>
   );

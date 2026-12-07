@@ -1,21 +1,18 @@
 "use client";
 
 import { useState, useEffect, useMemo } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
-import { doc, getDoc } from "firebase/firestore";
+import { collection, doc, getDoc, getDocs, limit, query, where } from "firebase/firestore";
 import { db } from "@/lib/firebase/config";
+import { useAuth } from "@/lib/firebase/authContext";
+import { publishPublicProfileStats, slugifyUsername } from "@/lib/publicProfileStats";
 import LoadingSpinner from "@/components/ui/LoadingSpinner";
 import ThemeToggle from "@/components/ThemeToggle";
 import Logo from "@/components/ui/Logo";
 import toast from "react-hot-toast";
 
-interface PublicProfileData {
-  uid: string;
-  display_name: string;
-  photo_url?: string;
-  bio?: string;
-  is_public: boolean;
+interface ScopeStats {
   total_trades: number;
   wins: number;
   losses: number;
@@ -26,33 +23,148 @@ interface PublicProfileData {
   equity_curve_pct: number[];
   top_strategy?: { name: string; win_rate: number; trades: number } | null;
   top_symbols?: string[];
+}
+
+interface AccountScopeStats extends ScopeStats {
+  id: string;
+  label: string;
+  market_type: "GLOBAL" | "DOMESTIC";
+}
+
+interface PublicProfileData extends ScopeStats {
+  uid: string;
+  username?: string;
+  display_name: string;
+  photo_url?: string;
+  bio?: string;
+  is_public: boolean;
+  default_scope?: "GLOBAL" | "DOMESTIC";
+  global_stats?: ScopeStats;
+  domestic_stats?: ScopeStats;
+  account_stats?: AccountScopeStats[];
   updated_at?: string;
 }
 
 export default function PublicTraderProfilePage() {
   const params = useParams();
-  const id = params.id as string;
+  const router = useRouter();
+  const id = decodeURIComponent(String(params.id || ""));
+  const { user } = useAuth();
 
   const [profile, setProfile] = useState<PublicProfileData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
+  const [scopeFilter, setScopeFilter] = useState<"GLOBAL" | "DOMESTIC">("GLOBAL");
+  const [selectedAccountId, setSelectedAccountId] = useState<string>("ALL");
+  const [chartMode, setChartMode] = useState<"equity" | "drawdown">("equity");
+  const [chartRange, setChartRange] = useState<"all" | "50" | "25">("all");
+  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
+  const [pinnedIdx, setPinnedIdx] = useState<number | null>(null);
+  const [syncing, setSyncing] = useState(false);
+
+  const handleSyncProfile = async (currentProfile: PublicProfileData, silent = false) => {
+    if (!user?.uid || user.uid !== currentProfile.uid) return;
+    setSyncing(true);
+    try {
+      const updated = await publishPublicProfileStats({
+        uid: currentProfile.uid,
+        username: currentProfile.username || currentProfile.display_name,
+        displayName: currentProfile.display_name || "Verified Trader",
+        photoUrl: currentProfile.photo_url || "",
+        bio: currentProfile.bio || "",
+        isPublic: currentProfile.is_public,
+        showTopStrategy: currentProfile.top_strategy !== null,
+        showSymbols: Array.isArray(currentProfile.top_symbols) ? currentProfile.top_symbols.length > 0 : true,
+        defaultScope: currentProfile.default_scope === "DOMESTIC" ? "DOMESTIC" : "GLOBAL",
+      });
+      setProfile(updated);
+      if (updated.username && id !== updated.username) {
+        router.replace(`/trader/${updated.username}`);
+      }
+      if (!silent) toast.success("Track record synced across Global & Domestic!");
+    } catch {
+      if (!silent) toast.error("Failed to sync stats.");
+    } finally {
+      setSyncing(false);
+    }
+  };
 
   useEffect(() => {
     if (!id) return;
     const load = async () => {
       try {
-        const snap = await getDoc(doc(db, "public_profiles", id));
-        if (!snap.exists()) {
+        let data: PublicProfileData | null = null;
+
+        // 1. Try lookup by public username handle
+        try {
+          const byUsernameSnap = await getDocs(
+            query(
+              collection(db, "public_profiles"),
+              where("username", "==", id.toLowerCase()),
+              where("is_public", "==", true),
+              limit(1)
+            )
+          );
+          if (!byUsernameSnap.empty) {
+            data = byUsernameSnap.docs[0].data() as PublicProfileData;
+          }
+        } catch {
+          // ignore query error and try direct UID / owner fallback
+        }
+
+        // 2. Fallback to direct UID lookup for backward compatibility
+        if (!data) {
+          try {
+            const snap = await getDoc(doc(db, "public_profiles", id));
+            if (snap.exists()) {
+              data = snap.data() as PublicProfileData;
+            }
+          } catch {
+            // ignore
+          }
+        }
+
+        // 3. Fallback for logged-in owner visiting /trader/<their-slug> before username was saved
+        if (!data && user?.uid) {
+          try {
+            const ownerSnap = await getDoc(doc(db, "public_profiles", user.uid));
+            if (ownerSnap.exists()) {
+              const ownerData = ownerSnap.data() as PublicProfileData;
+              const ownerSlug = slugifyUsername(ownerData.username || ownerData.display_name || "");
+              if (ownerSlug === id.toLowerCase()) {
+                data = ownerData;
+              }
+            }
+          } catch {
+            // ignore
+          }
+        }
+
+        if (!data) {
           setError("This trader profile does not exist or is private.");
           return;
         }
-        const data = snap.data() as PublicProfileData;
         if (!data.is_public) {
           setError("This trader has set their track record to private.");
           return;
         }
         setProfile(data);
+        if (data.username && id === data.uid && id !== data.username) {
+          router.replace(`/trader/${data.username}`);
+        }
+        if (data.default_scope === "DOMESTIC") {
+          setScopeFilter("DOMESTIC");
+        } else if (data.default_scope === "GLOBAL") {
+          setScopeFilter("GLOBAL");
+        } else if ((data.global_stats?.total_trades || 0) === 0 && (data.domestic_stats?.total_trades || 0) > 0) {
+          setScopeFilter("DOMESTIC");
+        } else {
+          setScopeFilter("GLOBAL");
+        }
+        if (user?.uid === data.uid && (!data.global_stats || !data.account_stats || !data.username)) {
+          handleSyncProfile(data, true);
+        }
       } catch (err: any) {
         if (err?.code === "permission-denied") {
           setError("This trader has not enabled their public track record.");
@@ -64,30 +176,145 @@ export default function PublicTraderProfilePage() {
       }
     };
     load();
-  }, [id]);
+  }, [id, user?.uid]);
 
-  const curveSvg = useMemo(() => {
-    const pts = profile?.equity_curve_pct || [];
-    if (pts.length < 2) return null;
-    const min = Math.min(0, ...pts);
-    const max = Math.max(0, ...pts);
-    const range = max - min || 1;
-    const w = 680;
-    const h = 180;
-    const pad = 12;
+  const activeStats: ScopeStats | null = useMemo(() => {
+    if (!profile) return null;
+    if (selectedAccountId !== "ALL" && profile.account_stats) {
+      const found = profile.account_stats.find((a) => a.id === selectedAccountId);
+      if (found) return found;
+    }
+    const emptyScope: ScopeStats = {
+      total_trades: 0,
+      wins: 0,
+      losses: 0,
+      win_rate: 0,
+      profit_factor: 0,
+      return_pct: 0,
+      max_drawdown_pct: 0,
+      equity_curve_pct: [],
+      top_strategy: null,
+      top_symbols: [],
+    };
+    if (scopeFilter === "DOMESTIC") return profile.domestic_stats || emptyScope;
+    return profile.global_stats || emptyScope;
+  }, [profile, scopeFilter, selectedAccountId]);
 
-    const coords = pts.map((v, i) => {
-      const x = pad + (i / (pts.length - 1)) * (w - pad * 2);
-      const y = h - pad - ((v - min) / range) * (h - pad * 2);
-      return `${x.toFixed(1)},${y.toFixed(1)}`;
+  const chartSeries = useMemo(() => {
+    const rawPts = activeStats?.equity_curve_pct || [];
+    if (rawPts.length < 2) return null;
+
+    const sliced =
+      chartRange === "25" && rawPts.length > 25
+        ? rawPts.slice(-25)
+        : chartRange === "50" && rawPts.length > 50
+        ? rawPts.slice(-50)
+        : rawPts;
+
+    const startOffset = rawPts.length - sliced.length;
+
+    // Compute underwater drawdown series (%)
+    let peak = sliced[0];
+    const ddPts = sliced.map((v) => {
+      if (v > peak) peak = v;
+      return Math.min(0, v - peak);
     });
 
-    const zeroY = h - pad - ((0 - min) / range) * (h - pad * 2);
-    const line = `M ${coords.join(" L ")}`;
-    const area = `${line} L ${(w - pad).toFixed(1)},${zeroY.toFixed(1)} L ${pad},${zeroY.toFixed(1)} Z`;
+    const pts = chartMode === "drawdown" ? ddPts : sliced;
+    const rawMin = Math.min(...pts);
+    const rawMax = Math.max(...pts);
+    const min =
+      chartRange === "all" && chartMode === "equity"
+        ? Math.min(0, rawMin)
+        : rawMin === rawMax
+        ? rawMin - 1
+        : rawMin - (rawMax - rawMin) * 0.08;
+    const max =
+      chartRange === "all" && chartMode === "equity"
+        ? Math.max(0, rawMax)
+        : chartMode === "drawdown"
+        ? 0
+        : rawMin === rawMax
+        ? rawMax + 1
+        : rawMax + (rawMax - rawMin) * 0.08;
+    const range = max - min || 1;
+    const w = 720;
+    const h = 220;
+    const padLeft = 52;
+    const padRight = 16;
+    const padTop = 20;
+    const padBottom = 26;
+    const plotW = w - padLeft - padRight;
+    const plotH = h - padTop - padBottom;
 
-    return { w, h, pad, zeroY, line, area };
-  }, [profile]);
+    const points = pts.map((v, i) => {
+      const x = padLeft + (i / (pts.length - 1)) * plotW;
+      const y = padTop + plotH - ((v - min) / range) * plotH;
+      const eqVal = sliced[i];
+      const prevEq = i > 0 ? sliced[i - 1] : eqVal;
+      const stepDelta = i > 0 ? eqVal - prevEq : eqVal;
+      return {
+        index: startOffset + i + 1,
+        x,
+        y,
+        value: v,
+        eqVal,
+        ddVal: ddPts[i],
+        stepDelta,
+      };
+    });
+
+    const zeroY = padTop + plotH - ((0 - min) / range) * plotH;
+    const baselineY = Math.min(padTop + plotH, Math.max(padTop, zeroY));
+    const yTicks = [max, min + range * 0.5, min].map((val) => ({
+      val,
+      y: padTop + plotH - ((val - min) / range) * plotH,
+    }));
+    const line = `M ${points.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" L ")}`;
+    const area = `${line} L ${points[points.length - 1].x.toFixed(1)},${baselineY.toFixed(1)} L ${points[0].x.toFixed(1)},${baselineY.toFixed(1)} Z`;
+
+    return {
+      w,
+      h,
+      padLeft,
+      padRight,
+      padTop,
+      padBottom,
+      plotW,
+      plotH,
+      min,
+      max,
+      range,
+      zeroY,
+      yTicks,
+      line,
+      area,
+      points,
+    };
+  }, [activeStats, chartMode, chartRange]);
+
+  const activeIdx = pinnedIdx !== null ? pinnedIdx : hoveredIdx;
+  const activePoint =
+    chartSeries && activeIdx !== null && chartSeries.points[activeIdx]
+      ? chartSeries.points[activeIdx]
+      : chartSeries
+      ? chartSeries.points[chartSeries.points.length - 1]
+      : null;
+
+  const findNearestPointIdx = (clientX: number, rect: DOMRect) => {
+    if (!chartSeries || chartSeries.points.length === 0) return null;
+    const relX = ((clientX - rect.left) / rect.width) * chartSeries.w;
+    let bestIdx = 0;
+    let bestDist = Infinity;
+    chartSeries.points.forEach((p, idx) => {
+      const d = Math.abs(p.x - relX);
+      if (d < bestDist) {
+        bestDist = d;
+        bestIdx = idx;
+      }
+    });
+    return bestIdx;
+  };
 
   const handleCopy = async () => {
     if (typeof window === "undefined") return;
@@ -99,11 +326,16 @@ export default function PublicTraderProfilePage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-base flex flex-col items-center justify-center p-6">
-        <LoadingSpinner className="w-10 h-10 border-[3px]" />
-        <p className="mt-4 text-xs font-semibold uppercase tracking-wider text-secondary">
-          Loading verified track record...
-        </p>
+      <div className="min-h-screen bg-base p-4 sm:p-8">
+        <div className="max-w-4xl mx-auto space-y-5 animate-pulse">
+          <div className="h-32 rounded-2xl bg-surface border border-default" />
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+            {[1, 2, 3, 4].map((i) => (
+              <div key={i} className="h-24 rounded-2xl bg-surface border border-default" />
+            ))}
+          </div>
+          <div className="h-72 rounded-2xl bg-surface border border-default" />
+        </div>
       </div>
     );
   }
@@ -130,7 +362,13 @@ export default function PublicTraderProfilePage() {
     );
   }
 
-  const isPositive = profile.return_pct >= 0;
+  const displayStats = activeStats || profile;
+  const isPositive = displayStats.return_pct >= 0;
+  const isOwner = Boolean(user?.uid && profile && user.uid === profile.uid);
+  const needsResync = !profile.global_stats && !profile.domestic_stats;
+  const filteredAccounts = (profile.account_stats || []).filter(
+    (a) => a.market_type === scopeFilter
+  );
 
   return (
     <div className="min-h-screen bg-base text-primary transition-colors pb-14">
@@ -205,9 +443,80 @@ export default function PublicTraderProfilePage() {
                 }`}
               >
                 {isPositive ? "+" : ""}
-                {profile.return_pct.toFixed(2)}%
+                {displayStats.return_pct.toFixed(2)}%
               </span>
             </div>
+          </div>
+
+          <div className="px-5 sm:px-7 py-3 bg-base/60 border-t border-subtle flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-muted mr-1">
+                Workspace
+              </span>
+              <div className="inline-flex items-center bg-surface border border-default rounded-xl p-0.5 text-xs font-semibold">
+                {(
+                  [
+                    { id: "GLOBAL", label: "Global (USD)", count: profile.global_stats?.total_trades ?? "—" },
+                    { id: "DOMESTIC", label: "Domestic (INR)", count: profile.domestic_stats?.total_trades ?? "—" },
+                  ] as const
+                ).map((s) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => {
+                      setScopeFilter(s.id);
+                      setSelectedAccountId("ALL");
+                      setPinnedIdx(null);
+                      setHoveredIdx(null);
+                    }}
+                    className={`px-3 py-1 rounded-lg transition-colors cursor-pointer flex items-center gap-1.5 ${
+                      scopeFilter === s.id
+                        ? s.id === "DOMESTIC"
+                          ? "bg-emerald-600 text-white"
+                          : "bg-blue-600 text-white"
+                        : "text-secondary hover:text-primary"
+                    }`}
+                  >
+                    <span>{s.label}</span>
+                    <span className={`text-[10px] font-mono tabular-nums ${scopeFilter === s.id ? "text-white/80" : "text-muted"}`}>
+                      {s.count}
+                    </span>
+                  </button>
+                ))}
+              </div>
+
+              {filteredAccounts.length > 0 && (
+                <select
+                  value={selectedAccountId}
+                  onChange={(e) => {
+                    setSelectedAccountId(e.target.value);
+                    setPinnedIdx(null);
+                    setHoveredIdx(null);
+                  }}
+                  aria-label="Filter by account"
+                  className="bg-surface border border-default rounded-xl px-3 py-1.5 text-xs font-semibold text-primary outline-none focus:border-blue-500 cursor-pointer"
+                >
+                  <option value="ALL">All Accounts ({filteredAccounts.length})</option>
+                  {filteredAccounts.map((acc) => (
+                    <option key={acc.id} value={acc.id}>
+                      {acc.label} ({acc.total_trades}t)
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
+
+            {isOwner && (
+              <button
+                type="button"
+                disabled={syncing}
+                onClick={() => handleSyncProfile(profile, false)}
+                className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-1 cursor-pointer disabled:opacity-50"
+              >
+                <i className={`las la-sync text-sm ${syncing ? "animate-spin" : ""}`} />
+                {syncing ? "Syncing..." : needsResync ? "Sync Global & Domestic Stats" : "Refresh Stats"}
+              </button>
+            )}
           </div>
         </div>
 
@@ -218,10 +527,10 @@ export default function PublicTraderProfilePage() {
               Win Rate
             </span>
             <p className="text-xl sm:text-2xl font-mono font-extrabold text-blue-600 dark:text-blue-400 mt-1">
-              {profile.win_rate.toFixed(1)}%
+              {displayStats.win_rate.toFixed(1)}%
             </p>
             <p className="text-xs font-mono text-secondary mt-0.5">
-              {profile.wins}W / {profile.losses}L ({profile.total_trades})
+              {displayStats.wins}W / {displayStats.losses}L ({displayStats.total_trades})
             </p>
           </div>
 
@@ -230,7 +539,7 @@ export default function PublicTraderProfilePage() {
               Profit Factor
             </span>
             <p className="text-xl sm:text-2xl font-mono font-extrabold text-primary mt-1">
-              {profile.profit_factor >= 99 ? "∞" : profile.profit_factor.toFixed(2)}
+              {displayStats.profit_factor >= 99 ? "∞" : displayStats.profit_factor.toFixed(2)}
             </p>
             <p className="text-xs text-secondary mt-0.5">Gross Win / Loss</p>
           </div>
@@ -240,7 +549,7 @@ export default function PublicTraderProfilePage() {
               Max Drawdown
             </span>
             <p className="text-xl sm:text-2xl font-mono font-extrabold text-rose-600 dark:text-rose-400 mt-1">
-              -{profile.max_drawdown_pct.toFixed(2)}%
+              -{displayStats.max_drawdown_pct.toFixed(2)}%
             </p>
             <p className="text-xs text-secondary mt-0.5">Peak-to-trough</p>
           </div>
@@ -250,57 +559,304 @@ export default function PublicTraderProfilePage() {
               Top Strategy
             </span>
             <p className="text-sm sm:text-base font-extrabold text-primary mt-1 truncate">
-              {profile.top_strategy ? profile.top_strategy.name : "—"}
+              {displayStats.top_strategy ? displayStats.top_strategy.name : "—"}
             </p>
             <p className="text-xs font-mono text-secondary mt-0.5">
-              {profile.top_strategy
-                ? `${profile.top_strategy.win_rate}% WR (${profile.top_strategy.trades}t)`
+              {displayStats.top_strategy
+                ? `${displayStats.top_strategy.win_rate}% WR (${displayStats.top_strategy.trades}t)`
                 : "No tagged strategy"}
             </p>
           </div>
         </div>
 
-        {/* Percentage Equity Curve */}
-        <div className="rounded-2xl bg-surface border border-default p-5 space-y-3 shadow-sm">
-          <div className="flex items-center justify-between">
+        {/* Interactive Percentage Equity & Drawdown Chart */}
+        <div className="rounded-2xl bg-surface border border-default p-5 space-y-4 shadow-sm">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <h2 className="text-sm font-bold text-primary">
-                Equity Return Curve (%)
-              </h2>
-              <p className="text-xs text-secondary">
-                Account balances are hidden for privacy — percentage performance only
+              <div className="flex items-center gap-2">
+                <h2 className="text-sm font-bold text-primary">
+                  {chartMode === "drawdown" ? "Underwater Drawdown (%)" : "Equity Return Curve (%)"}
+                </h2>
+                {pinnedIdx !== null && (
+                  <button
+                    type="button"
+                    onClick={() => setPinnedIdx(null)}
+                    className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 cursor-pointer hover:bg-blue-500/20"
+                  >
+                    Pinned #{activePoint?.index} · Clear
+                  </button>
+                )}
+              </div>
+              <p className="text-xs text-secondary mt-0.5">
+                Hover or click any point to inspect trade-by-trade % performance (balances hidden)
               </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex bg-base p-0.5 rounded-lg border border-default text-[11px] font-semibold">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setChartMode("equity");
+                    setPinnedIdx(null);
+                  }}
+                  className={`px-2.5 py-1 rounded-md cursor-pointer transition-colors ${
+                    chartMode === "equity"
+                      ? "bg-blue-600 text-white"
+                      : "text-secondary hover:text-primary"
+                  }`}
+                >
+                  Return %
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setChartMode("drawdown");
+                    setPinnedIdx(null);
+                  }}
+                  className={`px-2.5 py-1 rounded-md cursor-pointer transition-colors ${
+                    chartMode === "drawdown"
+                      ? "bg-rose-600 text-white"
+                      : "text-secondary hover:text-primary"
+                  }`}
+                >
+                  Drawdown %
+                </button>
+              </div>
+
+              <div className="inline-flex bg-base p-0.5 rounded-lg border border-default text-[11px] font-mono font-semibold">
+                {(["all", "50", "25"] as const).map((r) => (
+                  <button
+                    key={r}
+                    type="button"
+                    onClick={() => {
+                      setChartRange(r);
+                      setPinnedIdx(null);
+                    }}
+                    className={`px-2 py-1 rounded-md cursor-pointer transition-colors uppercase ${
+                      chartRange === r
+                        ? "bg-elevated text-primary border border-default"
+                        : "text-muted hover:text-primary"
+                    }`}
+                  >
+                    {r === "all" ? "All" : `${r}T`}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 
-          {curveSvg ? (
-            <svg
-              viewBox={`0 0 ${curveSvg.w} ${curveSvg.h}`}
-              className="w-full h-44 sm:h-52 overflow-visible"
-            >
-              <line
-                x1={curveSvg.pad}
-                y1={curveSvg.zeroY}
-                x2={curveSvg.w - curveSvg.pad}
-                y2={curveSvg.zeroY}
-                stroke="currentColor"
-                className="text-border-default opacity-50"
-                strokeDasharray="4 4"
-                strokeWidth={1}
-              />
-              <path
-                d={curveSvg.area}
-                fill={isPositive ? "rgba(16, 185, 129, 0.14)" : "rgba(244, 63, 94, 0.14)"}
-              />
-              <path
-                d={curveSvg.line}
-                fill="none"
-                stroke={isPositive ? "#10b981" : "#f43f5e"}
-                strokeWidth={2.5}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
+          {/* Live Hover / Click Telemetry Bar */}
+          {activePoint && (
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 rounded-xl bg-base border border-subtle px-3.5 py-2.5 text-xs font-mono tabular-nums">
+              <div>
+                <span className="text-[10px] font-sans font-bold uppercase text-muted block">Point</span>
+                <span className="font-bold text-primary">Trade #{activePoint.index}</span>
+              </div>
+              <div>
+                <span className="text-[10px] font-sans font-bold uppercase text-muted block">Cumulative</span>
+                <span className={`font-bold ${activePoint.eqVal >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}`}>
+                  {activePoint.eqVal >= 0 ? "+" : ""}{activePoint.eqVal.toFixed(2)}%
+                </span>
+              </div>
+              <div>
+                <span className="text-[10px] font-sans font-bold uppercase text-muted block">Step Delta</span>
+                <span className={`font-bold ${activePoint.stepDelta >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}`}>
+                  {activePoint.stepDelta >= 0 ? "+" : ""}{activePoint.stepDelta.toFixed(2)}%
+                </span>
+              </div>
+              <div>
+                <span className="text-[10px] font-sans font-bold uppercase text-muted block">Drawdown</span>
+                <span className="font-bold text-rose-600 dark:text-rose-400">
+                  {activePoint.ddVal.toFixed(2)}%
+                </span>
+              </div>
+            </div>
+          )}
+
+          {chartSeries ? (
+            <div className="relative">
+              <svg
+                viewBox={`0 0 ${chartSeries.w} ${chartSeries.h}`}
+                className="w-full h-52 sm:h-60 overflow-visible cursor-crosshair select-none touch-none"
+                onMouseMove={(e) => {
+                  const rect = e.currentTarget.getBoundingClientRect();
+                  const idx = findNearestPointIdx(e.clientX, rect);
+                  if (idx !== null) setHoveredIdx(idx);
+                }}
+                onMouseLeave={() => setHoveredIdx(null)}
+                onClick={(e) => {
+                  const rect = e.currentTarget.getBoundingClientRect();
+                  const idx = findNearestPointIdx(e.clientX, rect);
+                  if (idx !== null) {
+                    setPinnedIdx((prev) => (prev === idx ? null : idx));
+                  }
+                }}
+              >
+                <defs>
+                  <linearGradient
+                    id="traderCurveStroke"
+                    gradientUnits="userSpaceOnUse"
+                    x1="0"
+                    y1={chartSeries.padTop}
+                    x2="0"
+                    y2={chartSeries.h - chartSeries.padBottom}
+                  >
+                    {chartSeries.min >= 0 && chartMode !== "drawdown" ? (
+                      <stop offset="0%" stopColor="#10b981" />
+                    ) : chartSeries.max <= 0 || chartMode === "drawdown" ? (
+                      <stop offset="0%" stopColor="#f43f5e" />
+                    ) : (
+                      <>
+                        <stop offset="0%" stopColor="#10b981" />
+                        <stop
+                          offset={`${((chartSeries.zeroY - chartSeries.padTop) / chartSeries.plotH) * 100}%`}
+                          stopColor="#10b981"
+                        />
+                        <stop
+                          offset={`${((chartSeries.zeroY - chartSeries.padTop) / chartSeries.plotH) * 100}%`}
+                          stopColor="#f43f5e"
+                        />
+                        <stop offset="100%" stopColor="#f43f5e" />
+                      </>
+                    )}
+                  </linearGradient>
+
+                  <linearGradient
+                    id="traderCurveFill"
+                    gradientUnits="userSpaceOnUse"
+                    x1="0"
+                    y1={chartSeries.padTop}
+                    x2="0"
+                    y2={chartSeries.h - chartSeries.padBottom}
+                  >
+                    {chartSeries.min >= 0 && chartMode !== "drawdown" ? (
+                      <>
+                        <stop offset="0%" stopColor="#10b981" stopOpacity="0.22" />
+                        <stop offset="100%" stopColor="#10b981" stopOpacity="0.02" />
+                      </>
+                    ) : chartSeries.max <= 0 || chartMode === "drawdown" ? (
+                      <>
+                        <stop offset="0%" stopColor="#f43f5e" stopOpacity="0.04" />
+                        <stop offset="100%" stopColor="#f43f5e" stopOpacity="0.24" />
+                      </>
+                    ) : (
+                      <>
+                        <stop offset="0%" stopColor="#10b981" stopOpacity="0.22" />
+                        <stop
+                          offset={`${((chartSeries.zeroY - chartSeries.padTop) / chartSeries.plotH) * 100}%`}
+                          stopColor="#10b981"
+                          stopOpacity="0.02"
+                        />
+                        <stop
+                          offset={`${((chartSeries.zeroY - chartSeries.padTop) / chartSeries.plotH) * 100}%`}
+                          stopColor="#f43f5e"
+                          stopOpacity="0.02"
+                        />
+                        <stop offset="100%" stopColor="#f43f5e" stopOpacity="0.22" />
+                      </>
+                    )}
+                  </linearGradient>
+                </defs>
+
+                {/* Horizontal Y-Axis Gridlines & Labels */}
+                {chartSeries.yTicks.map((t, idx) => (
+                  <g key={idx}>
+                    <line
+                      x1={chartSeries.padLeft}
+                      y1={t.y}
+                      x2={chartSeries.w - chartSeries.padRight}
+                      y2={t.y}
+                      stroke="currentColor"
+                      className="text-border-subtle opacity-60"
+                      strokeDasharray={Math.abs(t.val) < 0.01 ? "4 4" : "2 4"}
+                      strokeWidth={1}
+                    />
+                    <text
+                      x={chartSeries.padLeft - 8}
+                      y={t.y + 3.5}
+                      textAnchor="end"
+                      className="fill-muted text-[10px] font-mono tabular-nums"
+                    >
+                      {t.val >= 0 && Math.abs(t.val) >= 0.01 ? "+" : ""}
+                      {chartSeries.range < 10 ? t.val.toFixed(1) : t.val.toFixed(0)}%
+                    </text>
+                  </g>
+                ))}
+
+                {/* Zero baseline (only when 0% is within the visible Y range) */}
+                {chartSeries.zeroY >= chartSeries.padTop &&
+                  chartSeries.zeroY <= chartSeries.padTop + chartSeries.plotH && (
+                    <line
+                      x1={chartSeries.padLeft}
+                      y1={chartSeries.zeroY}
+                      x2={chartSeries.w - chartSeries.padRight}
+                      y2={chartSeries.zeroY}
+                      stroke="currentColor"
+                      className="text-border-default opacity-80"
+                      strokeDasharray="4 4"
+                      strokeWidth={1}
+                    />
+                  )}
+
+                {/* X-Axis Trade Labels */}
+                {[
+                  chartSeries.points[0],
+                  chartSeries.points[Math.floor(chartSeries.points.length / 2)],
+                  chartSeries.points[chartSeries.points.length - 1],
+                ].map((pt, idx) => (
+                  <text
+                    key={idx}
+                    x={pt.x}
+                    y={chartSeries.h - 6}
+                    textAnchor={idx === 0 ? "start" : idx === 2 ? "end" : "middle"}
+                    className="fill-muted text-[10px] font-mono tabular-nums"
+                  >
+                    #{pt.index}
+                  </text>
+                ))}
+
+                <path d={chartSeries.area} fill="url(#traderCurveFill)" />
+                <path
+                  d={chartSeries.line}
+                  fill="none"
+                  stroke="url(#traderCurveStroke)"
+                  strokeWidth={2.5}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+
+                {/* Active / Hover / Pinned Crosshair & Dot */}
+                {activePoint && (
+                  <g>
+                    <line
+                      x1={activePoint.x}
+                      y1={chartSeries.padTop}
+                      x2={activePoint.x}
+                      y2={chartSeries.h - chartSeries.padBottom}
+                      stroke="currentColor"
+                      className="text-blue-500/50"
+                      strokeDasharray="3 3"
+                      strokeWidth={1.2}
+                    />
+                    <circle
+                      cx={activePoint.x}
+                      cy={activePoint.y}
+                      r={7}
+                      fill={activePoint.value >= 0 && chartMode !== "drawdown" ? "rgba(16,185,129,0.22)" : "rgba(244,63,94,0.22)"}
+                    />
+                    <circle
+                      cx={activePoint.x}
+                      cy={activePoint.y}
+                      r={3.8}
+                      fill={activePoint.value >= 0 && chartMode !== "drawdown" ? "#10b981" : "#f43f5e"}
+                      stroke="#ffffff"
+                      strokeWidth={1.5}
+                    />
+                  </g>
+                )}
+              </svg>
+            </div>
           ) : (
             <div className="py-10 text-center text-xs text-muted">
               Not enough trades to plot curve yet.
@@ -309,13 +865,13 @@ export default function PublicTraderProfilePage() {
         </div>
 
         {/* Top Traded Symbols */}
-        {profile.top_symbols && profile.top_symbols.length > 0 && (
+        {displayStats.top_symbols && displayStats.top_symbols.length > 0 && (
           <div className="rounded-2xl bg-surface border border-default p-5 space-y-2.5">
             <span className="text-xs font-bold uppercase tracking-wider text-muted block">
               Most Traded Markets
             </span>
             <div className="flex flex-wrap gap-2">
-              {profile.top_symbols.map((sym) => (
+              {displayStats.top_symbols.map((sym) => (
                 <span
                   key={sym}
                   className="px-3 py-1 rounded-xl bg-base border border-default text-xs font-mono font-bold text-primary"

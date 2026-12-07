@@ -3,32 +3,32 @@
 import { useState, useEffect, useRef } from "react";
 import { useAuth } from "@/lib/firebase/authContext";
 import { db } from "@/lib/firebase/config";
-import { doc, getDoc, collection, query, onSnapshot, addDoc, serverTimestamp, updateDoc } from "firebase/firestore";
+import { doc, collection, query, onSnapshot, addDoc, serverTimestamp, updateDoc } from "firebase/firestore";
 import { SupportTicketDoc, TicketMessageDoc } from "@/lib/firebase/schema";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
-import LoadingSpinner from "@/components/ui/LoadingSpinner";
+import { Button } from "@/components/ui/Button";
 import toast from "react-hot-toast";
 
 export default function UserTicketDetailPage() {
   const { id: ticketId } = useParams() as { id: string };
   const { user } = useAuth();
   const router = useRouter();
-  
+
   const [ticket, setTicket] = useState<SupportTicketDoc | null>(null);
   const [messages, setMessages] = useState<TicketMessageDoc[]>([]);
   const [loading, setLoading] = useState(true);
   const [isReplying, setIsReplying] = useState(false);
+  const [updatingStatus, setUpdatingStatus] = useState(false);
   const [replyText, setReplyText] = useState("");
-  
+
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!user || !ticketId) return;
 
     setLoading(true);
-    
-    // Listen to Ticket
+
     const ticketRef = doc(db, "support_tickets", ticketId);
     const unsubTicket = onSnapshot(ticketRef, (docSnap) => {
       if (!docSnap.exists() || docSnap.data().user_id !== user.uid) {
@@ -40,10 +40,9 @@ export default function UserTicketDetailPage() {
       setLoading(false);
     });
 
-    // Listen to Messages
     const q = query(collection(db, `support_tickets/${ticketId}/messages`));
     const unsubMessages = onSnapshot(q, (msgsSnap) => {
-      const msgs = msgsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as TicketMessageDoc));
+      const msgs = msgsSnap.docs.map((d) => ({ id: d.id, ...d.data() } as TicketMessageDoc));
       msgs.sort((a, b) => {
         const timeA = a.created_at ? a.created_at.toMillis() : Date.now();
         const timeB = b.created_at ? b.created_at.toMillis() : Date.now();
@@ -58,6 +57,10 @@ export default function UserTicketDetailPage() {
     };
   }, [user, ticketId, router]);
 
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages.length]);
+
   const handleReply = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user || !ticket || !replyText.trim() || ticket.status === "closed") return;
@@ -69,15 +72,14 @@ export default function UserTicketDetailPage() {
         sender_id: user.uid,
         sender_role: "user",
         message: replyText.trim(),
-        created_at: serverTimestamp()
+        created_at: serverTimestamp(),
       });
 
       await updateDoc(doc(db, "support_tickets", ticket.id), {
-        updated_at: serverTimestamp()
+        updated_at: serverTimestamp(),
       });
 
       setReplyText("");
-      // No need to call fetch due to onSnapshot
     } catch (error: any) {
       toast.error(error.message || "Failed to send reply");
     } finally {
@@ -85,55 +87,95 @@ export default function UserTicketDetailPage() {
     }
   };
 
+  const handleToggleStatus = async () => {
+    if (!ticket) return;
+    const nextStatus = ticket.status === "open" ? "closed" : "open";
+    try {
+      setUpdatingStatus(true);
+      await updateDoc(doc(db, "support_tickets", ticket.id), {
+        status: nextStatus,
+        updated_at: serverTimestamp(),
+      });
+      toast.success(nextStatus === "closed" ? "Ticket closed" : "Ticket reopened");
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to update ticket status");
+    } finally {
+      setUpdatingStatus(false);
+    }
+  };
+
   if (loading) {
-    return <div className="min-h-[60vh] flex items-center justify-center"><LoadingSpinner className="w-12 h-12" /></div>;
+    return (
+      <div className="space-y-5 max-w-4xl mx-auto animate-pulse">
+        <div className="h-24 rounded-2xl bg-surface border border-default" />
+        <div className="h-[500px] rounded-2xl bg-surface border border-default" />
+      </div>
+    );
   }
 
   if (!ticket) return null;
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-500 font-sans max-w-4xl mx-auto pb-20">
-      
+    <div className="space-y-5 animate-in fade-in font-sans max-w-4xl mx-auto pb-14">
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white dark:bg-[#0f1115] border-b border-gray-200 dark:border-transparent p-6 transition-colors duration-300 rounded-b-2xl shadow-sm">
-        <div>
-          <Link href="/dashboard/support" className="text-sm font-bold text-secondary hover:text-gray-900 dark:hover:text-primary transition-colors mb-2 inline-flex items-center gap-1">
-            <i className="las la-arrow-left"></i> Back to Tickets
+      <div className="rounded-2xl bg-surface border border-default p-5 sm:p-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="min-w-0">
+          <Link
+            href="/dashboard/support"
+            className="text-xs font-semibold text-secondary hover:text-primary transition-colors inline-flex items-center gap-1"
+          >
+            <i className="las la-arrow-left" /> Back to Support Center
           </Link>
-          <h1 className="text-2xl font-black text-gray-900 dark:text-primary tracking-tight flex items-center gap-3 mt-1">
-            {ticket.subject}
-            <span className={`px-2.5 py-1 rounded-md text-[10px] font-black uppercase tracking-wider ${
-              ticket.status === 'open' 
-                ? 'bg-emerald-500/10 text-emerald-500 border border-emerald-500/20' 
-                : 'bg-gray-500/10 text-muted border border-gray-500/20'
-            }`}>
+          <div className="flex flex-wrap items-center gap-2.5 mt-2">
+            <h1 className="text-lg sm:text-xl font-extrabold text-primary tracking-tight">
+              {ticket.subject}
+            </h1>
+            <span
+              className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border ${
+                ticket.status === "open"
+                  ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
+                  : "bg-base text-muted border-default"
+              }`}
+            >
               {ticket.status}
             </span>
-          </h1>
-          <p className="text-xs text-muted dark:text-slate-400 font-medium mt-2 font-mono">
+          </div>
+          <p className="text-xs text-muted font-mono tabular-nums mt-1">
             Ticket ID: #{ticket.id}
           </p>
         </div>
+
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={updatingStatus}
+          onClick={handleToggleStatus}
+        >
+          {ticket.status === "open" ? "Mark Resolved / Close" : "Reopen Ticket"}
+        </Button>
       </div>
 
-      {/* Messages */}
-      <div className="bg-white dark:bg-[#111318] rounded-2xl border border-gray-200 dark:border-slate-800 shadow-lg dark:shadow-xl overflow-hidden transition-colors duration-300 flex flex-col h-[65vh] min-h-[500px]">
-        <div className="flex-1 p-6 space-y-6 overflow-y-auto custom-scrollbar bg-gray-50 dark:bg-[#0a0f1c]/50">
+      {/* Conversation Thread */}
+      <div className="rounded-2xl bg-surface border border-default shadow-sm overflow-hidden flex flex-col h-[65vh] min-h-[480px]">
+        <div className="flex-1 p-5 sm:p-6 space-y-4 overflow-y-auto bg-base/40">
           {messages.map((msg, index) => {
             const isMe = msg.sender_role === "user";
             return (
-              <div key={msg.id || index} className={`flex ${isMe ? 'justify-end' : 'justify-start'}`}>
-                <div className={`max-w-[80%] rounded-2xl p-4 ${
-                  isMe 
-                    ? 'bg-blue-600 text-white rounded-br-none shadow-[0_4px_15px_rgba(37,99,235,0.2)]' 
-                    : 'bg-white dark:bg-[#16181d] border border-gray-200 dark:border-slate-700 text-gray-900 dark:text-white rounded-bl-none shadow-sm'
-                }`}>
-                  <div className="flex items-center justify-between gap-4 mb-2">
-                    <span className={`text-xs font-bold ${isMe ? 'text-blue-100' : 'text-muted dark:text-slate-400'}`}>
-                      {isMe ? 'You' : 'Support Team'}
+              <div key={msg.id || index} className={`flex ${isMe ? "justify-end" : "justify-start"}`}>
+                <div
+                  className={`max-w-[85%] sm:max-w-[75%] rounded-2xl p-4 ${
+                    isMe
+                      ? "bg-blue-600 text-white rounded-br-none shadow-sm"
+                      : "bg-surface border border-default text-primary rounded-bl-none shadow-sm"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-4 mb-1.5">
+                    <span className={`text-[11px] font-bold ${isMe ? "text-blue-100" : "text-secondary"}`}>
+                      {isMe ? "You" : "Support Team"}
                     </span>
-                    <span className={`text-[10px] ${isMe ? 'text-blue-200' : 'text-secondary dark:text-slate-500'}`}>
-                      {msg.created_at ? new Date(msg.created_at.toMillis()).toLocaleString() : 'Just now'}
+                    <span className={`text-[10px] font-mono tabular-nums ${isMe ? "text-blue-200" : "text-muted"}`}>
+                      {msg.created_at ? new Date(msg.created_at.toMillis()).toLocaleString() : "Just now"}
                     </span>
                   </div>
                   <p className="text-sm leading-relaxed whitespace-pre-wrap">{msg.message}</p>
@@ -144,37 +186,48 @@ export default function UserTicketDetailPage() {
           <div ref={messagesEndRef} />
         </div>
 
-        {/* Reply Box */}
+        {/* Reply Composer */}
         {ticket.status === "open" ? (
-          <form onSubmit={handleReply} className="p-4 bg-white dark:bg-[#111318] border-t border-gray-200 dark:border-slate-800">
-            <div className="relative">
+          <form onSubmit={handleReply} className="p-4 bg-surface border-t border-subtle">
+            <div className="flex flex-col sm:flex-row gap-3 items-end">
               <textarea
                 value={replyText}
                 onChange={(e) => setReplyText(e.target.value)}
-                placeholder="Type your reply here..."
-                rows={3}
-                className="w-full bg-gray-50 dark:bg-[#16181d] border border-gray-200 dark:border-slate-700 rounded-xl px-4 py-3 text-gray-900 dark:text-white focus:outline-none focus:border-yellow-500/50 focus:ring-1 focus:ring-yellow-500/50 transition-all font-medium placeholder:text-secondary dark:placeholder:text-slate-600 resize-none custom-scrollbar pb-12"
+                onKeyDown={(e) => {
+                  if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+                    e.preventDefault();
+                    handleReply(e);
+                  }
+                }}
+                placeholder="Type your reply... (Ctrl+Enter to send)"
+                rows={2}
+                className="flex-1 w-full bg-base border border-default rounded-xl px-3.5 py-2.5 text-sm text-primary focus:outline-none focus:border-blue-500 transition-colors placeholder:text-muted resize-none"
                 required
               />
-              <div className="absolute bottom-3 right-3">
-                <button
-                  type="submit"
-                  disabled={isReplying || !replyText.trim()}
-                  className="bg-gradient-to-r from-yellow-400 to-yellow-600 hover:from-yellow-300 hover:to-yellow-500 disabled:opacity-50 text-black px-6 py-2 rounded-lg text-sm font-bold transition shadow-[0_0_10px_rgba(234,179,8,0.2)] flex items-center gap-2"
-                >
-                  {isReplying ? <LoadingSpinner className="w-4 h-4 border-[2px]" /> : <><i className="las la-paper-plane text-lg"></i> Send</>}
-                </button>
-              </div>
+              <Button
+                type="submit"
+                variant="primary"
+                size="md"
+                disabled={isReplying || !replyText.trim()}
+                leftIcon={<i className="las la-paper-plane text-base" />}
+                className="shrink-0"
+              >
+                {isReplying ? "Sending..." : "Send"}
+              </Button>
             </div>
           </form>
         ) : (
-          <div className="p-6 bg-gray-50 dark:bg-[#0f1115] border-t border-gray-200 dark:border-slate-800 text-center">
-            <i className="las la-lock text-3xl text-secondary dark:text-slate-500 mb-2"></i>
-            <p className="text-sm font-bold text-muted dark:text-slate-400">This ticket has been closed.</p>
+          <div className="p-5 bg-base/60 border-t border-subtle flex flex-col sm:flex-row items-center justify-between gap-3">
+            <div className="flex items-center gap-2 text-xs font-semibold text-secondary">
+              <i className="las la-lock text-base text-muted" />
+              <span>This ticket is marked as closed.</span>
+            </div>
+            <Button type="button" variant="outline" size="sm" onClick={handleToggleStatus}>
+              Reopen Ticket
+            </Button>
           </div>
         )}
       </div>
-
     </div>
   );
 }

@@ -2,6 +2,8 @@
 
 import React, { useState, useRef, useEffect } from "react";
 import { format, addMonths, subMonths, startOfMonth, endOfMonth, startOfWeek, endOfWeek, isSameMonth, isSameDay, addDays, parseISO, isValid } from "date-fns";
+import Portal from "@/components/ui/Portal";
+import { usePopoverPosition } from "@/hooks/usePopoverPosition";
 
 interface DatePickerProps {
   value: string; // YYYY-MM-DD
@@ -19,11 +21,16 @@ export default function DatePicker({ value, onChange, minDate, maxDate, placehol
   const initialDate = value && isValid(parseISO(value)) ? parseISO(value) : new Date();
   const [currentMonth, setCurrentMonth] = useState(startOfMonth(initialDate));
   const wrapperRef = useRef<HTMLDivElement>(null);
+  const popoverRef = useRef<HTMLDivElement>(null);
+  const coords = usePopoverPosition(wrapperRef, isOpen, 272, 320);
 
   // Handle outside click to close
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
-      if (wrapperRef.current && !wrapperRef.current.contains(event.target as Node)) {
+      const target = event.target as Node;
+      const inWrapper = wrapperRef.current && wrapperRef.current.contains(target);
+      const inPopover = popoverRef.current && popoverRef.current.contains(target);
+      if (!inWrapper && !inPopover) {
         setIsOpen(false);
       }
     }
@@ -143,12 +150,23 @@ export default function DatePicker({ value, onChange, minDate, maxDate, placehol
         </div>
       </div>
 
-      {isOpen && (
-        <div className="absolute z-[9999] mt-2 p-4 bg-surface border border-default rounded-xl shadow-2xl backdrop-blur-xl w-64 origin-top-left transform transition-all">
-          {renderHeader()}
-          {renderDays()}
-          {renderCells()}
-        </div>
+      {isOpen && coords && (
+        <Portal>
+          <div
+            ref={popoverRef}
+            style={{
+              position: "fixed",
+              top: coords.top,
+              left: coords.left,
+              transform: coords.openUp ? "translateY(-100%)" : "none",
+            }}
+            className="z-[9999] p-4 bg-surface border border-default rounded-2xl shadow-2xl w-[272px]"
+          >
+            {renderHeader()}
+            {renderDays()}
+            {renderCells()}
+          </div>
+        </Portal>
       )}
     </div>
   );

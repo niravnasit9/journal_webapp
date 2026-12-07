@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { formatTradeDate } from '@/lib/dateUtils';
+import Portal from './Portal';
+import { usePopoverPosition } from '@/hooks/usePopoverPosition';
 
 interface PremiumDateTimePickerProps {
   value: Date | string | null;
@@ -13,7 +15,9 @@ const DAYS = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
 
 export const PremiumDateTimePicker: React.FC<PremiumDateTimePickerProps> = ({ value, onChange, label, icon = "la-calendar" }) => {
   const [isOpen, setIsOpen] = useState(false);
+  const wrapperRef = useRef<HTMLDivElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
+  const coords = usePopoverPosition(wrapperRef, isOpen, 288, 380);
 
   // Initialize selected date to provided value or current date
   const [selectedDate, setSelectedDate] = useState<Date>(
@@ -51,7 +55,10 @@ export const PremiumDateTimePicker: React.FC<PremiumDateTimePickerProps> = ({ va
   // Click outside to close
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
-      if (popoverRef.current && !popoverRef.current.contains(event.target as Node)) {
+      const target = event.target as Node;
+      const inWrapper = wrapperRef.current && wrapperRef.current.contains(target);
+      const inPopover = popoverRef.current && popoverRef.current.contains(target);
+      if (!inWrapper && !inPopover) {
         setIsOpen(false);
       }
     };
@@ -149,7 +156,7 @@ export const PremiumDateTimePicker: React.FC<PremiumDateTimePickerProps> = ({ va
   const displayString = value ? formatTradeDate(value) : "Select Date & Time";
 
   return (
-    <div className="relative w-full" ref={popoverRef}>
+    <div className="relative w-full" ref={wrapperRef}>
       {label && (
         <label className="block text-xs font-bold text-secondary uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
           <i className={`las ${icon} text-base`}></i> {label}
@@ -174,8 +181,18 @@ export const PremiumDateTimePicker: React.FC<PremiumDateTimePickerProps> = ({ va
       </button>
 
       {/* Popover */}
-      {isOpen && (
-        <div className="absolute top-full left-0 mt-2 p-5 w-72 bg-surface/80 backdrop-blur-2xl border border-default rounded-2xl shadow-[0_20px_60px_-15px_rgba(0,0,0,0.5)] z-50 animate-in fade-in zoom-in-95 duration-200">
+      {isOpen && coords && (
+        <Portal>
+          <div
+            ref={popoverRef}
+            style={{
+              position: "fixed",
+              top: coords.top,
+              left: coords.left,
+              transform: coords.openUp ? "translateY(-100%)" : "none",
+            }}
+            className="p-5 w-72 bg-surface border border-default rounded-2xl shadow-2xl z-[9990] animate-in fade-in zoom-in-95 duration-200"
+          >
           
           {/* Header */}
           <div className="flex items-center justify-between mb-5">
@@ -264,7 +281,8 @@ export const PremiumDateTimePicker: React.FC<PremiumDateTimePickerProps> = ({ va
             </button>
           </div>
 
-        </div>
+          </div>
+        </Portal>
       )}
     </div>
   );

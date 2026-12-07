@@ -3,8 +3,8 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { db } from "@/lib/firebase/config";
-import { collection, doc, getDoc, getDocs, query, setDoc, where } from "firebase/firestore";
-import { AccountDoc, StrategyDoc, TradeDoc } from "@/lib/firebase/schema";
+import { doc, getDoc } from "firebase/firestore";
+import { publishPublicProfileStats, slugifyUsername } from "@/lib/publicProfileStats";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import toast from "react-hot-toast";
@@ -21,9 +21,12 @@ export default function PublicProfileCard({
   photoUrl,
 }: PublicProfileCardProps) {
   const [isPublic, setIsPublic] = useState(false);
+  const [username, setUsername] = useState("");
+  const [publishedUsername, setPublishedUsername] = useState("");
   const [bio, setBio] = useState("");
   const [showTopStrategy, setShowTopStrategy] = useState(true);
   const [showSymbols, setShowSymbols] = useState(true);
+  const [defaultScope, setDefaultScope] = useState<"GLOBAL" | "DOMESTIC">("GLOBAL");
   const [lastUpdated, setLastUpdated] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [publishing, setPublishing] = useState(false);
@@ -35,11 +38,34 @@ export default function PublicProfileCard({
         const snap = await getDoc(doc(db, "public_profiles", uid));
         if (snap.exists()) {
           const d = snap.data();
+          const resolved = d.username || slugifyUsername(d.display_name || displayName || "");
           setIsPublic(Boolean(d.is_public));
+          setUsername(resolved);
+          setPublishedUsername(d.username || "");
           setBio(d.bio || "");
           setShowTopStrategy(d.top_strategy !== null);
           setShowSymbols(Array.isArray(d.top_symbols) ? d.top_symbols.length > 0 : true);
+          if (d.default_scope === "GLOBAL" || d.default_scope === "DOMESTIC") {
+            setDefaultScope(d.default_scope);
+          }
           setLastUpdated(d.updated_at || null);
+          if (d.is_public && (!d.global_stats || !d.username)) {
+            // Backfill global_stats / domestic_stats / username automatically
+            publishPublicProfileStats({
+              uid,
+              username: resolved,
+              displayName: d.display_name || displayName || "Verified Trader",
+              photoUrl: photoUrl || d.photo_url || "",
+              bio: d.bio || "",
+              isPublic: true,
+              showTopStrategy: d.top_strategy !== null,
+              showSymbols: Array.isArray(d.top_symbols) ? d.top_symbols.length > 0 : true,
+              defaultScope: d.default_scope === "DOMESTIC" ? "DOMESTIC" : "GLOBAL",
+            }).then((payload) => {
+              setPublishedUsername(payload.username);
+              setLastUpdated(payload.updated_at);
+            }).catch(() => {});
+          }
         }
       } catch {
         // ignore if rules not yet deployed
@@ -54,155 +80,22 @@ export default function PublicProfileCard({
     if (!uid) return;
     setPublishing(true);
     try {
-      const [accSnap, stratSnap] = await Promise.all([
-        getDocs(query(collection(db, "accounts"), where("owner_uid", "==", uid))),
-        getDocs(query(collection(db, "strategies"), where("owner_uid", "==", uid))),
-      ]);
-
-      const accounts = accSnap.docs.map((d) => ({ id: d.id, ...d.data() } as AccountDoc));
-      const strategies = stratSnap.docs.map((d) => ({ id: d.id, ...d.data() } as StrategyDoc));
-      const stratMap = new Map<string, string>();
-      strategies.forEach((s) => stratMap.set(s.id, s.name));
-
-      const allTrades: TradeDoc[] = [];
-      for (const acc of accounts) {
-        const tSnap = await getDocs(
-          query(collection(db, "trades"), where("account_id", "==", acc.id))
-        );
-        allTrades.push(...tSnap.docs.map((d) => ({ id: d.id, ...d.data() } as TradeDoc)));
-      }
-
-      const closedTrades = allTrades
-        .filter((t) => (t as any).domestic_segment !== "IPO")
-        .sort((a, b) => new Date(a.close_time).getTime() - new Date(b.close_time).getTime());
-
-      const accInitMap = new Map<string, number>();
-      let totalInitial = 0;
-      accounts.forEach((a) => {
-        const init = Number(a.initial_balance || 0);
-        accInitMap.set(a.id, init);
-        totalInitial += init;
+      const payload = await publishPublicProfileStats({
+        uid,
+        username: username || displayName,
+        displayName: displayName || "Verified Trader",
+        photoUrl: photoUrl || "",
+        bio: bio.trim(),
+        isPublic: nextPublic,
+        showTopStrategy,
+        showSymbols,
+        defaultScope,
       });
-      const baseline = totalInitial > 0 ? totalInitial : 10000;
-
-      let wins = 0;
-      let losses = 0;
-      let grossWin = 0;
-      let grossLoss = 0;
-      let totalNet = 0;
-
-      let runningPct = 0;
-      let peakPct = 0;
-      let maxDrawdownPct = 0;
-      const equityCurvePct: number[] = [0];
-
-      const symCounts = new Map<string, number>();
-      const stratStats = new Map<string, { name: string; trades: number; wins: number; pnl: number }>();
-
-      closedTrades.forEach((t) => {
-        const acc = accounts.find((a) => a.id === t.account_id);
-        const isDom = acc?.market_type === "DOMESTIC" || Boolean((t as any).domestic_segment);
-        const pnl = isDom
-          ? (t as any).net_pnl ?? t.profit_loss ?? 0
-          : (t.profit_loss || 0) - (t.commission || 0);
-
-        totalNet += pnl;
-        if (pnl > 0) {
-          wins++;
-          grossWin += pnl;
-        } else if (pnl < 0) {
-          losses++;
-          grossLoss += Math.abs(pnl);
-        }
-
-        const stepPct = (pnl / baseline) * 100;
-        runningPct += stepPct;
-        equityCurvePct.push(Number(runningPct.toFixed(2)));
-        if (runningPct > peakPct) peakPct = runningPct;
-        const dd = peakPct - runningPct;
-        if (dd > maxDrawdownPct) maxDrawdownPct = dd;
-
-        if (t.symbol) {
-          symCounts.set(t.symbol, (symCounts.get(t.symbol) || 0) + 1);
-        }
-
-        if (t.strategy_id && stratMap.has(t.strategy_id)) {
-          const sName = stratMap.get(t.strategy_id)!;
-          const prev = stratStats.get(t.strategy_id) || {
-            name: sName,
-            trades: 0,
-            wins: 0,
-            pnl: 0,
-          };
-          prev.trades++;
-          if (pnl > 0) prev.wins++;
-          prev.pnl += pnl;
-          stratStats.set(t.strategy_id, prev);
-        }
-      });
-
-      const totalTrades = closedTrades.length;
-      const winRate = totalTrades > 0 ? (wins / totalTrades) * 100 : 0;
-      const profitFactor =
-        grossLoss > 0 ? grossWin / grossLoss : grossWin > 0 ? 99 : 0;
-      const returnPct = (totalNet / baseline) * 100;
-
-      // Downsample curve to max 60 points for clean rendering
-      const sampledCurve =
-        equityCurvePct.length > 60
-          ? equityCurvePct.filter(
-              (_, i) =>
-                i === 0 ||
-                i === equityCurvePct.length - 1 ||
-                i % Math.ceil(equityCurvePct.length / 60) === 0
-            )
-          : equityCurvePct;
-
-      let topStrategy: { name: string; win_rate: number; trades: number } | null = null;
-      for (const st of Array.from(stratStats.values())) {
-        if (!topStrategy || st.pnl > 0) {
-          const wr = st.trades > 0 ? (st.wins / st.trades) * 100 : 0;
-          if (!topStrategy || st.trades >= topStrategy.trades) {
-            topStrategy = {
-              name: st.name,
-              win_rate: Number(wr.toFixed(1)),
-              trades: st.trades,
-            };
-          }
-        }
-      }
-
-      const topSymbols = Array.from(symCounts.entries())
-        .sort((a, b) => b[1] - a[1])
-        .slice(0, 5)
-        .map(([sym]) => sym);
-
-      const now = new Date().toISOString();
-      await setDoc(
-        doc(db, "public_profiles", uid),
-        {
-          uid,
-          display_name: displayName || "Verified Trader",
-          photo_url: photoUrl || "",
-          bio: bio.trim(),
-          is_public: nextPublic,
-          total_trades: totalTrades,
-          wins,
-          losses,
-          win_rate: Number(winRate.toFixed(1)),
-          profit_factor: Number(profitFactor.toFixed(2)),
-          return_pct: Number(returnPct.toFixed(2)),
-          max_drawdown_pct: Number(maxDrawdownPct.toFixed(2)),
-          equity_curve_pct: sampledCurve,
-          top_strategy: showTopStrategy ? topStrategy : null,
-          top_symbols: showSymbols ? topSymbols : [],
-          updated_at: now,
-        },
-        { merge: true }
-      );
 
       setIsPublic(nextPublic);
-      setLastUpdated(now);
+      setUsername(payload.username);
+      setPublishedUsername(payload.username);
+      setLastUpdated(payload.updated_at);
       toast.success(
         nextPublic
           ? "Verified Track Record published!"
@@ -216,15 +109,17 @@ export default function PublicProfileCard({
     }
   };
 
+  const profileSlug = publishedUsername || uid;
+
   const handleCopyLink = async () => {
     if (typeof window === "undefined") return;
-    const url = `${window.location.origin}/trader/${uid}`;
+    const url = `${window.location.origin}/trader/${profileSlug}`;
     await navigator.clipboard.writeText(url);
     toast.success("Public profile link copied!");
   };
 
   return (
-    <Card className="border-default shadow-sm overflow-hidden">
+    <Card className="w-full border-default shadow-sm overflow-hidden">
       <div className="p-6 border-b border-subtle flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-bold text-primary flex items-center gap-2 tracking-tight">
@@ -251,6 +146,24 @@ export default function PublicProfileCard({
       </div>
 
       <div className="p-6 space-y-4">
+        <div className="space-y-1.5">
+          <label className="block text-xs font-semibold text-secondary">
+            Public Profile Handle (URL)
+          </label>
+          <div className="flex items-center bg-base border border-default rounded-xl overflow-hidden focus-within:border-blue-500">
+            <span className="px-3 py-2.5 text-xs font-mono text-muted bg-elevated/60 border-r border-subtle shrink-0">
+              /trader/
+            </span>
+            <input
+              type="text"
+              value={username}
+              onChange={(e) => setUsername(slugifyUsername(e.target.value))}
+              placeholder={slugifyUsername(displayName || "your-name")}
+              className="w-full bg-transparent px-3 py-2.5 text-sm font-mono text-primary placeholder:text-muted focus:outline-none"
+            />
+          </div>
+        </div>
+
         <div className="space-y-1.5">
           <label className="block text-xs font-semibold text-secondary">
             Trader Bio / Trading Style (Optional)
@@ -285,6 +198,35 @@ export default function PublicProfileCard({
           </label>
         </div>
 
+        <div className="space-y-1.5">
+          <label className="block text-xs font-semibold text-secondary">
+            Default Public Workspace View
+          </label>
+          <div className="inline-flex items-center bg-base border border-default rounded-xl p-1 text-xs font-semibold">
+            {(
+              [
+                { id: "GLOBAL", label: "Global (USD)" },
+                { id: "DOMESTIC", label: "Domestic (INR)" },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setDefaultScope(opt.id)}
+                className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
+                  defaultScope === opt.id
+                    ? opt.id === "DOMESTIC"
+                      ? "bg-emerald-600 text-white"
+                      : "bg-blue-600 text-white"
+                    : "text-secondary hover:text-primary"
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
         <div className="flex flex-wrap items-center justify-between gap-3">
           <span className="text-[11px] text-muted">
             {lastUpdated
@@ -304,7 +246,7 @@ export default function PublicProfileCard({
                   Copy Link
                 </Button>
                 <Link
-                  href={`/trader/${uid}`}
+                  href={`/trader/${profileSlug}`}
                   target="_blank"
                   className="px-3 h-8 rounded-lg bg-base border border-default text-xs font-semibold text-blue-600 dark:text-blue-400 hover:bg-surface-hover inline-flex items-center gap-1"
                 >

@@ -1,33 +1,41 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
+import Link from "next/link";
 import { useAuth } from "@/lib/firebase/authContext";
-import { useTierTheme } from "@/hooks/useTierTheme";
+import { useTierAccess } from "@/hooks/useTierAccess";
+import { getPricingPlanList } from "@/lib/pricingConfig";
 import { db } from "@/lib/firebase/config";
-import { collection, query, where, getDocs, orderBy } from "firebase/firestore";
-import LoadingSpinner from "@/components/ui/LoadingSpinner";
+import { collection, query, where, getDocs } from "firebase/firestore";
 import { Card } from "@/components/ui/Card";
+import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
+import toast from "react-hot-toast";
+import { useDemo } from "@/lib/demoContext";
+import { DEMO_TRANSACTIONS } from "@/lib/adminDemoData";
 
 interface Transaction {
   id: string;
   txid: string;
   tier: string;
   amount: number;
-  status: "success" | "pending" | "failed";
+  status: "success" | "completed" | "pending" | "failed";
+  network?: string;
+  tokenSymbol?: string;
   created_at: string;
 }
-import Link from "next/link";
-import { useDemo } from "@/lib/demoContext";
-import { DEMO_TRANSACTIONS } from "@/lib/adminDemoData";
 
 export default function TransactionsPage() {
   const { user, role } = useAuth();
   const { isDemoMode } = useDemo();
-  const theme = useTierTheme();
+  const { activeTierKey } = useTierAccess();
+  const plans = getPricingPlanList();
+  const currentPlan = plans.find((p) => p.id === activeTierKey) || plans[0];
+
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [loading, setLoading] = useState(true);
-  
-  // Filters & UI State
+
+  const [searchTx, setSearchTx] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [tierFilter, setTierFilter] = useState<string>("all");
   const [selectedTx, setSelectedTx] = useState<Transaction | null>(null);
@@ -39,28 +47,58 @@ export default function TransactionsPage() {
   }, [user, role, isDemoMode]);
 
   const fetchTransactions = async () => {
+    if (!user) return;
     try {
       setLoading(true);
       if (role === "admin") {
-        setTransactions(DEMO_TRANSACTIONS as any);
+        setTransactions(DEMO_TRANSACTIONS as Transaction[]);
         setLoading(false);
         return;
       }
 
-      const q = query(
-        collection(db, "transactions"), 
-        where("uid", "==", user!.uid),
+      const [txUidSnap, txUserIdSnap, processedSnap] = await Promise.all([
+        getDocs(query(collection(db, "transactions"), where("uid", "==", user.uid))).catch(() => null),
+        getDocs(query(collection(db, "transactions"), where("user_id", "==", user.uid))).catch(() => null),
+        getDocs(query(collection(db, "processed_txids"), where("uid", "==", user.uid))).catch(() => null),
+      ]);
+
+      const merged = new Map<string, Transaction>();
+
+      const addDoc = (id: string, data: any, defaultStatus: Transaction["status"]) => {
+        const txid = String(data.txid || id);
+        const key = txid || id;
+        const rawStatus = String(data.status || defaultStatus).toLowerCase();
+        const normalizedStatus: Transaction["status"] =
+          rawStatus === "success" || rawStatus === "completed"
+            ? "success"
+            : rawStatus === "failed" || rawStatus === "rejected"
+            ? "failed"
+            : "pending";
+
+        merged.set(key, {
+          id,
+          txid,
+          tier: String(data.tier || "starter").toLowerCase(),
+          amount: Number(data.amountUsd ?? data.expectedUsd ?? data.amount ?? 0),
+          status: normalizedStatus,
+          network: data.network,
+          tokenSymbol: data.tokenSymbol,
+          created_at: data.processedAt || data.created_at || data.timestamp || new Date().toISOString(),
+        });
+      };
+
+      txUidSnap?.docs.forEach((d) => addDoc(d.id, d.data(), "pending"));
+      txUserIdSnap?.docs.forEach((d) => addDoc(d.id, d.data(), "pending"));
+      processedSnap?.docs.forEach((d) => addDoc(d.id, d.data(), "success"));
+
+      const list = Array.from(merged.values()).sort(
+        (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
       );
-      const snap = await getDocs(q);
-      const docs = snap.docs.map(d => ({ id: d.id, ...d.data() } as Transaction));
-      
-      docs.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
-      
-      setTransactions(docs);
+      setTransactions(list);
     } catch (error) {
       console.error("Failed to fetch transactions:", error);
     } finally {
-      setTimeout(() => setLoading(false), 300);
+      setLoading(false);
     }
   };
 
@@ -69,131 +107,265 @@ export default function TransactionsPage() {
       case "success":
       case "completed":
         return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-bold bg-emerald-100 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400">
-            <i className="las la-check-circle"></i> Success
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+            <i className="las la-check-circle" /> Paid
           </span>
         );
       case "failed":
         return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-bold bg-rose-100 text-rose-700 dark:bg-rose-500/10 dark:text-rose-400">
-            <i className="las la-times-circle"></i> Failed
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-bold bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20">
+            <i className="las la-times-circle" /> Failed
           </span>
         );
       case "pending":
       default:
         return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-bold bg-amber-100 text-amber-700 dark:bg-amber-500/10 dark:text-amber-400">
-            <i className="las la-clock"></i> Pending
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
+            <i className="las la-clock" /> Pending
           </span>
         );
     }
   };
 
-  const filteredTransactions = transactions.filter(tx => {
-    const matchStatus = statusFilter === "all" || tx.status.toLowerCase() === statusFilter;
-    const matchTier = tierFilter === "all" || tx.tier.toLowerCase() === tierFilter;
-    return matchStatus && matchTier;
-  });
+  const filteredTransactions = useMemo(() => {
+    const q = searchTx.trim().toLowerCase();
+    return transactions.filter((tx) => {
+      const matchStatus =
+        statusFilter === "all" ||
+        (statusFilter === "success"
+          ? tx.status === "success" || tx.status === "completed"
+          : tx.status.toLowerCase() === statusFilter);
+      const matchTier = tierFilter === "all" || tx.tier.toLowerCase() === tierFilter;
+      const matchQuery =
+        !q ||
+        tx.txid.toLowerCase().includes(q) ||
+        tx.tier.toLowerCase().includes(q) ||
+        (tx.network || "").toLowerCase().includes(q);
+      return matchStatus && matchTier && matchQuery;
+    });
+  }, [transactions, statusFilter, tierFilter, searchTx]);
+
+  const summary = useMemo(() => {
+    let totalPaid = 0;
+    let paidCount = 0;
+    let pendingCount = 0;
+    transactions.forEach((tx) => {
+      if (tx.status === "success" || tx.status === "completed") {
+        totalPaid += tx.amount || 0;
+        paidCount++;
+      } else if (tx.status === "pending") {
+        pendingCount++;
+      }
+    });
+    return { totalPaid, paidCount, pendingCount };
+  }, [transactions]);
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <LoadingSpinner className="w-8 h-8" />
+      <div className="space-y-5 max-w-6xl mx-auto animate-pulse">
+        <div className="h-20 rounded-2xl bg-surface border border-default" />
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          {[1, 2, 3].map((i) => (
+            <div key={i} className="h-24 rounded-2xl bg-surface border border-default" />
+          ))}
+        </div>
+        <div className="h-72 rounded-2xl bg-surface border border-default" />
       </div>
     );
   }
 
   return (
-    <div className="space-y-8 animate-in fade-in duration-700 max-w-5xl mx-auto font-sans pb-24 px-4 sm:px-6 lg:px-8 pt-8">
-      
-      {/* Temporary Test Mode Banner */}
-      <div className="bg-amber-100 dark:bg-amber-500/10 border border-amber-300 dark:border-amber-500/30 text-amber-800 dark:text-amber-400 px-4 py-3 rounded-xl flex items-center gap-3 font-semibold text-sm shadow-sm">
-        <i className="las la-flask text-xl"></i> TEST MODE: Dummy Data Active
-      </div>
-
-      {/* Header & Filters */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 border-b border-subtle pb-6">
-        <div>
-          <h1 className="text-2xl font-bold text-primary tracking-tight flex items-center gap-2">
-            <i className="las la-receipt text-3xl text-info"></i>
-            Transaction History
-          </h1>
-          <p className="text-secondary text-sm mt-1">Review your past payments and subscription charges.</p>
-        </div>
-        
-        <div className="flex items-center gap-3 w-full md:w-auto">
-          <select 
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="flex-1 md:w-36 bg-surface border border-default rounded-xl px-3 py-2 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-info text-primary appearance-none cursor-pointer"
-          >
-            <option value="all">All Statuses</option>
-            <option value="success">Success</option>
-            <option value="pending">Pending</option>
-            <option value="failed">Failed</option>
-          </select>
-          <select 
-            value={tierFilter}
-            onChange={(e) => setTierFilter(e.target.value)}
-            className="flex-1 md:w-36 bg-surface border border-default rounded-xl px-3 py-2 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-info text-primary appearance-none cursor-pointer capitalize"
-          >
-            <option value="all">All Plans</option>
-            <option value="elite">Elite</option>
-            <option value="pro">Pro</option>
-            <option value="starter">Starter</option>
-            <option value="free">Free</option>
-          </select>
-        </div>
-      </div>
-
-      <Card className="shadow-sm overflow-hidden border-subtle">
-        {filteredTransactions.length === 0 ? (
-          <div className="p-12 text-center flex flex-col items-center">
-            <div className="w-16 h-16 bg-slate-100 dark:bg-slate-800 rounded-full flex items-center justify-center mb-4">
-              <i className="las la-file-invoice-dollar text-3xl text-slate-400"></i>
-            </div>
-            <h3 className="text-lg font-bold text-primary mb-2">No Transactions Found</h3>
-            <p className="text-secondary text-sm max-w-md">
-              You haven't made any payments yet. When you upgrade your plan, your billing history will appear here.
+    <div className="space-y-5 animate-in fade-in max-w-6xl mx-auto font-sans pb-14">
+      {/* Header Banner */}
+      <div className="rounded-2xl bg-surface border border-default p-5 sm:p-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-center gap-3.5">
+          <div className="w-11 h-11 rounded-2xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center shrink-0 text-blue-600 dark:text-blue-400">
+            <i className="las la-receipt text-2xl" />
+          </div>
+          <div>
+            <h1 className="text-xl sm:text-2xl font-extrabold text-primary tracking-tight">
+              Payments &amp; Billing History
+            </h1>
+            <p className="text-xs sm:text-sm text-secondary mt-0.5">
+              Inspect subscription payments, blockchain transaction hashes, and printable receipts.
             </p>
+          </div>
+        </div>
+
+        <Link href="/pricing">
+          <Button type="button" variant="primary" size="sm">
+            Upgrade / View Plans
+          </Button>
+        </Link>
+      </div>
+
+      {/* 3-Card Summary Strip */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+        <div className="rounded-2xl bg-surface border border-default p-4 sm:p-5 flex items-center justify-between gap-3">
+          <div>
+            <span className="text-[10px] font-bold uppercase tracking-wider text-muted block">
+              Current Plan
+            </span>
+            <span className="text-xl font-extrabold text-primary capitalize mt-1 block">
+              {currentPlan.name}
+            </span>
+          </div>
+          <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
+            Active
+          </span>
+        </div>
+
+        <div className="rounded-2xl bg-surface border border-default p-4 sm:p-5">
+          <span className="text-[10px] font-bold uppercase tracking-wider text-muted block">
+            Total Paid
+          </span>
+          <span className="text-xl font-mono tabular-nums font-extrabold text-emerald-600 dark:text-emerald-400 mt-1 block">
+            ${summary.totalPaid.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+          </span>
+        </div>
+
+        <div className="rounded-2xl bg-surface border border-default p-4 sm:p-5">
+          <span className="text-[10px] font-bold uppercase tracking-wider text-muted block">
+            Payment Receipts
+          </span>
+          <span className="text-xl font-mono tabular-nums font-extrabold text-primary mt-1 block">
+            {summary.paidCount} Paid{" "}
+            {summary.pendingCount > 0 && (
+              <span className="text-sm text-amber-600 dark:text-amber-400 font-semibold">
+                · {summary.pendingCount} Pending
+              </span>
+            )}
+          </span>
+        </div>
+      </div>
+
+      {/* Filter Toolbar */}
+      <div className="rounded-2xl bg-surface border border-default p-3 sm:p-3.5 flex flex-wrap items-center gap-2.5 shadow-sm">
+        <div className="flex-1 min-w-[200px]">
+          <Input
+            placeholder="Search by Transaction ID (TxID), plan, or network..."
+            value={searchTx}
+            onChange={(e) => setSearchTx(e.target.value)}
+            leftIcon={<i className="las la-search text-base" />}
+          />
+        </div>
+
+        <select
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value)}
+          aria-label="Filter by status"
+          className="w-full sm:w-40 bg-base border border-default rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none focus:border-blue-500 text-primary cursor-pointer"
+        >
+          <option value="all">All Statuses</option>
+          <option value="success">Paid</option>
+          <option value="pending">Pending</option>
+          <option value="failed">Failed</option>
+        </select>
+
+        <select
+          value={tierFilter}
+          onChange={(e) => setTierFilter(e.target.value)}
+          aria-label="Filter by plan"
+          className="w-full sm:w-40 bg-base border border-default rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none focus:border-blue-500 text-primary cursor-pointer"
+        >
+          <option value="all">All Plans</option>
+          <option value="starter">Starter</option>
+          <option value="pro">Pro</option>
+          <option value="elite">Elite</option>
+        </select>
+      </div>
+
+      {/* Ledger Table / Mobile Cards */}
+      <Card className="shadow-sm overflow-hidden border-default">
+        {filteredTransactions.length === 0 ? (
+          <div className="p-12 text-center flex flex-col items-center space-y-3">
+            <div className="w-14 h-14 bg-elevated border border-default rounded-2xl flex items-center justify-center text-muted">
+              <i className="las la-file-invoice-dollar text-3xl" />
+            </div>
+            <div>
+              <h3 className="text-base font-bold text-primary">No Payments Found</h3>
+              <p className="text-secondary text-xs sm:text-sm max-w-md mt-1">
+                {transactions.length > 0
+                  ? "No receipts match your current filter criteria."
+                  : "You haven't made any subscription payments yet. Upgrade anytime to unlock Pro or Elite tools."}
+              </p>
+            </div>
+            {transactions.length > 0 ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setSearchTx("");
+                  setStatusFilter("all");
+                  setTierFilter("all");
+                }}
+              >
+                Reset Filters
+              </Button>
+            ) : (
+              <Link href="/pricing">
+                <Button type="button" variant="primary" size="sm">
+                  Explore Plans
+                </Button>
+              </Link>
+            )}
           </div>
         ) : (
           <>
-            {/* Desktop Table View (Hidden on mobile) */}
-            <div className="hidden md:block overflow-x-auto pb-2">
+            {/* Desktop Table */}
+            <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="bg-base border-b border-subtle">
-                    <th className="py-4 px-6 font-bold text-xs text-secondary uppercase tracking-widest">Date</th>
-                    <th className="py-4 px-6 font-bold text-xs text-secondary uppercase tracking-widest">Transaction ID</th>
-                    <th className="py-4 px-6 font-bold text-xs text-secondary uppercase tracking-widest">Plan</th>
-                    <th className="py-4 px-6 font-bold text-xs text-secondary uppercase tracking-widest text-right">Amount</th>
-                    <th className="py-4 px-6 font-bold text-xs text-secondary uppercase tracking-widest text-right">Status</th>
+                <thead className="bg-elevated border-b border-subtle text-[11px] font-bold text-secondary uppercase tracking-wider">
+                  <tr>
+                    <th className="py-3.5 px-5">Date</th>
+                    <th className="py-3.5 px-5">Transaction ID</th>
+                    <th className="py-3.5 px-5">Plan</th>
+                    <th className="py-3.5 px-5 text-right">Amount</th>
+                    <th className="py-3.5 px-5 text-right">Status</th>
+                    <th className="py-3.5 px-5 text-right">Receipt</th>
                   </tr>
                 </thead>
-                <tbody className="">
+                <tbody className="divide-y divide-subtle">
                   {filteredTransactions.map((tx) => (
-                    <tr 
-                      key={tx.id} 
+                    <tr
+                      key={tx.id}
                       onClick={() => setSelectedTx(tx)}
-                      className="border-b border-slate-100 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors last:border-0 cursor-pointer"
+                      className="hover:bg-elevated/60 transition-colors cursor-pointer"
                     >
-                      <td className="py-4 px-6 text-sm text-secondary">
-                        {new Date(tx.created_at).toLocaleDateString(undefined, {
-                          year: 'numeric', month: 'short', day: 'numeric'
+                      <td className="py-3.5 px-5 text-xs font-mono tabular-nums text-secondary whitespace-nowrap">
+                        {new Date(tx.created_at).toLocaleDateString("en-US", {
+                          year: "numeric",
+                          month: "short",
+                          day: "2-digit",
                         })}
                       </td>
-                      <td className="py-4 px-6 text-sm font-mono text-slate-500 truncate max-w-[200px]">
+                      <td className="py-3.5 px-5 text-xs font-mono tabular-nums text-primary truncate max-w-[220px]">
                         {tx.txid}
                       </td>
-                      <td className="py-4 px-6 text-sm font-bold text-primary capitalize">
-                        {tx.tier}
+                      <td className="py-3.5 px-5 text-xs font-bold text-primary capitalize">
+                        <span>{tx.tier}</span>
+                        {tx.network && (
+                          <span className="ml-2 text-[10px] font-mono px-1.5 py-0.5 rounded bg-base border border-default text-muted">
+                            {tx.network}
+                          </span>
+                        )}
                       </td>
-                      <td className="py-4 px-6 text-sm font-medium text-primary text-right">
+                      <td className="py-3.5 px-5 text-sm font-mono tabular-nums font-bold text-primary text-right">
                         ${tx.amount.toFixed(2)}
                       </td>
-                      <td className="py-4 px-6 text-right">
-                        {getStatusBadge(tx.status)}
+                      <td className="py-3.5 px-5 text-right">{getStatusBadge(tx.status)}</td>
+                      <td className="py-3.5 px-5 text-right">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSelectedTx(tx);
+                          }}
+                          className="px-2.5 py-1 rounded-lg bg-base border border-default hover:border-strong text-xs font-semibold text-secondary hover:text-primary cursor-pointer"
+                        >
+                          View
+                        </button>
                       </td>
                     </tr>
                   ))}
@@ -201,33 +373,39 @@ export default function TransactionsPage() {
               </table>
             </div>
 
-            {/* Mobile Stacked Card View (Hidden on desktop) */}
-            <div className="block md:hidden space-y-4 px-2 mb-4">
+            {/* Mobile Stacked Cards */}
+            <div className="block md:hidden space-y-3 p-3">
               {filteredTransactions.map((tx) => (
-                <div 
-                  key={tx.id} 
+                <div
+                  key={tx.id}
                   onClick={() => setSelectedTx(tx)}
-                  className="p-4 border border-slate-200 dark:border-slate-800 shadow-sm rounded-xl bg-surface active:scale-[0.98] transition-transform cursor-pointer"
+                  className="p-4 border border-default rounded-xl bg-base/40 space-y-2.5 cursor-pointer"
                 >
-                  <div className="flex justify-between items-center mb-3">
-                    <span className="text-xs font-medium text-secondary">
-                      {new Date(tx.created_at).toLocaleDateString(undefined, {
-                        year: 'numeric', month: 'short', day: 'numeric'
+                  <div className="flex justify-between items-center">
+                    <span className="text-xs font-mono tabular-nums text-secondary">
+                      {new Date(tx.created_at).toLocaleDateString("en-US", {
+                        year: "numeric",
+                        month: "short",
+                        day: "2-digit",
                       })}
                     </span>
                     {getStatusBadge(tx.status)}
                   </div>
-                  
-                  <div className="flex justify-between items-center mb-3">
-                    <h4 className="font-bold text-primary capitalize text-base">{tx.tier} Plan</h4>
-                    <span className="font-bold text-primary text-lg">${tx.amount.toFixed(2)}</span>
+
+                  <div className="flex justify-between items-center">
+                    <h4 className="font-bold text-primary capitalize text-sm">{tx.tier} Plan</h4>
+                    <span className="font-mono tabular-nums font-extrabold text-primary text-base">
+                      ${tx.amount.toFixed(2)}
+                    </span>
                   </div>
-                  
-                  <div className="pt-3 border-t border-slate-100 dark:border-slate-800">
-                    <div className="flex flex-col">
-                      <span className="text-[10px] font-bold text-secondary uppercase tracking-widest mb-1">Transaction ID</span>
-                      <span className="font-mono text-xs text-slate-500 truncate">{tx.txid}</span>
-                    </div>
+
+                  <div className="pt-2 border-t border-subtle flex items-center justify-between gap-2">
+                    <span className="font-mono tabular-nums text-[11px] text-muted truncate">
+                      {tx.txid}
+                    </span>
+                    <span className="text-[11px] font-semibold text-blue-600 dark:text-blue-400 shrink-0">
+                      Receipt →
+                    </span>
                   </div>
                 </div>
               ))}
@@ -236,112 +414,115 @@ export default function TransactionsPage() {
         )}
       </Card>
 
-      {/* Transaction Details Modal */}
+      {/* Transaction Receipt Modal */}
       {selectedTx && (
-        <>
-          {/* Overlay */}
-          <div 
-            className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-40 animate-in fade-in flex items-center justify-center p-4"
-            onClick={() => setSelectedTx(null)}
-          >
-          {/* Modal Panel */}
-          <div 
-            className="w-full max-w-xl bg-surface shadow-2xl z-50 flex flex-col animate-in zoom-in-95 duration-200 border border-subtle rounded-2xl overflow-hidden max-h-[90vh]"
+        <div
+          className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 animate-in fade-in flex items-center justify-center p-4"
+          onClick={() => setSelectedTx(null)}
+        >
+          <div
+            className="w-full max-w-lg bg-surface shadow-2xl flex flex-col border border-default rounded-2xl overflow-hidden max-h-[90vh]"
             onClick={(e) => e.stopPropagation()}
           >
-            {/* Modal Header */}
-            <div className="p-6 border-b border-subtle flex justify-between items-center bg-surface/80 backdrop-blur-md">
-              <h2 className="text-xl font-bold text-primary tracking-tight">Transaction Receipt</h2>
-              <button 
+            <div className="p-5 border-b border-subtle flex justify-between items-center">
+              <div>
+                <h2 className="text-lg font-bold text-primary tracking-tight">Payment Receipt</h2>
+                <p className="text-xs text-muted font-mono tabular-nums mt-0.5">
+                  Ref: {selectedTx.id}
+                </p>
+              </div>
+              <button
+                type="button"
                 onClick={() => setSelectedTx(null)}
-                className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-elevated text-muted hover:text-primary transition-colors"
+                className="w-8 h-8 flex items-center justify-center rounded-lg bg-base border border-default text-secondary hover:text-primary transition-colors cursor-pointer"
+                aria-label="Close receipt"
               >
-                <i className="las la-times text-xl"></i>
+                <i className="las la-times" />
               </button>
             </div>
 
-            {/* Modal Body */}
-            <div className="flex-1 overflow-y-auto p-6 space-y-4 custom-scrollbar">
-              
-              <div className="bg-slate-50 dark:bg-slate-800/50 rounded-xl p-5 border border-slate-100 dark:border-slate-700/50">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-primary mb-4 flex items-center gap-2">
-                  <i className="las la-wallet text-info text-lg"></i> Payment Summary
-                </h3>
+            <div className="flex-1 overflow-y-auto p-5 space-y-4">
+              <div className="bg-base rounded-xl p-4 border border-default space-y-4">
                 <div className="grid grid-cols-2 gap-4">
-                  <div className="overflow-hidden">
-                    <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Plan</p>
-                    <span className="inline-block px-2.5 py-1 bg-indigo-100 text-indigo-700 dark:bg-indigo-500/10 dark:text-indigo-400 text-xs font-bold rounded-md capitalize">
+                  <div>
+                    <p className="text-[10px] font-bold text-muted uppercase tracking-wider mb-1">Plan</p>
+                    <span className="inline-block px-2.5 py-1 bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 text-xs font-bold rounded-md capitalize">
                       {selectedTx.tier} Tier
                     </span>
                   </div>
-                  <div className="overflow-hidden">
-                    <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Status</p>
+                  <div>
+                    <p className="text-[10px] font-bold text-muted uppercase tracking-wider mb-1">Status</p>
                     {getStatusBadge(selectedTx.status)}
                   </div>
                 </div>
-                <div className="w-full h-px bg-slate-200 dark:bg-slate-700/50 my-4"></div>
+
+                <div className="h-px bg-subtle" />
+
                 <div className="grid grid-cols-2 gap-4">
-                  <div className="overflow-hidden">
-                    <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Amount</p>
-                    <p className="text-xl font-bold text-slate-900 dark:text-primary">${selectedTx.amount.toFixed(2)}</p>
+                  <div>
+                    <p className="text-[10px] font-bold text-muted uppercase tracking-wider mb-1">Amount Paid</p>
+                    <p className="text-xl font-mono tabular-nums font-extrabold text-primary">
+                      ${selectedTx.amount.toFixed(2)}
+                    </p>
                   </div>
-                  <div className="overflow-hidden">
-                    <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Date</p>
-                    <p className="font-mono text-sm font-medium text-slate-900 dark:text-slate-100">
-                      {new Date(selectedTx.created_at).toLocaleDateString()}
+                  <div>
+                    <p className="text-[10px] font-bold text-muted uppercase tracking-wider mb-1">Date</p>
+                    <p className="font-mono tabular-nums text-xs font-semibold text-primary mt-1">
+                      {new Date(selectedTx.created_at).toLocaleString()}
                     </p>
                   </div>
                 </div>
               </div>
 
-              <div className="bg-slate-50 dark:bg-slate-800/50 rounded-xl p-5 border border-slate-100 dark:border-slate-700/50">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-primary mb-4 flex items-center gap-2">
-                  <i className="las la-link text-info text-lg"></i> Reference Details
-                </h3>
-                <div className="space-y-4">
-                  <div className="overflow-hidden">
-                    <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Transaction ID</p>
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="font-mono text-sm font-medium text-slate-900 dark:text-slate-100 truncate">{selectedTx.txid}</p>
-                      <button 
-                        onClick={() => {
-                          navigator.clipboard.writeText(selectedTx.txid);
-                          // toast.success("Copied!"); 
-                        }} 
-                        className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-500 hover:text-primary transition-colors shrink-0"
-                      >
-                        <i className="las la-copy text-lg"></i>
-                      </button>
-                    </div>
-                  </div>
-                  <div className="w-full h-px bg-slate-200 dark:bg-slate-700/50 my-4"></div>
-                  <div className="overflow-hidden">
-                    <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Internal Reference</p>
-                    <p className="font-mono text-xs font-medium text-slate-500 truncate">{selectedTx.id}</p>
+              <div className="bg-base rounded-xl p-4 border border-default space-y-3">
+                <div>
+                  <p className="text-[10px] font-bold text-muted uppercase tracking-wider mb-1">
+                    Transaction Hash (TxID)
+                  </p>
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="font-mono tabular-nums text-xs font-medium text-primary truncate">
+                      {selectedTx.txid}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard.writeText(selectedTx.txid);
+                        toast.success("Transaction ID copied!");
+                      }}
+                      className="w-8 h-8 flex items-center justify-center rounded-lg bg-surface border border-default text-secondary hover:text-primary transition-colors shrink-0 cursor-pointer"
+                      title="Copy Transaction ID"
+                    >
+                      <i className="las la-copy text-base" />
+                    </button>
                   </div>
                 </div>
-              </div>
-              
-              <div className="mt-4 flex gap-3 items-start px-2">
-                <i className="las la-shield-alt text-slate-400 text-xl mt-0.5"></i>
-                <p className="text-xs text-slate-500 leading-relaxed">
-                  Your payment was processed securely. If you have any questions about this receipt, please contact support with your Transaction ID.
-                </p>
+                {selectedTx.network && (
+                  <div className="pt-2 border-t border-subtle flex justify-between text-xs">
+                    <span className="text-muted">Network</span>
+                    <span className="font-mono font-bold text-primary">
+                      {selectedTx.network} {selectedTx.tokenSymbol ? `(${selectedTx.tokenSymbol})` : ""}
+                    </span>
+                  </div>
+                )}
               </div>
             </div>
-            
-            {/* Modal Footer */}
-            <div className="p-4 border-t border-subtle bg-surface/80 backdrop-blur-md">
-              <button 
-                onClick={() => setSelectedTx(null)}
-                className="w-full py-3 bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-100 dark:text-slate-900 text-primary font-bold rounded-xl transition-colors shadow-sm"
+
+            <div className="p-4 border-t border-subtle flex items-center justify-end gap-2 bg-base/40">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => window.print()}
+                leftIcon={<i className="las la-print text-base" />}
               >
-                Close Receipt
-              </button>
+                Print Receipt
+              </Button>
+              <Button type="button" variant="primary" size="sm" onClick={() => setSelectedTx(null)}>
+                Close
+              </Button>
             </div>
           </div>
-          </div>
-        </>
+        </div>
       )}
     </div>
   );
