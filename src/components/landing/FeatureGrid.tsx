@@ -1,70 +1,76 @@
 export default function FeatureGrid() {
   const features = [
     {
-      title: "Global & Domestic Accounts",
+      title: "Pyramided Multi-Tranche & C2C Breakeven",
       description:
-        "Manage Forex, Gold, Crypto, and Prop Firm accounts alongside Indian Equities, F&O, and IPOs in separate USD and INR workspaces.",
-      icon: "la-wallet",
+        "Combine 2–3 scaled entries into 1 weighted trade, inspect Tranche #1/#2/#3 breakdowns, and log exact Breakeven (C2C) shifts.",
+      icon: "la-layer-group",
       color: "text-blue-600 dark:text-blue-400",
       bg: "bg-blue-500/10",
       border: "border-blue-500/20",
     },
     {
-      title: "Fast Trade Sync & Bulk Import",
+      title: "Liquidity Sweep & Fibonacci Analytics",
       description:
-        "Connect MT5 via webhook or sync script, upload CSV/Excel statements, or paste trade tables directly with automatic deduplication.",
-      icon: "la-sync",
-      color: "text-sky-600 dark:text-sky-400",
-      bg: "bg-sky-500/10",
-      border: "border-sky-500/20",
-    },
-    {
-      title: "Real Execution Analytics",
-      description:
-        "Inspect tradewise Equity and Drawdown curves, Symbol P&L, Holding Duration buckets, Long vs Short splits, and IST Session performance.",
+        "Tag PDH/PDL sweeps, OTE & 0.618 Golden Pocket zones, and compare Playbook setups against Indicator-Only or Impulse entries.",
       icon: "la-chart-bar",
-      color: "text-teal-600 dark:text-teal-400",
-      bg: "bg-teal-500/10",
-      border: "border-teal-500/20",
+      color: "text-indigo-600 dark:text-indigo-400",
+      bg: "bg-indigo-500/10",
+      border: "border-indigo-500/20",
     },
     {
-      title: "Multilingual AI Mentor",
+      title: "Prop Firm & Auto-De-Risking Guardrails",
       description:
-        "Ask focused questions about your win rate, leaks, or discipline in English, Hindi, Hinglish, or Gujarati and get concise, data-backed answers.",
-      icon: "la-robot",
-      color: "text-emerald-600 dark:text-emerald-400",
-      bg: "bg-emerald-500/10",
-      border: "border-emerald-500/20",
-    },
-    {
-      title: "High-Impact Economic Calendar",
-      description:
-        "Track market-moving macroeconomic releases filtered by impact and currency so you avoid unexpected volatility spikes.",
-      icon: "la-calendar",
-      color: "text-amber-600 dark:text-amber-400",
-      bg: "bg-amber-500/10",
-      border: "border-amber-500/20",
-    },
-    {
-      title: "Playbooks & Risk Discipline",
-      description:
-        "Document your setups with checklists, monitor daily drawdown limits, and review your trading psychology over time.",
+        "Track live drawdown from peak equity, exact % gain needed to recover, and automatic 0.75× / 0.5× / 0.25× risk scaling.",
       icon: "la-shield-alt",
       color: "text-rose-600 dark:text-rose-400",
       bg: "bg-rose-500/10",
       border: "border-rose-500/20",
     },
+    {
+      title: "Weekly Discipline Score & Mistake Engine",
+      description:
+        "Automatically detects rapid revenge re-entries, oversized lots, overtrading days, and dollar risk cap breaches every week.",
+      icon: "la-clipboard-check",
+      color: "text-amber-600 dark:text-amber-400",
+      bg: "bg-amber-500/10",
+      border: "border-amber-500/20",
+    },
+    {
+      title: "Indian Domestic Hub (NSE/MCX + IPOs)",
+      description:
+        "Isolated INR workspace with brokerage/STT/GST math, IST session heatmaps, live GMP trends, and multi-PAN IPO allotment checks.",
+      icon: "la-rupee-sign",
+      color: "text-emerald-600 dark:text-emerald-400",
+      bg: "bg-emerald-500/10",
+      border: "border-emerald-500/20",
+    },
+    {
+      title: "AI Trading Mentor & Copilot",
+      description:
+        "Context-aware AI grounded in your real trades, weekly reviews, and mistake tags—available in English, Hindi, Hinglish, and more.",
+      icon: "la-robot",
+      color: "text-cyan-600 dark:text-cyan-400",
+      bg: "bg-cyan-500/10",
+      border: "border-cyan-500/20",
+    },
   ];
 
   return (
-    <section id="features" className="py-16 sm:py-24 relative overflow-hidden bg-base transition-colors duration-300">
+    <section
+      id="features"
+      className="py-16 sm:py-24 relative overflow-hidden bg-base transition-colors duration-300"
+    >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 relative z-10">
         <div className="text-center max-w-2xl mx-auto mb-12 sm:mb-16">
           <h2 className="text-3xl md:text-4xl font-bold tracking-tight mb-4 text-primary">
-            Everything you need to <span className="text-blue-600 dark:text-blue-400">review your edge</span>.
+            Built for Real Execution,{" "}
+            <span className="text-blue-600 dark:text-blue-400">
+              Not Just P&amp;L Logging
+            </span>
           </h2>
           <p className="text-secondary text-base sm:text-lg">
-            Built for active traders who want clear numbers, fast trade logging, and disciplined execution.
+            Institutional-grade trade replay, tranche management, and behavioral guardrails engineered for daily consistency.
           </p>
         </div>
 
@@ -75,7 +81,9 @@ export default function FeatureGrid() {
               className="bg-surface border border-default p-6 rounded-2xl transition-shadow hover:shadow-md flex flex-col justify-between"
             >
               <div>
-                <div className={`w-11 h-11 rounded-xl flex items-center justify-center mb-5 ${feature.bg} ${feature.border} border`}>
+                <div
+                  className={`w-11 h-11 rounded-xl flex items-center justify-center mb-5 ${feature.bg} ${feature.border} border`}
+                >
                   <i className={`las ${feature.icon} text-2xl ${feature.color}`}></i>
                 </div>
                 <h3 className="text-lg font-bold mb-2 text-primary">

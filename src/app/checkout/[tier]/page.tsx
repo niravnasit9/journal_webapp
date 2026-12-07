@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, Suspense } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/lib/firebase/authContext";
 import Link from "next/link";
@@ -13,17 +13,21 @@ import { db } from "@/lib/firebase/config";
 import { doc, getDoc, collection, query, where, getDocs } from "firebase/firestore";
 import { PaymentMethod, AutoDiscount, CouponCode, GlobalSettings } from "@/lib/firebase/schema";
 
-export default function CheckoutPage() {
+function CheckoutContent() {
   const { tier } = useParams();
   const searchParams = useSearchParams();
-  const initialBilling = searchParams.get("billing") || "monthly";
+  const normalizedTier = (Array.isArray(tier) ? tier[0] : String(tier || "")).toLowerCase();
+  const rawBilling = (searchParams.get("billing") || searchParams.get("cycle") || "monthly").toLowerCase();
+  const initialBilling: "monthly" | "yearly" =
+    rawBilling === "yearly" || rawBilling === "annual" ? "yearly" : "monthly";
+  const displayCurrency = searchParams.get("currency")?.toUpperCase() === "INR" ? "INR" : "USD";
   const { user, loading } = useAuth();
   const router = useRouter();
 
   const pricingPlans = getPricingPlanList();
-  const plan = pricingPlans.find(p => p.id === tier);
+  const plan = pricingPlans.find(p => p.id.toLowerCase() === normalizedTier);
 
-  const [billingCycle] = useState<"monthly" | "yearly">(initialBilling as "monthly" | "yearly");
+  const [billingCycle] = useState<"monthly" | "yearly">(initialBilling);
   const [cryptoOptions, setCryptoOptions] = useState<PaymentMethod[]>([]);
   const [selectedCryptoId, setSelectedCryptoId] = useState<string>("");
   const [cryptoInvoiceActive, setCryptoInvoiceActive] = useState(false);
@@ -126,19 +130,56 @@ export default function CheckoutPage() {
     return () => clearInterval(timer);
   }, [cryptoInvoiceActive, timeLeft]);
 
-  useEffect(() => {
-    if (!loading && !user) {
-      router.push("/register");
-    }
-    if (!plan && !loading) {
-      router.push("/pricing");
-    }
-  }, [user, loading, plan, router]);
-
-  if (loading || !user || !plan) {
+  if (loading) {
     return (
-      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex items-center justify-center">
+      <div className="min-h-screen bg-base flex items-center justify-center">
         <LoadingSpinner className="w-12 h-12 border-[4px]" />
+      </div>
+    );
+  }
+
+  if (!plan || plan.id === "free") {
+    return (
+      <div className="min-h-screen bg-base flex items-center justify-center p-6">
+        <div className="max-w-md w-full rounded-2xl bg-surface border border-default p-8 text-center space-y-4">
+          <h1 className="text-xl font-bold text-primary">Plan Not Found</h1>
+          <p className="text-sm text-secondary">
+            The requested subscription plan could not be found.
+          </p>
+          <Link
+            href="/pricing"
+            className="inline-flex items-center justify-center px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold"
+          >
+            View All Plans
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <div className="min-h-screen bg-base flex items-center justify-center p-6">
+        <div className="max-w-md w-full rounded-2xl bg-surface border border-default p-8 text-center space-y-4">
+          <h1 className="text-xl font-bold text-primary">Sign In to Upgrade ({plan.name})</h1>
+          <p className="text-sm text-secondary">
+            Please log in or create an account first so your {plan.name} subscription is linked to your profile.
+          </p>
+          <div className="flex flex-col sm:flex-row gap-2 justify-center">
+            <Link
+              href="/login"
+              className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold"
+            >
+              Sign In
+            </Link>
+            <Link
+              href="/register"
+              className="px-5 py-2.5 rounded-xl bg-elevated border border-default text-primary text-sm font-semibold"
+            >
+              Create Free Account
+            </Link>
+          </div>
+        </div>
       </div>
     );
   }
@@ -438,7 +479,7 @@ export default function CheckoutPage() {
                   <button 
                     onClick={handleApplyPromo}
                     disabled={!promoCodeInput || isApplyingPromo}
-                    className="h-10 px-4 bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-100 text-primary dark:text-slate-900 font-bold text-sm rounded-lg transition-colors disabled:opacity-50 shrink-0"
+                    className="h-10 px-4 bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-900 font-bold text-sm rounded-lg transition-colors disabled:bg-slate-200 disabled:text-slate-500 dark:disabled:bg-slate-800 dark:disabled:text-slate-400 shrink-0"
                   >
                     {isApplyingPromo ? "..." : "Apply"}
                   </button>
@@ -593,5 +634,19 @@ export default function CheckoutPage() {
 
       </main>
     </div>
+  );
+}
+
+export default function CheckoutPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-base flex items-center justify-center">
+          <LoadingSpinner className="w-12 h-12 border-[4px]" />
+        </div>
+      }
+    >
+      <CheckoutContent />
+    </Suspense>
   );
 }

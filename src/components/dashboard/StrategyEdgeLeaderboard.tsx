@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, Fragment } from "react";
 import { StrategyDoc, TradeDoc } from "@/lib/firebase/schema";
 import { doc, setDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase/config";
@@ -865,9 +865,8 @@ export default function StrategyEdgeLeaderboard({
                   const badge = getBadge(row);
                   const isExpanded = expandedId === row.strategy.id;
                   return (
-                    <>
+                    <Fragment key={row.strategy.id}>
                       <tr
-                        key={row.strategy.id}
                         onClick={() =>
                           setExpandedId(isExpanded ? null : row.strategy.id)
                         }
@@ -1131,7 +1130,7 @@ export default function StrategyEdgeLeaderboard({
                           </td>
                         </tr>
                       )}
-                    </>
+                    </Fragment>
                   );
                 })}
               </tbody>

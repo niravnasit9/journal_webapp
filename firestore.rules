@@ -105,6 +105,52 @@ service cloud.firestore {
       allow read, write: if isAdmin();
     }
 
+    match /auto_discounts/{discountId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /coupon_codes/{couponId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /payment_methods/{methodId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /broadcasts/{broadcastId} {
+      allow read: if request.auth != null;
+      allow write: if isAdmin();
+    }
+
+    match /funded_accounts/{accId} {
+      allow read, update, delete: if isAdmin() || (request.auth != null && resource.data.owner_uid == request.auth.uid);
+      allow create: if isAdmin() || (request.auth != null && request.resource.data.owner_uid == request.auth.uid);
+    }
+
+    match /ipo_applications/{appId} {
+      allow read, update, delete: if isAdmin() || (request.auth != null && (resource.data.owner_uid == request.auth.uid || resource.data.user_id == request.auth.uid || resource.data.uid == request.auth.uid));
+      allow create: if isAdmin() || (request.auth != null && (request.resource.data.owner_uid == request.auth.uid || request.resource.data.user_id == request.auth.uid || request.resource.data.uid == request.auth.uid));
+    }
+
+    match /user_saved_pans/{panDocId} {
+      allow read, update, delete: if isAdmin() || isOwner(panDocId) || (request.auth != null && (resource.data.uid == request.auth.uid || resource.data.user_id == request.auth.uid || resource.data.owner_uid == request.auth.uid));
+      allow create: if isAdmin() || isOwner(panDocId) || (request.auth != null && (request.resource.data.uid == request.auth.uid || request.resource.data.user_id == request.auth.uid || request.resource.data.owner_uid == request.auth.uid));
+    }
+
+    match /transactions/{txId} {
+      allow read: if isAdmin() || (request.auth != null && (resource.data.uid == request.auth.uid || resource.data.user_id == request.auth.uid));
+      allow create: if isAdmin() || (request.auth != null && (request.resource.data.uid == request.auth.uid || request.resource.data.user_id == request.auth.uid));
+      allow update, delete: if isAdmin();
+    }
+
+    match /ticket_messages/{msgId} {
+      allow read, create: if isAdmin() || request.auth != null;
+      allow update, delete: if isAdmin();
+    }
+
     // Fallbacks for any forgotten subcollections on accounts (though they should be top level now)
     match /account_snapshots/{snapshotId} {
       allow read, update, delete: if isAdmin() || (request.auth != null && get(/databases/$(database)/documents/accounts/$(resource.data.account_id)).data.owner_uid == request.auth.uid);

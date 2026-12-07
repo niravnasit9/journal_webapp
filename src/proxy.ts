@@ -26,6 +26,7 @@ export function proxy(request: NextRequest) {
     pathname.startsWith('/strategy/') ||
     pathname.startsWith('/trade/') ||
     pathname.startsWith('/trader/') ||
+    pathname.startsWith('/checkout/') ||
     pathname === '/verify-email'
   ) {
     return NextResponse.next();
