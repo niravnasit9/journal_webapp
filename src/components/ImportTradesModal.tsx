@@ -6,7 +6,7 @@ import toast from "react-hot-toast";
 import * as xlsx from 'xlsx';
 import { syncCsvTradesAction } from "../app/actions/csvActions";
 import { syncDhanApiAction } from "@/app/actions/importActions";
-import { importBulkGlobalTradesAction } from "@/app/actions/tradeActions";
+import { importBulkGlobalTradesClient } from "@/lib/importClientTrades";
 import { useUiStore } from "@/store/useUiStore";
 import Portal from "@/components/ui/Portal";
 import { DateRangePicker, DateRangePreset, DateRange } from "@/components/ui/DateRangePicker";
@@ -151,7 +151,7 @@ export default function ImportTradesModal({ isOpen, onClose, accountId, onSucces
               return;
             }
 
-            const res = await importBulkGlobalTradesAction(accountId, globalRows);
+            const res = await importBulkGlobalTradesClient(accountId, globalRows);
             if (res.success) {
               toast.success(res.count === 0 ? (res.message || "All trades already imported.") : `Imported ${res.count} trades from file!`);
               onSuccess();
@@ -312,7 +312,7 @@ export default function ImportTradesModal({ isOpen, onClose, accountId, onSucces
         const openPrice = parseFloat(tokens[2].replace(/,/g, ""));
         const closePrice = parseFloat(tokens[3].replace(/,/g, ""));
         const lotSize = parseFloat(tokens[4].replace(/,/g, ""));
-        const pnlStr = tokens[5].replace(/[$,\s]/g, "");
+        const pnlStr = tokens[5].replace(/\u2212/g, "-").replace(/[$₹,\s]/g, "");
         const profitLoss = parseFloat(pnlStr);
 
         if ([openPrice, closePrice, lotSize, profitLoss].some((n) => isNaN(n))) continue;
@@ -344,14 +344,15 @@ export default function ImportTradesModal({ isOpen, onClose, accountId, onSucces
     // Format B: MT5 / Broker Mobile copy-paste ("SYMBOL / Ticket / SELL / Lots / Entry / Exit / DD/MM/YY, HH:mm / +$14.96")
     const lines = cleaned.split(/\n+/).map((l) => l.trim()).filter(Boolean);
     for (let i = 0; i < lines.length; i++) {
-      const dm = lines[i].match(/^(\d{2})\/(\d{2})\/(\d{2}),?\s*(\d{1,2}:\d{2})$/);
+      const dm = lines[i].match(/^(\d{2})\/(\d{2})\/(\d{2,4}),?\s*(\d{1,2}:\d{2})(?::\d{2})?$/);
       if (dm && i >= 5) {
-        const [, dd, mm, yy, hhmm] = dm;
-        const openDate = new Date(`20${yy}-${mm}-${dd}T${hhmm.padStart(5, "0")}:00`);
+        const [, dd, mm, yyRaw, hhmm] = dm;
+        const yyyy = yyRaw.length === 2 ? `20${yyRaw}` : yyRaw;
+        const openDate = new Date(`${yyyy}-${mm}-${dd}T${hhmm.padStart(5, "0")}:00`);
         if (isNaN(openDate.getTime())) continue;
 
         const pnlLine = lines[i + 1] || "";
-        const profitLoss = parseFloat(pnlLine.replace(/[$,\s]/g, ""));
+        const profitLoss = parseFloat(pnlLine.replace(/\u2212/g, "-").replace(/[$₹,\s]/g, ""));
         const closePrice = parseFloat((lines[i - 1] || "").replace(/,/g, ""));
         const openPrice = parseFloat((lines[i - 2] || "").replace(/,/g, ""));
         const lotSize = parseFloat((lines[i - 3] || "").replace(/,/g, ""));
@@ -376,6 +377,48 @@ export default function ImportTradesModal({ isOpen, onClose, accountId, onSucces
       }
     }
 
+    // Format C: Tab/comma-separated single-line rows (e.g. MT5 History copy-paste)
+    if (results.length === 0) {
+      for (const line of lines) {
+        const cols = line.split(/[\t,]+/).map((c) => c.trim()).filter(Boolean);
+        if (cols.length < 5) continue;
+        const dirIdx = cols.findIndex((c) => /^(buy|sell|long|short)$/i.test(c));
+        if (dirIdx < 1) continue;
+
+        const symbol = cols[dirIdx - 1].replace(/[^A-Za-z0-9._-]/g, "").toUpperCase();
+        if (!symbol || /^(symbol|pair|instrument)$/i.test(symbol)) continue;
+        const direction: "BUY" | "SELL" = /buy|long/i.test(cols[dirIdx]) ? "BUY" : "SELL";
+
+        const nums = cols
+          .slice(dirIdx + 1)
+          .map((c) => parseFloat(c.replace(/\u2212/g, "-").replace(/[$₹,\s]/g, "")))
+          .filter((n) => !isNaN(n));
+        if (nums.length < 4) continue;
+
+        const lotSize = nums[0];
+        const openPrice = nums[1];
+        const closePrice = nums[2];
+        const profitLoss = nums[nums.length - 1];
+
+        const timeCols = cols.filter((c) => /\d{4}[-./]\d{2}[-./]\d{2}/.test(c) || /\d{1,2}:\d{2}/.test(c));
+        const d1 = timeCols[0] ? new Date(timeCols[0].replace(/\./g, "-")) : new Date();
+        const d2 = timeCols[1] ? new Date(timeCols[1].replace(/\./g, "-")) : d1;
+        const openTime = !isNaN(d1.getTime()) ? d1.toISOString() : new Date().toISOString();
+        const closeTime = !isNaN(d2.getTime()) ? d2.toISOString() : openTime;
+
+        results.push({
+          symbol,
+          direction,
+          open_price: openPrice,
+          close_price: closePrice,
+          lot_size: lotSize,
+          profit_loss: profitLoss,
+          open_time: openTime,
+          close_time: closeTime,
+        });
+      }
+    }
+
     return results;
   };
 
@@ -388,7 +431,7 @@ export default function ImportTradesModal({ isOpen, onClose, accountId, onSucces
     }
     setLoading(true);
     try {
-      const res = await importBulkGlobalTradesAction(accountId, parsedPreview);
+      const res = await importBulkGlobalTradesClient(accountId, parsedPreview);
       if (res.success) {
         if (res.count === 0) {
           toast.success(res.message || "All trades were already imported.");
