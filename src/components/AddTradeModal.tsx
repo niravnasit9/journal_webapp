@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useMemo } from "react";
-import { addManualTradeAction } from "@/app/actions/tradeActions";
+import { addManualTradeClient } from "@/lib/tradeClientActions";
 import toast from "react-hot-toast";
 import { calculatePnL } from "@/utils/pnlCalculator";
 import { calculateDomesticTaxes, DomesticSegment } from "@/utils/brokerageMath";
@@ -179,7 +179,7 @@ export default function AddTradeModal({
       // Remove undefined values
       const cleanPayload = Object.fromEntries(Object.entries(payload).filter(([_, v]) => v !== undefined));
 
-      const res = await addManualTradeAction(accountId, cleanPayload as any);
+      const res = await addManualTradeClient(accountId, cleanPayload as any);
       if (res.success) {
         toast.success("Trade recorded successfully");
         onAdded();

@@ -3,7 +3,7 @@
 import { useState, useMemo } from "react";
 import toast from "react-hot-toast";
 import LoadingSpinner from "@/components/ui/LoadingSpinner";
-import { clearTradesByDateAction, clearAllTradesAction } from "@/app/actions/tradeActions";
+import { clearTradesByDateClient, clearAllTradesClient } from "@/lib/tradeClientActions";
 import { TradeDoc } from "@/lib/firebase/schema";
 import Portal from "@/components/ui/Portal";
 import { format } from "date-fns";
@@ -59,11 +59,11 @@ export default function DeleteTradesModal({ isOpen, onClose, accountId, trades, 
     setLoading(true);
     try {
       if (mode === "all") {
-        const res = await clearAllTradesAction(accountId);
+        const res = await clearAllTradesClient(accountId);
         if (res.success) { toast.success("All trades deleted."); onSuccess(); onClose(); }
         else toast.error("Failed: " + res.error);
       } else if (mode === "date") {
-        const res = await clearTradesByDateAction(accountId, selectedDate);
+        const res = await clearTradesByDateClient(accountId, selectedDate);
         if (res.success) { toast.success(`Deleted ${res.count} position(s) for ${selectedDate}.`); onSuccess(); onClose(); }
         else toast.error("Failed: " + res.error);
       } else if (mode === "range") {
@@ -73,7 +73,7 @@ export default function DeleteTradesModal({ isOpen, onClose, accountId, trades, 
         ));
         let total = 0;
         for (const date of datesToDelete) {
-          const res = await clearTradesByDateAction(accountId, date);
+          const res = await clearTradesByDateClient(accountId, date);
           if (res.success) total += (res.count || 0);
         }
         toast.success(`Deleted ${total} position(s) across ${datesToDelete.length} day(s).`);

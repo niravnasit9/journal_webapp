@@ -17,7 +17,7 @@ import ConnectMt5Modal from "@/components/ConnectMt5Modal";
 import ConfirmModal from "@/components/ui/ConfirmModal";
 import toast from "react-hot-toast";
 
-import { deleteManualTradeAction } from "@/app/actions/tradeActions";
+import { deleteManualTradeClient } from "@/lib/tradeClientActions";
 import DeleteTradesModal from "@/components/DeleteTradesModal";
 
 import AccountOverview from "@/components/dashboard/AccountOverview";
@@ -91,7 +91,7 @@ export default function AccountDetailView() {
 
     try {
       setLoading(true);
-      const res = await deleteManualTradeAction(tradeId, accountId);
+      const res = await deleteManualTradeClient(tradeId, accountId);
       if (res.success) {
         toast.success("Trade deleted successfully");
         await fetchData();
