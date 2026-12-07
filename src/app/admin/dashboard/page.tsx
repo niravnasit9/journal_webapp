@@ -84,7 +84,16 @@ export default function AdminDashboardOverview() {
   }
 
   if (loading) {
-    return <div className="p-8 flex items-center justify-center min-h-[50vh]"><LoadingSpinner className="w-10 h-10 border-info" /></div>;
+    return (
+      <div className="space-y-6 animate-pulse">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          {[1, 2, 3, 4].map((i) => (
+            <div key={i} className="h-28 rounded-2xl bg-surface border border-default" />
+          ))}
+        </div>
+        <div className="h-80 rounded-2xl bg-surface border border-default" />
+      </div>
+    );
   }
 
   return (

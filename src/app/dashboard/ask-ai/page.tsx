@@ -327,9 +327,13 @@ export default function AskAiPage() {
     }));
 
     try {
+      const idToken = user ? await user.getIdToken() : "";
       const res = await fetch("/api/ai/chat", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...(idToken ? { Authorization: `Bearer ${idToken}` } : {}),
+        },
         body: JSON.stringify({
           message: text,
           messages: conversationHistory,

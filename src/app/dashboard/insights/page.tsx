@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import Link from "next/link";
 import { useAuth } from "@/lib/firebase/authContext";
 import { db } from "@/lib/firebase/config";
 import { collection, query, where, getDocs } from "firebase/firestore";
@@ -65,7 +66,17 @@ export default function InsightsPage() {
   };
 
   if (loading) {
-    return <div className="p-8 flex items-center justify-center min-h-[50vh]"><LoadingSpinner className="w-10 h-10" /></div>;
+    return (
+      <div className="space-y-6 max-w-7xl mx-auto animate-pulse">
+        <div className="h-14 w-72 rounded-xl bg-surface border border-default" />
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {[1, 2, 3].map((i) => (
+            <div key={i} className="h-32 rounded-2xl bg-surface border border-default" />
+          ))}
+        </div>
+        <div className="h-80 rounded-2xl bg-surface border border-default" />
+      </div>
+    );
   }
 
   if (trades.length < 10) {
@@ -89,9 +100,25 @@ export default function InsightsPage() {
           <p className="text-secondary text-sm mt-2 max-w-md">
             We need more trading data to generate accurate insights. Record at least 10 trades to unlock this feature.
           </p>
-          <div className="mt-6 text-sm font-bold text-primary">
-            Current Trades: {trades.length} / 10
+          <div className="mt-6 w-full max-w-xs space-y-2">
+            <div className="flex justify-between text-xs font-mono tabular-nums font-bold text-primary">
+              <span>Progress</span>
+              <span>{trades.length} / 10 trades</span>
+            </div>
+            <div className="h-2 rounded-full bg-elevated overflow-hidden border border-subtle">
+              <div
+                className="h-full bg-blue-600 rounded-full transition-all"
+                style={{ width: `${Math.min(100, (trades.length / 10) * 100)}%` }}
+              />
+            </div>
           </div>
+          <Link
+            href="/dashboard/accounts"
+            className="mt-5 inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition-colors"
+          >
+            <i className="las la-plus-circle text-sm" />
+            Import or Log Trades
+          </Link>
         </Card>
       </div>
     );

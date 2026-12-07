@@ -1,9 +1,24 @@
 import { NextRequest, NextResponse } from "next/server";
 import { generateConversationalAiReply, ConversationTurn } from "@/lib/tradingAiEngine";
 import { TradeDoc, AccountDoc } from "@/lib/firebase/schema";
+import { verifyRequestAuth } from "@/lib/firebase/serverAuth";
+import { checkRateLimit } from "@/lib/security/rateLimit";
 
 export async function POST(req: NextRequest) {
   try {
+    const authUser = await verifyRequestAuth(req);
+    if (!authUser) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const rl = checkRateLimit(`ai-chat:${authUser.uid}`, 30, 60 * 1000);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: "Rate limit exceeded. Please wait a moment before sending another message." },
+        { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds) } }
+      );
+    }
+
     const body = await req.json();
     const {
       message,
@@ -12,7 +27,7 @@ export async function POST(req: NextRequest) {
       accounts = [],
       scope = "UNIFIED",
       isDomestic = false,
-    } = body;
+    } = body || {};
 
     if (!message || typeof message !== "string") {
       return NextResponse.json(
@@ -20,6 +35,17 @@ export async function POST(req: NextRequest) {
         { status: 400 }
       );
     }
+
+    if (message.length > 4000) {
+      return NextResponse.json(
+        { error: "Message too long (max 4000 characters)." },
+        { status: 400 }
+      );
+    }
+
+    const safeMessages = Array.isArray(messages) ? messages.slice(-12) : [];
+    const safeTrades = Array.isArray(trades) ? trades.slice(0, 500) : [];
+    const safeAccounts = Array.isArray(accounts) ? accounts.slice(0, 100) : [];
 
     // Determine normalized scope
     const activeScope = scope || (isDomestic ? "DOMESTIC" : "UNIFIED");

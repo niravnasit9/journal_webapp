@@ -19,7 +19,7 @@ export function Button({
   disabled,
   ...props
 }: ButtonProps) {
-  const baseStyles = "inline-flex min-h-[44px] items-center justify-center font-semibold rounded-lg transition-all focus:outline-none focus:ring-2 focus:ring-blue-500/50 disabled:opacity-50 disabled:cursor-not-allowed";
+  const baseStyles = "inline-flex items-center justify-center font-semibold rounded-lg transition-all cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-500/50 disabled:opacity-50 disabled:cursor-not-allowed";
   
   const variants = {
     primary: "bg-blue-600 text-white hover:bg-blue-700 active:bg-blue-800 shadow-sm",
@@ -30,9 +30,9 @@ export function Button({
   };
 
   const sizes = {
-    sm: "text-xs px-3 py-1.5 gap-1.5",
-    md: "text-sm px-4 py-2 gap-2",
-    lg: "text-base px-5 py-2.5 gap-2.5"
+    sm: "min-h-[34px] text-xs px-3 py-1.5 gap-1.5",
+    md: "min-h-[40px] text-sm px-4 py-2 gap-2",
+    lg: "min-h-[44px] text-base px-5 py-2.5 gap-2.5"
   };
 
   return (

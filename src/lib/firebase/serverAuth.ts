@@ -1,0 +1,149 @@
+import { NextRequest } from "next/server";
+import { initializeApp, getApps, cert, App } from "firebase-admin/app";
+import { getAuth } from "firebase-admin/auth";
+import { getFirestore, Firestore } from "firebase-admin/firestore";
+import { doc, getDoc } from "firebase/firestore";
+import { db as clientDb } from "@/lib/firebase/config";
+
+export interface VerifiedUser {
+  uid: string;
+  email?: string;
+  isAdmin: boolean;
+}
+
+let adminAppInstance: App | null = null;
+
+function getAdminApp(): App | null {
+  if (adminAppInstance) return adminAppInstance;
+  const existing = getApps().find((a) => a.name === "server-admin");
+  if (existing) {
+    adminAppInstance = existing;
+    return adminAppInstance;
+  }
+
+  try {
+    const serviceAccountRaw = process.env.FIREBASE_SERVICE_ACCOUNT_KEY;
+    if (serviceAccountRaw) {
+      const parsed = JSON.parse(
+        serviceAccountRaw.trim().startsWith("{")
+          ? serviceAccountRaw
+          : Buffer.from(serviceAccountRaw, "base64").toString("utf8")
+      );
+      adminAppInstance = initializeApp(
+        { credential: cert(parsed) },
+        "server-admin"
+      );
+      return adminAppInstance;
+    }
+
+    const clientEmail = process.env.FIREBASE_CLIENT_EMAIL;
+    const privateKey = process.env.FIREBASE_PRIVATE_KEY?.replace(/\\n/g, "\n");
+    const projectId = process.env.FIREBASE_PROJECT_ID || "journalreview";
+
+    if (clientEmail && privateKey) {
+      adminAppInstance = initializeApp(
+        { credential: cert({ projectId, clientEmail, privateKey }) },
+        "server-admin"
+      );
+      return adminAppInstance;
+    }
+  } catch (err) {
+    console.error("Failed to initialize firebase-admin:", err);
+  }
+
+  return null;
+}
+
+export function getAdminFirestore(): Firestore | null {
+  const app = getAdminApp();
+  return app ? getFirestore(app) : null;
+}
+
+async function checkIsAdmin(uid: string, tokenAdminClaim?: boolean): Promise<boolean> {
+  if (tokenAdminClaim === true) return true;
+  try {
+    const adminDb = getAdminFirestore();
+    if (adminDb) {
+      const snap = await adminDb.collection("users").doc(uid).get();
+      return snap.exists && snap.data()?.role === "admin";
+    }
+    const snap = await getDoc(doc(clientDb, "users", uid));
+    return snap.exists() && snap.data()?.role === "admin";
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Verifies the Firebase ID token from `Authorization: Bearer <token>`.
+ * Uses `firebase-admin` when service account credentials are present,
+ * and falls back to Google Identity Toolkit `accounts:lookup` verification.
+ */
+export async function verifyRequestAuth(
+  req: NextRequest | Request
+): Promise<VerifiedUser | null> {
+  const authHeader = req.headers.get("authorization") || req.headers.get("Authorization");
+  if (!authHeader || !authHeader.startsWith("Bearer ")) {
+    return null;
+  }
+  const idToken = authHeader.slice(7).trim();
+  if (!idToken || idToken.length > 8192) {
+    return null;
+  }
+
+  const adminApp = getAdminApp();
+  if (adminApp) {
+    try {
+      const decoded = await getAuth(adminApp).verifyIdToken(idToken, true);
+      const isAdmin = await checkIsAdmin(decoded.uid, decoded.admin === true);
+      return {
+        uid: decoded.uid,
+        email: decoded.email,
+        isAdmin,
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  // Fallback: verify token via Firebase Identity Toolkit server lookup
+  const apiKey =
+    process.env.NEXT_PUBLIC_FIREBASE_API_KEY ||
+    process.env.FIREBASE_WEB_API_KEY ||
+    "AIzaSyBIh_S4m7l4CC_FwjpM2ufwaA8Z2bpeuaY";
+
+  try {
+    const res = await fetch(
+      `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(apiKey)}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ idToken }),
+        signal: AbortSignal.timeout(5000),
+      }
+    );
+    if (!res.ok) return null;
+    const data = await res.json();
+    const userRecord = data?.users?.[0];
+    if (!userRecord?.localId || userRecord.disabled) return null;
+
+    let customAdmin = false;
+    if (userRecord.customAttributes) {
+      try {
+        const attrs = JSON.parse(userRecord.customAttributes);
+        customAdmin = attrs?.admin === true;
+      } catch {
+        // ignore malformed customAttributes
+      }
+    }
+
+    const isAdmin = await checkIsAdmin(userRecord.localId, customAdmin);
+    return {
+      uid: userRecord.localId,
+      email: userRecord.email,
+      isAdmin,
+    };
+  } catch {
+    return null;
+  }
+}

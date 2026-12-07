@@ -97,8 +97,10 @@ export default function RiskCenterPage() {
 
   if (loading) {
     return (
-      <div className="p-8 flex items-center justify-center min-h-[50vh]">
-        <LoadingSpinner className="w-10 h-10" />
+      <div className="max-w-7xl mx-auto p-3.5 sm:p-4 md:p-8 space-y-6 animate-pulse">
+        <div className="h-12 w-72 rounded-xl bg-surface border border-default" />
+        <div className="h-64 rounded-2xl bg-surface border border-default" />
+        <div className="h-72 rounded-2xl bg-surface border border-default" />
       </div>
     );
   }

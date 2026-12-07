@@ -3,9 +3,12 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     
-    // Function to check if user is admin
+    // Function to check if user is admin (supports Firebase custom claim or Firestore role)
     function isAdmin() {
-      return request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+      return request.auth != null && (
+        request.auth.token.admin == true ||
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'
+      );
     }
     
     // Function to check if user owns the document (using uid)
@@ -34,8 +37,10 @@ service cloud.firestore {
     }
     
     match /accounts/{accountId} {
-      // Allow read/update/delete if admin, or if the user is the owner (checking owner_uid)
-      allow read, update, delete: if isAdmin() || (request.auth != null && resource.data.owner_uid == request.auth.uid);
+      // Allow read/delete if admin, or if the user is the owner (checking owner_uid)
+      allow read, delete: if isAdmin() || (request.auth != null && resource.data.owner_uid == request.auth.uid);
+      // Allow update only if owner and owner_uid remains immutable
+      allow update: if isAdmin() || (request.auth != null && resource.data.owner_uid == request.auth.uid && request.resource.data.owner_uid == resource.data.owner_uid);
       // Allow create if admin, or if creating for themselves
       allow create: if isAdmin() || (request.auth != null && request.resource.data.owner_uid == request.auth.uid);
     }
@@ -43,23 +48,27 @@ service cloud.firestore {
     match /trades/{tradeId} {
       // Trades are a top-level collection referencing an account_id
       allow read: if (resource != null && resource.data.is_public == true) || isAdmin() || (request.auth != null && get(/databases/$(database)/documents/accounts/$(resource.data.account_id)).data.owner_uid == request.auth.uid);
-      allow update, delete: if isAdmin() || (request.auth != null && get(/databases/$(database)/documents/accounts/$(resource.data.account_id)).data.owner_uid == request.auth.uid);
+      allow delete: if isAdmin() || (request.auth != null && get(/databases/$(database)/documents/accounts/$(resource.data.account_id)).data.owner_uid == request.auth.uid);
+      allow update: if isAdmin() || (request.auth != null && get(/databases/$(database)/documents/accounts/$(resource.data.account_id)).data.owner_uid == request.auth.uid && get(/databases/$(database)/documents/accounts/$(request.resource.data.account_id)).data.owner_uid == request.auth.uid);
       allow create: if isAdmin() || (request.auth != null && get(/databases/$(database)/documents/accounts/$(request.resource.data.account_id)).data.owner_uid == request.auth.uid);
     }
     
     match /strategies/{strategyId} {
       allow read: if (resource != null && resource.data.is_public == true) || isAdmin() || (request.auth != null && resource.data.owner_uid == request.auth.uid);
       allow create: if isAdmin() || (request.auth != null && request.resource.data.owner_uid == request.auth.uid);
-      allow update, delete: if isAdmin() || (request.auth != null && resource.data.owner_uid == request.auth.uid);
+      allow update: if isAdmin() || (request.auth != null && resource.data.owner_uid == request.auth.uid && request.resource.data.owner_uid == resource.data.owner_uid);
+      allow delete: if isAdmin() || (request.auth != null && resource.data.owner_uid == request.auth.uid);
     }
 
     match /goals/{goalId} {
-      allow read, update, delete: if isAdmin() || (request.auth != null && resource.data.owner_uid == request.auth.uid);
+      allow read, delete: if isAdmin() || (request.auth != null && resource.data.owner_uid == request.auth.uid);
+      allow update: if isAdmin() || (request.auth != null && resource.data.owner_uid == request.auth.uid && request.resource.data.owner_uid == resource.data.owner_uid);
       allow create: if isAdmin() || (request.auth != null && request.resource.data.owner_uid == request.auth.uid);
     }
 
     match /weekly_reviews/{reviewId} {
-      allow read, update, delete: if isAdmin() || (request.auth != null && resource.data.owner_uid == request.auth.uid);
+      allow read, delete: if isAdmin() || (request.auth != null && resource.data.owner_uid == request.auth.uid);
+      allow update: if isAdmin() || (request.auth != null && resource.data.owner_uid == request.auth.uid && request.resource.data.owner_uid == resource.data.owner_uid);
       allow create: if isAdmin() || (request.auth != null && request.resource.data.owner_uid == request.auth.uid);
     }
 
@@ -69,7 +78,8 @@ service cloud.firestore {
     }
 
     match /support_tickets/{ticketId} {
-      allow read, update, delete: if isAdmin() || (request.auth != null && resource.data.user_id == request.auth.uid);
+      allow read, delete: if isAdmin() || (request.auth != null && resource.data.user_id == request.auth.uid);
+      allow update: if isAdmin() || (request.auth != null && resource.data.user_id == request.auth.uid && request.resource.data.user_id == resource.data.user_id);
       allow create: if isAdmin() || (request.auth != null && request.resource.data.user_id == request.auth.uid);
     }
 
@@ -126,7 +136,8 @@ service cloud.firestore {
     }
 
     match /funded_accounts/{accId} {
-      allow read, update, delete: if isAdmin() || (request.auth != null && resource.data.owner_uid == request.auth.uid);
+      allow read, delete: if isAdmin() || (request.auth != null && resource.data.owner_uid == request.auth.uid);
+      allow update: if isAdmin() || (request.auth != null && resource.data.owner_uid == request.auth.uid && request.resource.data.owner_uid == resource.data.owner_uid);
       allow create: if isAdmin() || (request.auth != null && request.resource.data.owner_uid == request.auth.uid);
     }
 
@@ -142,12 +153,25 @@ service cloud.firestore {
 
     match /transactions/{txId} {
       allow read: if isAdmin() || (request.auth != null && (resource.data.uid == request.auth.uid || resource.data.user_id == request.auth.uid));
-      allow create: if isAdmin() || (request.auth != null && (request.resource.data.uid == request.auth.uid || request.resource.data.user_id == request.auth.uid));
+      // Users can only create pending transaction submissions for themselves; admins/server mark completed.
+      allow create: if isAdmin() || (
+        request.auth != null &&
+        (request.resource.data.uid == request.auth.uid || request.resource.data.user_id == request.auth.uid) &&
+        (!('status' in request.resource.data) || request.resource.data.status == 'pending')
+      );
       allow update, delete: if isAdmin();
     }
 
     match /ticket_messages/{msgId} {
-      allow read, create: if isAdmin() || request.auth != null;
+      // Only admins or the owner of the parent support ticket can read or post ticket messages.
+      allow read: if isAdmin() || (
+        request.auth != null &&
+        get(/databases/$(database)/documents/support_tickets/$(resource.data.ticket_id)).data.user_id == request.auth.uid
+      );
+      allow create: if isAdmin() || (
+        request.auth != null &&
+        get(/databases/$(database)/documents/support_tickets/$(request.resource.data.ticket_id)).data.user_id == request.auth.uid
+      );
       allow update, delete: if isAdmin();
     }
 

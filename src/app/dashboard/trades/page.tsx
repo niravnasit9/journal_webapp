@@ -8,14 +8,14 @@ import { db } from "@/lib/firebase/config";
 import { collection, query, where, getDocs } from "firebase/firestore";
 import toast from "react-hot-toast";
 import { combineTradesGroup, findPyramidedTradeGroups } from "@/lib/tradeCombine";
-import { AccountDoc, TradeDoc } from "@/lib/firebase/schema";
+import { AccountDoc, StrategyDoc, TradeDoc } from "@/lib/firebase/schema";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { Badge } from "@/components/ui/Badge";
 import { Card, CardContent } from "@/components/ui/Card";
 import LoadingSpinner from "@/components/ui/LoadingSpinner";
-import { DEMO_ACCOUNTS, generateTradesForAccount } from "@/lib/adminDemoData";
+import { DEMO_ACCOUNTS, DEMO_STRATEGIES, generateTradesForAccount } from "@/lib/adminDemoData";
 import { useDemo } from "@/lib/demoContext";
 import { formatTradeDate, getLocalJsDate, getTradeDuration } from "@/lib/dateUtils";
 import { useUiStore } from "@/store/useUiStore";
@@ -31,9 +31,11 @@ export default function TradesPage() {
   const theme = useTierTheme();
   const [trades, setTrades] = useState<TradeDoc[]>([]);
   const [accounts, setAccounts] = useState<AccountDoc[]>([]);
+  const [strategies, setStrategies] = useState<StrategyDoc[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedAccountId, setSelectedAccountId] = useState("ALL");
+  const [strategyFilter, setStrategyFilter] = useState("ALL");
   const [includeIpos, setIncludeIpos] = useState(true);
   const [shareTrade, setShareTrade] = useState<TradeDoc | null>(null);
   const [inspectedCombinedTrade, setInspectedCombinedTrade] = useState<TradeDoc | null>(null);
@@ -67,6 +69,7 @@ export default function TradesPage() {
 
       if (role === "admin") {
         setAccounts(DEMO_ACCOUNTS);
+        setStrategies(DEMO_STRATEGIES);
         const demoTrades: TradeDoc[] = [];
         for (const acc of DEMO_ACCOUNTS) {
           demoTrades.push(...generateTradesForAccount(acc.id, 0, 30, 0.55, 1.0));
@@ -80,11 +83,14 @@ export default function TradesPage() {
       if (!user) return;
 
 
-      // Fetch all accounts for user
+      // Fetch all accounts & strategies for user
       const accQuery = query(collection(db, "accounts"), where("owner_uid", "==", user.uid));
-      const accSnap = await getDocs(accQuery);
+      const stratQuery = query(collection(db, "strategies"), where("owner_uid", "==", user.uid));
+      const [accSnap, stratSnap] = await Promise.all([getDocs(accQuery), getDocs(stratQuery)]);
       const accDocs = accSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as AccountDoc));
+      const stratDocs = stratSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as StrategyDoc));
       setAccounts(accDocs);
+      setStrategies(stratDocs);
 
       if (accDocs.length === 0) {
         setTrades([]);
@@ -153,6 +159,13 @@ export default function TradesPage() {
         if (outcomeFilter === "LOSS" && net >= 0) return false;
       }
 
+      // 8. Strategy filter
+      if (strategyFilter === "UNTAGGED") {
+        if (t.strategy_id) return false;
+      } else if (strategyFilter !== "ALL") {
+        if (t.strategy_id !== strategyFilter) return false;
+      }
+
       return true;
     });
 
@@ -178,13 +191,14 @@ export default function TradesPage() {
     sweepFilter,
     directionFilter,
     outcomeFilter,
+    strategyFilter,
     sortBy,
   ]);
 
   // Reset to page 1 when filters/workspace change
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchTerm, selectedAccountId, includeIpos, sweepFilter, directionFilter, outcomeFilter, sortBy, activeWorkspace, pageSize]);
+  }, [searchTerm, selectedAccountId, includeIpos, sweepFilter, directionFilter, outcomeFilter, strategyFilter, sortBy, activeWorkspace, pageSize]);
 
   const totalPages = Math.max(1, Math.ceil(filteredTrades.length / pageSize));
   const paginatedTrades = useMemo(() => {
@@ -198,6 +212,7 @@ export default function TradesPage() {
     sweepFilter !== "ALL" ||
     directionFilter !== "ALL" ||
     outcomeFilter !== "ALL" ||
+    strategyFilter !== "ALL" ||
     (isDomestic && !includeIpos);
 
   const clearAllFilters = () => {
@@ -206,6 +221,7 @@ export default function TradesPage() {
     setSweepFilter("ALL");
     setDirectionFilter("ALL");
     setOutcomeFilter("ALL");
+    setStrategyFilter("ALL");
     setIncludeIpos(true);
     setSortBy("newest");
   };
@@ -494,6 +510,21 @@ export default function TradesPage() {
             />
           </div>
 
+          <div className="w-full sm:w-44">
+            <Select
+              options={[
+                { value: "ALL", label: "All Strategies" },
+                { value: "UNTAGGED", label: "No Strategy" },
+                ...strategies.map((s) => ({
+                  value: s.id,
+                  label: s.name,
+                })),
+              ]}
+              value={strategyFilter}
+              onChange={(e) => setStrategyFilter(e.target.value)}
+            />
+          </div>
+
           <div className="w-full sm:w-40">
             <Select
               options={[
@@ -744,18 +775,15 @@ export default function TradesPage() {
             const isWin = netPnL >= 0;
             const isSelected = selectedIds.includes(trade.id);
             const sweepOpt = LIQUIDITY_SWEEP_OPTIONS.find((o) => o.value === trade.sweep_type);
+            const strategyObj = strategies.find((s) => s.id === trade.strategy_id);
 
             return (
               <div
                 key={trade.id}
-                onClick={() => {
-                  if (trade.combined_entries && trade.combined_entries.length > 1) {
-                    setInspectedCombinedTrade(trade);
-                  }
-                }}
-                className={`rounded-2xl bg-surface border p-4 space-y-3 relative overflow-hidden transition-colors ${
-                  isSelected ? "border-blue-500/50 bg-blue-500/[0.03]" : "border-default"
-                } ${trade.combined_entries && trade.combined_entries.length > 1 ? "cursor-pointer" : ""}`}
+                onClick={() => setInspectedCombinedTrade(trade)}
+                className={`rounded-2xl bg-surface border p-4 space-y-3 relative overflow-hidden transition-colors cursor-pointer ${
+                  isSelected ? "border-blue-500/50 bg-blue-500/[0.03]" : "border-default hover:border-strong"
+                }`}
               >
                 <div className={`absolute top-0 left-0 w-1 h-full ${isWin ? "bg-emerald-500" : "bg-rose-500"}`} />
                 <div className="flex items-start justify-between gap-2 pl-2">
@@ -789,8 +817,13 @@ export default function TradesPage() {
                           {getTradeDuration(trade.open_time, trade.close_time)}
                         </span>
                       </div>
-                      {(sweepOpt && sweepOpt.value !== "NONE") || trade.breakeven_c2c?.moved ? (
+                      {(strategyObj || (sweepOpt && sweepOpt.value !== "NONE") || trade.breakeven_c2c?.moved) ? (
                         <div className="flex flex-wrap items-center gap-1 mt-1.5">
+                          {strategyObj && (
+                            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20">
+                              {strategyObj.name}
+                            </span>
+                          )}
                           {sweepOpt && sweepOpt.value !== "NONE" && (
                             <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20">
                               {sweepOpt.shortLabel}
@@ -939,20 +972,15 @@ export default function TradesPage() {
                   const isSelected = selectedIds.includes(trade.id);
                   const isCombined = Boolean(trade.combined_entries && trade.combined_entries.length > 1);
                   const sweepOpt = LIQUIDITY_SWEEP_OPTIONS.find((o) => o.value === trade.sweep_type);
+                  const strategyObj = strategies.find((s) => s.id === trade.strategy_id);
 
                   return (
                     <tr
                       key={trade.id}
-                      onClick={() => {
-                        if (isCombined) {
-                          setInspectedCombinedTrade(trade);
-                        }
-                      }}
-                      className={`transition-colors group border-l-2 ${
+                      onClick={() => setInspectedCombinedTrade(trade)}
+                      className={`transition-colors group border-l-2 cursor-pointer ${
                         isWin ? "border-l-emerald-500/70" : "border-l-rose-500/70"
-                      } ${isSelected ? "bg-blue-500/[0.04]" : "hover:bg-elevated/80"} ${
-                        isCombined ? "cursor-pointer" : ""
-                      }`}
+                      } ${isSelected ? "bg-blue-500/[0.04]" : "hover:bg-elevated/80"}`}
                     >
                       <td className="pl-4 pr-2 py-3 whitespace-nowrap">
                         <input
@@ -968,6 +996,11 @@ export default function TradesPage() {
                       <td className="px-4 py-3 min-w-[180px]">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span className="font-bold text-primary tracking-tight">{trade.symbol}</span>
+                          {strategyObj && (
+                            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20">
+                              {strategyObj.name}
+                            </span>
+                          )}
                           {isCombined && (
                             <span className="text-[10px] font-mono tabular-nums font-bold px-1.5 py-0.5 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
                               {trade.combined_entries!.length}x Tranches
@@ -1054,19 +1087,17 @@ export default function TradesPage() {
 
                       <td className="pl-3 pr-4 py-3 whitespace-nowrap text-right">
                         <div className="inline-flex items-center gap-1.5">
-                          {isCombined && (
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setInspectedCombinedTrade(trade);
-                              }}
-                              className="w-8 h-8 rounded-lg bg-base border border-subtle hover:border-blue-500/40 text-secondary hover:text-blue-600 dark:hover:text-blue-400 inline-flex items-center justify-center transition-colors cursor-pointer"
-                              title="Inspect tranches & telemetry"
-                            >
-                              <i className="las la-layer-group text-sm" />
-                            </button>
-                          )}
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setInspectedCombinedTrade(trade);
+                            }}
+                            className="w-8 h-8 rounded-lg bg-base border border-subtle hover:border-blue-500/40 text-secondary hover:text-blue-600 dark:hover:text-blue-400 inline-flex items-center justify-center transition-colors cursor-pointer"
+                            title={isCombined ? "Inspect tranches & telemetry" : "Inspect trade details"}
+                          >
+                            <i className={`las ${isCombined ? "la-layer-group" : "la-eye"} text-sm`} />
+                          </button>
                           <Link
                             href={`/trade/${trade.id}`}
                             onClick={(e) => e.stopPropagation()}
@@ -1164,7 +1195,13 @@ export default function TradesPage() {
       <CombinedTradeModal
         trade={inspectedCombinedTrade}
         isDomestic={isDomestic}
+        accountLabel={accounts.find((a) => a.id === inspectedCombinedTrade?.account_id)?.label}
+        strategies={strategies}
         onClose={() => setInspectedCombinedTrade(null)}
+        onShare={(t) => {
+          setInspectedCombinedTrade(null);
+          setShareTrade(t);
+        }}
         onUpdated={(updatedTrade) => {
           setTrades((prev) =>
             prev.map((t) => (t.id === updatedTrade.id ? updatedTrade : t))

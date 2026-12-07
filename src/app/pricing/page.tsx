@@ -194,15 +194,15 @@ export default function PricingPage() {
               const ratio = plan.priceYearly! / (plan.priceMonthly! * 12);
               if (plan.id === 'starter' && globalSettings.crypto_price_starter) {
                 displayPriceMonthly = globalSettings.crypto_price_starter;
-                displayPriceYearly = globalSettings.crypto_price_starter * 12 * ratio;
+                displayPriceYearly = Math.round(globalSettings.crypto_price_starter * 12 * ratio);
               }
               if (plan.id === 'pro' && globalSettings.crypto_price_pro) {
                 displayPriceMonthly = globalSettings.crypto_price_pro;
-                displayPriceYearly = globalSettings.crypto_price_pro * 12 * ratio;
+                displayPriceYearly = Math.round(globalSettings.crypto_price_pro * 12 * ratio);
               }
               if (plan.id === 'elite' && globalSettings.crypto_price_elite) {
                 displayPriceMonthly = globalSettings.crypto_price_elite;
-                displayPriceYearly = globalSettings.crypto_price_elite * 12 * ratio;
+                displayPriceYearly = Math.round(globalSettings.crypto_price_elite * 12 * ratio);
               }
             }
 

@@ -22,6 +22,7 @@ import { Input } from "@/components/ui/Input";
 import { PlanRenewalBanner } from "@/components/subscription/PlanRenewalBanner";
 import { useSubscriptionExpiry } from "@/hooks/useSubscriptionExpiry";
 import { useUiStore } from "@/store/useUiStore";
+import DashboardCommandPalette from "@/components/shared/DashboardCommandPalette";
 
 interface NavItem {
   name: string;
@@ -116,9 +117,13 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       reader.onloadend = async () => {
         try {
           const base64data = reader.result;
+          const idToken = user ? await user.getIdToken() : "";
           const response = await fetch('/api/upload', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: {
+              'Content-Type': 'application/json',
+              ...(idToken ? { Authorization: `Bearer ${idToken}` } : {}),
+            },
             body: JSON.stringify({ image: base64data })
           });
           const data = await response.json();
@@ -247,7 +252,20 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             </button>
           </div>
 
-          <div className="px-6 pb-6">
+          <div className="px-6 pb-6 space-y-2.5">
+            <button
+              type="button"
+              onClick={() => window.dispatchEvent(new Event("open-command-palette"))}
+              className="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-base border border-default hover:border-strong text-xs text-secondary hover:text-primary transition-colors cursor-pointer"
+            >
+              <span className="flex items-center gap-2">
+                <i className="las la-search text-sm text-muted" />
+                <span>Quick jump...</span>
+              </span>
+              <kbd className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-surface border border-default text-muted">
+                ⌘K
+              </kbd>
+            </button>
             <div 
               onClick={() => setWorkspace(activeWorkspace === 'GLOBAL' ? 'DOMESTIC' : 'GLOBAL')}
               className="w-full flex items-center justify-between p-1 bg-surface border border-default rounded-xl cursor-pointer hover:border-strong transition-all"
@@ -404,6 +422,15 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             <Logo />
           </Link>
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => window.dispatchEvent(new Event("open-command-palette"))}
+              title="Quick Search (Ctrl+K)"
+              aria-label="Quick Search"
+              className="w-9 h-9 flex items-center justify-center rounded-xl bg-elevated border border-default text-secondary hover:text-primary transition-colors cursor-pointer"
+            >
+              <i className="las la-search text-base" />
+            </button>
             <ThemeToggle variant="icon" />
             <button
               type="button"
@@ -453,6 +480,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           )}
         </div>
       </main>
+      <DashboardCommandPalette />
     </div>
   );
 }

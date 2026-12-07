@@ -27,7 +27,7 @@ function CheckoutContent() {
   const pricingPlans = getPricingPlanList();
   const plan = pricingPlans.find(p => p.id.toLowerCase() === normalizedTier);
 
-  const [billingCycle] = useState<"monthly" | "yearly">(initialBilling);
+  const [billingCycle, setBillingCycle] = useState<"monthly" | "yearly">(initialBilling);
   const [cryptoOptions, setCryptoOptions] = useState<PaymentMethod[]>([]);
   const [selectedCryptoId, setSelectedCryptoId] = useState<string>("");
   const [cryptoInvoiceActive, setCryptoInvoiceActive] = useState(false);
@@ -184,17 +184,32 @@ function CheckoutContent() {
     );
   }
 
+  let monthlyRate = plan.priceMonthly!;
   let baseAmount = billingCycle === "yearly" ? plan.priceYearly! : plan.priceMonthly!;
-  
+  const annualRatio = plan.priceYearly! / (plan.priceMonthly! * 12);
+
   if (globalSettings) {
     if (plan.id === 'starter' && globalSettings.crypto_price_starter) {
-      baseAmount = billingCycle === 'yearly' ? globalSettings.crypto_price_starter * 12 : globalSettings.crypto_price_starter;
+      monthlyRate = globalSettings.crypto_price_starter;
+      baseAmount = billingCycle === 'yearly'
+        ? Math.round(globalSettings.crypto_price_starter * 12 * annualRatio)
+        : globalSettings.crypto_price_starter;
     } else if (plan.id === 'pro' && globalSettings.crypto_price_pro) {
-      baseAmount = billingCycle === 'yearly' ? globalSettings.crypto_price_pro * 12 : globalSettings.crypto_price_pro;
+      monthlyRate = globalSettings.crypto_price_pro;
+      baseAmount = billingCycle === 'yearly'
+        ? Math.round(globalSettings.crypto_price_pro * 12 * annualRatio)
+        : globalSettings.crypto_price_pro;
     } else if (plan.id === 'elite' && globalSettings.crypto_price_elite) {
-      baseAmount = billingCycle === 'yearly' ? globalSettings.crypto_price_elite * 12 : globalSettings.crypto_price_elite;
+      monthlyRate = globalSettings.crypto_price_elite;
+      baseAmount = billingCycle === 'yearly'
+        ? Math.round(globalSettings.crypto_price_elite * 12 * annualRatio)
+        : globalSettings.crypto_price_elite;
     }
   }
+  const fullYearUndiscounted = monthlyRate * 12;
+  const annualSavingsPct = fullYearUndiscounted > 0
+    ? Math.round(((fullYearUndiscounted - (billingCycle === 'yearly' ? baseAmount : Math.round(fullYearUndiscounted * annualRatio))) / fullYearUndiscounted) * 100)
+    : 0;
 
   // Calculate Best Discount
   let discountToApply = 0;
@@ -421,27 +436,77 @@ function CheckoutContent() {
           <h1 className="text-3xl font-bold tracking-tight mb-6">Complete your upgrade</h1>
           
           <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm mb-6">
-            <div className="flex justify-between items-start mb-6 pb-6 border-b border-slate-100 dark:border-slate-800/50">
-              <div>
-                <span className="inline-block px-2 py-1 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-400 text-xs font-bold uppercase tracking-widest rounded mb-2">
-                  {plan.name} Plan
-                </span>
-                <p className="text-slate-500 text-sm">Billed {billingCycle}</p>
+            <div className="flex flex-wrap justify-between items-start gap-4 mb-6 pb-6 border-b border-slate-100 dark:border-slate-800/50">
+              <div className="space-y-3">
+                <div>
+                  <span className="inline-block px-2 py-1 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-400 text-xs font-bold uppercase tracking-widest rounded mb-2">
+                    {plan.name} Plan
+                  </span>
+                  <p className="text-slate-500 text-sm">
+                    {billingCycle === "yearly"
+                      ? `Billed annually · $${(amount / 12).toFixed(0)}/mo`
+                      : "Billed monthly"}
+                  </p>
+                </div>
+
+                {/* Billing Cycle Switcher */}
+                <div className="inline-flex items-center bg-slate-100 dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold">
+                  <button
+                    type="button"
+                    onClick={() => setBillingCycle("monthly")}
+                    className={`px-3 py-1 rounded-lg transition-colors cursor-pointer ${
+                      billingCycle === "monthly"
+                        ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm"
+                        : "text-slate-500 hover:text-slate-900 dark:hover:text-white"
+                    }`}
+                  >
+                    Monthly
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setBillingCycle("yearly")}
+                    className={`px-3 py-1 rounded-lg transition-colors cursor-pointer flex items-center gap-1.5 ${
+                      billingCycle === "yearly"
+                        ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm"
+                        : "text-slate-500 hover:text-slate-900 dark:hover:text-white"
+                    }`}
+                  >
+                    <span>Annual</span>
+                    {annualSavingsPct > 0 && (
+                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+                        -{annualSavingsPct}%
+                      </span>
+                    )}
+                  </button>
+                </div>
               </div>
-              <div className="text-right">
+
+              <div className="text-right font-mono tabular-nums">
                 {appliedCoupon || autoDiscount ? (
                   <>
                     <div className="text-sm font-bold tracking-tight text-slate-400 line-through">${baseAmount.toFixed(2)}</div>
                     <div className="text-3xl font-bold tracking-tight text-emerald-600 dark:text-emerald-400">${amount.toFixed(2)}</div>
-                    <div className="text-xs font-bold text-emerald-500 mt-1 uppercase">
+                    <div className="text-xs font-sans font-bold text-emerald-500 mt-1 uppercase">
                       {appliedCoupon ? `${appliedCoupon.discount_pct}% OFF COUPON APPLIED` : `${autoDiscount!.discount_pct}% OFF AUTO-DISCOUNT APPLIED`}
                     </div>
                   </>
                 ) : (
                   <>
+                    {billingCycle === "yearly" && fullYearUndiscounted > baseAmount && (
+                      <div className="text-sm font-bold tracking-tight text-slate-400 line-through">
+                        ${fullYearUndiscounted.toFixed(2)}
+                      </div>
+                    )}
                     <div className="text-3xl font-bold tracking-tight">${amount.toFixed(2)}</div>
-                    <div className="text-sm text-slate-500">Total amount</div>
+                    <div className="text-xs font-sans text-slate-500 mt-0.5">
+                      {billingCycle === "yearly" ? "Total for 12 months" : "Total per month"}
+                    </div>
                   </>
+                )}
+                {displayCurrency === "INR" && (
+                  <div className="text-xs text-slate-500 mt-1">
+                    ≈ ₹{Math.round(amount * 85).toLocaleString("en-IN")} INR
+                  </div>
                 )}
               </div>
             </div>

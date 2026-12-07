@@ -1,16 +1,18 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import Link from "next/link";
 import Portal from "@/components/ui/Portal";
 import { Button } from "@/components/ui/Button";
 import {
   BreakevenState,
   FibZone,
   LiquiditySweepType,
+  StrategyDoc,
   TimeframeConfirmation,
   TradeDoc,
 } from "@/lib/firebase/schema";
-import { formatTradeDate, getLocalJsDate } from "@/lib/dateUtils";
+import { formatTradeDate, getLocalJsDate, getTradeDuration } from "@/lib/dateUtils";
 import { useAuth } from "@/lib/firebase/authContext";
 import { useDemo } from "@/lib/demoContext";
 import { uncombineTradeGroup } from "@/lib/tradeCombine";
@@ -26,49 +28,64 @@ import toast from "react-hot-toast";
 interface CombinedTradeModalProps {
   trade: TradeDoc | null;
   isDomestic: boolean;
+  accountLabel?: string;
+  strategies?: StrategyDoc[];
   onClose: () => void;
   onUncombined?: (restoredTrades: TradeDoc[], originalCombinedId: string) => void;
   onUpdated?: (updatedTrade: TradeDoc) => void;
+  onShare?: (trade: TradeDoc) => void;
 }
 
 export default function CombinedTradeModal({
   trade,
   isDomestic,
+  accountLabel,
+  strategies = [],
   onClose,
   onUncombined,
   onUpdated,
+  onShare,
 }: CombinedTradeModalProps) {
   const { role } = useAuth();
   const { isDemoMode } = useDemo();
   const [splitting, setSplitting] = useState(false);
   const [savingMeta, setSavingMeta] = useState(false);
 
+  const [strategyId, setStrategyId] = useState("");
   const [sweepType, setSweepType] = useState<LiquiditySweepType>("NONE");
   const [fibZone, setFibZone] = useState<FibZone>("NONE");
   const [tfConfirm, setTfConfirm] = useState<TimeframeConfirmation>("NONE");
   const [c2cMoved, setC2cMoved] = useState(false);
   const [c2cTiming, setC2cTiming] = useState<NonNullable<BreakevenState["timing"]>>("AT_1R");
+  const [notes, setNotes] = useState("");
 
   useEffect(() => {
     if (trade) {
+      setStrategyId(trade.strategy_id || "");
       setSweepType(trade.sweep_type || "NONE");
       setFibZone(trade.fib_zone || "NONE");
       setTfConfirm(trade.tf_confirmation || "NONE");
       setC2cMoved(Boolean(trade.breakeven_c2c?.moved));
       setC2cTiming(trade.breakeven_c2c?.timing || "AT_1R");
+      setNotes(trade.notes || "");
     }
   }, [trade]);
 
-  if (!trade || !trade.combined_entries || trade.combined_entries.length === 0) {
+  if (!trade) {
     return null;
   }
+
+  const isCombined = Boolean(trade.combined_entries && trade.combined_entries.length > 1);
+  const activeStrategy = strategies.find((s) => s.id === strategyId);
 
   const handleSaveTelemetry = async () => {
     setSavingMeta(true);
     const patch: Partial<TradeDoc> = {
+      strategy_id: strategyId,
       sweep_type: sweepType,
       fib_zone: fibZone,
       tf_confirmation: tfConfirm,
+      notes: notes.trim(),
       breakeven_c2c: {
         moved: c2cMoved,
         timing: c2cMoved ? c2cTiming : undefined,
@@ -151,13 +168,25 @@ export default function CombinedTradeModal({
                 >
                   {trade.direction}
                 </span>
-                <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
-                  {trade.combined_entries.length} Combined Entries
-                </span>
+                {isCombined && (
+                  <span className="text-[11px] font-mono tabular-nums font-bold px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
+                    {trade.combined_entries!.length} Combined Entries
+                  </span>
+                )}
+                {activeStrategy && (
+                  <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20">
+                    {activeStrategy.name}
+                  </span>
+                )}
+                {accountLabel && (
+                  <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-base border border-default text-secondary">
+                    {accountLabel}
+                  </span>
+                )}
               </div>
-              <p className="text-xs font-mono text-muted mt-1">
+              <p className="text-xs font-mono tabular-nums text-muted mt-1">
                 {getLocalJsDate(trade.open_time)
-                  ? `${formatTradeDate(trade.open_time)} → ${formatTradeDate(trade.close_time)}`
+                  ? `${formatTradeDate(trade.open_time)} → ${formatTradeDate(trade.close_time)} · ${getTradeDuration(trade.open_time, trade.close_time)}`
                   : formatTradeDate(trade.close_time)}
               </p>
             </div>
@@ -172,30 +201,38 @@ export default function CombinedTradeModal({
             </button>
           </div>
 
-          {/* Combined Summary Bar */}
-          <div className="grid grid-cols-3 gap-2 sm:gap-3 p-4 bg-base/50 border-b border-subtle">
+          {/* Summary Bar */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-4 bg-base/50 border-b border-subtle">
             <div className="min-w-0">
               <span className="text-[10px] font-bold uppercase text-muted block">
-                Total {isDomestic ? "Qty" : "Lots"}
+                {isCombined ? "Total " : ""}{isDomestic ? "Qty" : "Lots"}
               </span>
-              <span className="text-sm font-mono font-extrabold text-primary">
+              <span className="text-sm font-mono tabular-nums font-extrabold text-primary">
                 {isDomestic ? totalQty : Number(totalQty).toFixed(2)}
               </span>
             </div>
             <div className="min-w-0">
               <span className="text-[10px] font-bold uppercase text-muted block">
-                Weighted Avg
+                {isCombined ? "Weighted Avg" : "Entry → Exit"}
               </span>
-              <span className="text-xs sm:text-sm font-mono font-bold text-primary block truncate">
+              <span className="text-xs sm:text-sm font-mono tabular-nums font-bold text-primary block truncate">
                 {formatPrice(trade.open_price)} → {formatPrice(trade.close_price)}
+              </span>
+            </div>
+            <div className="min-w-0">
+              <span className="text-[10px] font-bold uppercase text-muted block">
+                Fees &amp; Swap
+              </span>
+              <span className="text-xs sm:text-sm font-mono tabular-nums font-semibold text-secondary block">
+                {formatMoney((trade.commission || 0) + Math.abs(trade.swap || 0))}
               </span>
             </div>
             <div className="text-right min-w-0">
               <span className="text-[10px] font-bold uppercase text-muted block">
-                Combined Net P&amp;L
+                {isCombined ? "Combined Net P&L" : "Net P&L"}
               </span>
               <span
-                className={`text-sm sm:text-base font-mono font-extrabold ${
+                className={`text-sm sm:text-base font-mono tabular-nums font-extrabold ${
                   totalNet >= 0
                     ? "text-emerald-600 dark:text-emerald-400"
                     : "text-rose-600 dark:text-rose-400"
@@ -225,7 +262,20 @@ export default function CombinedTradeModal({
                   {savingMeta ? "Saving..." : "Save Tags"}
                 </Button>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <select
+                  value={strategyId}
+                  onChange={(e) => setStrategyId(e.target.value)}
+                  className="bg-surface border border-default rounded-lg px-2.5 py-1.5 text-xs font-semibold text-primary focus:outline-none focus:border-blue-500"
+                  aria-label="Strategy / Setup"
+                >
+                  <option value="">Strategy: No Strategy Assigned</option>
+                  {strategies.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      Strategy: {s.name}
+                    </option>
+                  ))}
+                </select>
                 <select
                   value={sweepType}
                   onChange={(e) => setSweepType(e.target.value as LiquiditySweepType)}
@@ -286,9 +336,61 @@ export default function CombinedTradeModal({
                   </select>
                 )}
               </div>
+
+              <div className="pt-1">
+                <label className="block text-[10px] font-bold uppercase tracking-wider text-muted mb-1">
+                  Execution Notes
+                </label>
+                <textarea
+                  rows={2}
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder="Add execution notes, emotions, or post-trade review..."
+                  className="w-full bg-surface border border-default rounded-lg px-3 py-2 text-xs text-primary placeholder:text-muted focus:outline-none focus:border-blue-500 resize-none"
+                />
+              </div>
             </div>
 
-            {trade.combined_entries.map((entry, idx) => {
+            {/* Single Trade Execution Breakdown */}
+            {!isCombined && (
+              <div className="rounded-xl bg-base border border-subtle p-3.5 space-y-2.5">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-muted block">
+                  Execution Breakdown
+                </span>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
+                  <div>
+                    <span className="text-[10px] text-muted uppercase block">Gross P&amp;L</span>
+                    <span className={`font-mono tabular-nums font-bold ${(trade.profit_loss || 0) >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}`}>
+                      {(trade.profit_loss || 0) >= 0 ? "+" : "-"}{formatMoney(trade.profit_loss || 0)}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] text-muted uppercase block">Duration</span>
+                    <span className="font-mono tabular-nums font-semibold text-primary">
+                      {getTradeDuration(trade.open_time, trade.close_time)}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] text-muted uppercase block">Pips / Points</span>
+                    <span className="font-mono tabular-nums font-semibold text-primary">
+                      {trade.pips ? `${trade.pips > 0 ? "+" : ""}${trade.pips}` : "—"}
+                    </span>
+                  </div>
+                </div>
+                {trade.mistake_tags && trade.mistake_tags.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-subtle">
+                    <span className="text-[10px] font-bold uppercase text-muted mr-1">Mistakes:</span>
+                    {trade.mistake_tags.map((m, i) => (
+                      <span key={i} className="text-[10px] font-semibold px-2 py-0.5 rounded bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20">
+                        {m}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {(trade.combined_entries || []).map((entry, idx) => {
               const entryNet = isDomestic
                 ? entry.net_pnl ?? entry.profit_loss ?? 0
                 : (entry.profit_loss || 0) - (entry.commission || 0);
@@ -357,13 +459,33 @@ export default function CombinedTradeModal({
             })}
           </div>
 
-          {/* Footer with Uncombine / Split Back */}
+          {/* Footer with Replay, Share & Uncombine */}
           <div className="p-4 border-t border-subtle flex flex-wrap items-center justify-between gap-2 bg-base/40">
             <span className="text-[11px] text-muted">
-              Merged {trade.combined_entries.length} entries into 1 trade
+              {isCombined
+                ? `Merged ${trade.combined_entries!.length} entries into 1 trade`
+                : `Trade ID: ${trade.id.slice(0, 12)}`}
             </span>
-            <div className="flex items-center gap-2">
-              {onUncombined && trade.combined_entries.length >= 2 && (
+            <div className="flex flex-wrap items-center gap-2">
+              <Link
+                href={`/trade/${trade.id}`}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition-colors"
+              >
+                <i className="las la-play-circle text-sm" />
+                Replay
+              </Link>
+              {onShare && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => onShare(trade)}
+                  leftIcon={<i className="las la-share-alt text-sm" />}
+                >
+                  Share
+                </Button>
+              )}
+              {onUncombined && isCombined && (
                 <Button
                   type="button"
                   variant="outline"

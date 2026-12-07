@@ -1,11 +1,26 @@
 import { NextResponse } from "next/server";
 import ImageKit from "imagekit";
+import { verifyRequestAuth } from "@/lib/firebase/serverAuth";
+import { checkRateLimit } from "@/lib/security/rateLimit";
 
 const ALLOWED_IMAGE_PREFIX = /^data:image\/(png|jpeg|jpg|webp|gif);base64,/i;
 const MAX_BASE64_LENGTH = 14 * 1024 * 1024; // ~10MB decoded
 
 export async function POST(request: Request) {
   try {
+    const authUser = await verifyRequestAuth(request);
+    if (!authUser) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const rl = checkRateLimit(`upload:${authUser.uid}`, 20, 5 * 60 * 1000);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: "Too many uploads. Please wait a few minutes." },
+        { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds) } }
+      );
+    }
+
     const { image } = await request.json();
 
     if (!image || typeof image !== "string") {
@@ -34,7 +49,7 @@ export async function POST(request: Request) {
 
     const uploadResponse = await imagekit.upload({
       file: image,
-      fileName: `profitpulse_${Date.now()}`,
+      fileName: `profitpulse_${authUser.uid}_${Date.now()}`,
       folder: "/profitpulse",
     });
 
@@ -42,7 +57,7 @@ export async function POST(request: Request) {
   } catch (error) {
     console.error("ImageKit Upload Error:", error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Failed to upload image" },
+      { error: "Failed to upload image" },
       { status: 500 }
     );
   }

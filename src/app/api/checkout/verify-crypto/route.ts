@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/firebase/config';
 import { doc, getDoc, updateDoc, setDoc } from 'firebase/firestore';
+import { getAdminFirestore, verifyRequestAuth } from '@/lib/firebase/serverAuth';
+import { checkRateLimit, getClientIp } from '@/lib/security/rateLimit';
 
 const PLAN_PRICES: Record<string, { monthly: number, yearly: number }> = {
   starter: { monthly: 15, yearly: 144 },
@@ -22,11 +24,33 @@ const CRYPTO_CONFIG: Record<string, { address: string, rate: number, network: st
 
 export async function POST(request: Request) {
   try {
+    const authUser = await verifyRequestAuth(request);
+    if (!authUser) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const ip = getClientIp(request);
+    const rl = checkRateLimit(`verify-crypto:${authUser.uid}:${ip}`, 10, 5 * 60 * 1000);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: "Too many verification attempts. Please wait a few minutes." },
+        { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds) } }
+      );
+    }
+
     const body = await request.json();
-    const { uid, txid, tier, cryptoId, billingCycle } = body;
+    const { uid, txid, tier, cryptoId, billingCycle } = body || {};
 
     if (!uid || !txid || !tier || !cryptoId || !billingCycle) {
       return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
+    }
+
+    if (typeof uid !== "string" || typeof txid !== "string" || (authUser.uid !== uid && !authUser.isAdmin)) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+
+    if (billingCycle !== "monthly" && billingCycle !== "yearly") {
+      return NextResponse.json({ error: "Invalid billing cycle" }, { status: 400 });
     }
 
     // Clean the txid in case the user pasted a full explorer URL (e.g., https://bscscan.com/tx/0x...)
@@ -36,11 +60,6 @@ export async function POST(request: Request) {
     } else if (cleanTxid.includes('/transaction/')) {
       cleanTxid = cleanTxid.split('/transaction/')[1].split('/')[0].split('?')[0];
     }
-    
-    // Ensure it starts with 0x for BSC, or is just the raw string
-    if (cryptoId.startsWith('bsc_') && !cleanTxid.startsWith('0x')) {
-       // if it doesn't start with 0x and is supposed to be BSC, it might be invalid, but we'll let the RPC handle it
-    }
 
     const plan = PLAN_PRICES[tier];
     const crypto = CRYPTO_CONFIG[cryptoId];
@@ -49,14 +68,23 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Invalid plan or cryptocurrency selected" }, { status: 400 });
     }
 
+    if (crypto.network === "TRC20" && !/^[a-fA-F0-9]{64}$/.test(cleanTxid)) {
+      return NextResponse.json({ error: "Invalid TRON transaction hash format." }, { status: 400 });
+    }
+    if (crypto.network === "BEP20" && !/^0x[a-fA-F0-9]{64}$/.test(cleanTxid)) {
+      return NextResponse.json({ error: "Invalid BSC transaction hash format." }, { status: 400 });
+    }
+
     const expectedUsd = billingCycle === "yearly" ? plan.yearly : plan.monthly;
     const expectedCrypto = expectedUsd * crypto.rate;
 
-    // Security Check 1: Ensure this TxID hasn't been used before
-    const txRef = doc(db, 'processed_txids', cleanTxid);
-    const txSnap = await getDoc(txRef);
-    
-    if (txSnap.exists()) {
+    // Security Check 1: Ensure this TxID hasn't been used before (idempotency)
+    const adminDb = getAdminFirestore();
+    const txSnapExists = adminDb
+      ? (await adminDb.collection('processed_txids').doc(cleanTxid).get()).exists
+      : (await getDoc(doc(db, 'processed_txids', cleanTxid))).exists();
+
+    if (txSnapExists) {
       return NextResponse.json({ error: "This Transaction Hash has already been used to claim a subscription." }, { status: 400 });
     }
 
@@ -212,34 +240,60 @@ export async function POST(request: Request) {
     }
 
     // All Checks Passed! Update the User's Subscription in Firestore
-    const userRef = doc(db, "users", uid);
-    
-    // Fetch user details to save with the transaction (for Admin Panel visibility)
-    const userSnap = await getDoc(userRef);
-    const userData = userSnap.data();
-    const userEmail = userData?.email || "Unknown Email";
-    const userName = userData?.name || "Unknown User";
+    if (adminDb) {
+      const userRef = adminDb.collection("users").doc(uid);
+      const userSnap = await userRef.get();
+      const userData = userSnap.data();
+      const userEmail = userData?.email || "Unknown Email";
+      const userName = userData?.name || "Unknown User";
 
-    await updateDoc(userRef, {
-      subscription_tier: tier,
-      subscription_status: "active",
-      subscription_billing: billingCycle,
-      last_payment_txid: cleanTxid,
-      last_payment_date: new Date().toISOString()
-    });
+      await userRef.update({
+        subscription_tier: tier,
+        subscription_status: "active",
+        subscription_billing: billingCycle,
+        last_payment_txid: cleanTxid,
+        last_payment_date: new Date().toISOString()
+      });
 
-    // Mark the TxID as used so it cannot be claimed again, and save all data for Admin Panel
-    await setDoc(txRef, {
-      ...txDetailsForAdmin,
-      uid: uid,
-      userEmail: userEmail,
-      userName: userName,
-      tier: tier,
-      cryptoId: cryptoId,
-      expectedUsd: expectedUsd,
-      amountUsd: expectedUsd,
-      processedAt: new Date().toISOString()
-    });
+      await adminDb.collection('processed_txids').doc(cleanTxid).set({
+        ...txDetailsForAdmin,
+        uid: uid,
+        userEmail: userEmail,
+        userName: userName,
+        tier: tier,
+        cryptoId: cryptoId,
+        expectedUsd: expectedUsd,
+        amountUsd: expectedUsd,
+        processedAt: new Date().toISOString()
+      });
+    } else {
+      const userRef = doc(db, "users", uid);
+      const txRef = doc(db, 'processed_txids', cleanTxid);
+      const userSnap = await getDoc(userRef);
+      const userData = userSnap.data();
+      const userEmail = userData?.email || "Unknown Email";
+      const userName = userData?.name || "Unknown User";
+
+      await updateDoc(userRef, {
+        subscription_tier: tier,
+        subscription_status: "active",
+        subscription_billing: billingCycle,
+        last_payment_txid: cleanTxid,
+        last_payment_date: new Date().toISOString()
+      });
+
+      await setDoc(txRef, {
+        ...txDetailsForAdmin,
+        uid: uid,
+        userEmail: userEmail,
+        userName: userName,
+        tier: tier,
+        cryptoId: cryptoId,
+        expectedUsd: expectedUsd,
+        amountUsd: expectedUsd,
+        processedAt: new Date().toISOString()
+      });
+    }
 
     return NextResponse.json({ success: true, message: "Payment verified successfully!" });
 

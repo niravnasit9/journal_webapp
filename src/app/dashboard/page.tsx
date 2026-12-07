@@ -178,8 +178,18 @@ export default function UserDashboardCommandCenter() {
 
   if (loading) {
     return (
-      <div className="p-8 flex items-center justify-center min-h-[50vh]">
-        <LoadingSpinner className="w-10 h-10" />
+      <div className="space-y-5 max-w-7xl mx-auto animate-pulse">
+        <div className="h-12 rounded-xl bg-surface border border-default" />
+        <div className="h-14 rounded-xl bg-surface border border-default" />
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+          {[1, 2, 3, 4].map((i) => (
+            <div key={i} className="h-24 rounded-2xl bg-surface border border-default" />
+          ))}
+        </div>
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+          <div className="lg:col-span-2 h-80 rounded-2xl bg-surface border border-default" />
+          <div className="h-80 rounded-2xl bg-surface border border-default" />
+        </div>
       </div>
     );
   }
@@ -352,17 +362,18 @@ export default function UserDashboardCommandCenter() {
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm whitespace-nowrap">
               <thead>
-                <tr className="bg-surface text-secondary text-[11px] font-bold uppercase tracking-wider border-b border-subtle">
+                <tr className="bg-elevated text-secondary text-[11px] font-bold uppercase tracking-wider border-b border-subtle">
                   <th className="px-5 py-3">Symbol</th>
-                  <th className="px-5 py-3">Type</th>
-                  <th className="px-5 py-3">Close Time</th>
-                  <th className="px-5 py-3 text-right">Net P&amp;L</th>
+                  <th className="px-4 py-3">Side</th>
+                  <th className="px-4 py-3">Close Time</th>
+                  <th className="px-4 py-3 text-right">Net P&amp;L</th>
+                  <th className="px-4 py-3 text-right">Replay</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-subtle">
                 {recentTrades.length === 0 ? (
                   <tr>
-                    <td colSpan={4} className="px-5 py-12 text-center">
+                    <td colSpan={5} className="px-5 py-12 text-center">
                       <p className="text-sm font-semibold text-primary mb-1">
                         No trades recorded yet
                       </p>
@@ -380,18 +391,32 @@ export default function UserDashboardCommandCenter() {
                   recentTrades.slice(0, 6).map((trade: TradeDoc) => {
                     const net = getNetPnL(trade, isDomestic);
                     return (
-                      <tr key={trade.id} className="hover:bg-elevated/40 transition-colors">
-                        <td className="px-5 py-3 font-bold text-primary">{trade.symbol}</td>
+                      <tr key={trade.id} className="hover:bg-elevated/60 transition-colors">
                         <td className="px-5 py-3">
-                          <Badge variant={trade.direction === "BUY" ? "info" : "warning"} size="sm">
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-bold text-primary">{trade.symbol}</span>
+                            {trade.breakeven_c2c?.moved && (
+                              <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                                C2C
+                              </span>
+                            )}
+                          </div>
+                        </td>
+                        <td className="px-4 py-3">
+                          <Badge variant={trade.direction === "BUY" ? "info" : "danger"} size="sm">
                             {trade.direction}
                           </Badge>
                         </td>
-                        <td className="px-5 py-3 text-secondary text-xs font-mono">
-                          {new Date(trade.close_time).toLocaleString()}
+                        <td className="px-4 py-3 text-secondary text-xs font-mono tabular-nums">
+                          {new Date(trade.close_time).toLocaleString("en-IN", {
+                            month: "short",
+                            day: "2-digit",
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })}
                         </td>
                         <td
-                          className={`px-5 py-3 text-right font-mono font-bold ${
+                          className={`px-4 py-3 text-right font-mono tabular-nums font-bold ${
                             net >= 0
                               ? "text-emerald-600 dark:text-emerald-400"
                               : "text-rose-600 dark:text-rose-400"
@@ -399,6 +424,15 @@ export default function UserDashboardCommandCenter() {
                         >
                           {net >= 0 ? "+" : "-"}
                           {formatMoney(net, currencySymbol)}
+                        </td>
+                        <td className="px-4 py-3 text-right">
+                          <Link
+                            href={`/trade/${trade.id}`}
+                            className="w-7 h-7 rounded-lg bg-base border border-subtle hover:border-blue-500/40 text-secondary hover:text-blue-600 dark:hover:text-blue-400 inline-flex items-center justify-center transition-colors"
+                            title="Replay trade"
+                          >
+                            <i className="las la-play-circle text-sm" />
+                          </Link>
                         </td>
                       </tr>
                     );

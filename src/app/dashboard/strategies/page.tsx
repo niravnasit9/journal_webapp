@@ -150,9 +150,13 @@ export default function StrategiesPage() {
       reader.onloadend = async () => {
         try {
           const base64data = reader.result;
+          const idToken = user ? await user.getIdToken() : "";
           const response = await fetch("/api/upload", {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: {
+              "Content-Type": "application/json",
+              ...(idToken ? { Authorization: `Bearer ${idToken}` } : {}),
+            },
             body: JSON.stringify({ image: base64data }),
           });
           const data = await response.json();

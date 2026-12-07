@@ -48,11 +48,11 @@
   /* LIGHT MODE */
   --bg-base: #f8fafc;
   --bg-surface: #ffffff;
-  --bg-elevated: #ffffff;
+  --bg-elevated: #f1f5f9;
 
   --text-primary: #0f172a;
   --text-secondary: #475569;
-  --text-muted: #94a3b8;
+  --text-muted: #64748b;
   --text-inverse: #ffffff;
 
   --border-subtle: #f1f5f9;
@@ -83,14 +83,14 @@
 }
 
 .dark {
-  /* TRUE DARK THEME */
-  --bg-base: #09090b; /* zinc-950 */
-  --bg-surface: #111113; 
-  --bg-elevated: #1a1a1c;
+  /* DEEP SLATE / CHARCOAL TERMINAL THEME */
+  --bg-base: #0b0f17;
+  --bg-surface: #111827;
+  --bg-elevated: #1a2332;
 
   --text-primary: #f8fafc;
   --text-secondary: #94a3b8;
-  --text-muted: #475569;
+  --text-muted: #64748b;
   --text-inverse: #0f172a;
 
   --border-subtle: rgba(255, 255, 255, 0.05);
@@ -137,6 +137,11 @@ body {
 /* Base transitions for all interactive elements */
 a, button, input, select, textarea {
   transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Enforce tabular-nums across numeric displays and tables */
+.font-mono, .tabular-nums, table, th, td {
+  font-variant-numeric: tabular-nums;
 }
 
 /* Custom Premium Scrollbar */

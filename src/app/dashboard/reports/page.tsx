@@ -143,7 +143,12 @@ export default function ReportsPage() {
   };
 
   if (loading) {
-    return <div className="p-8 flex items-center justify-center min-h-[50vh]"><LoadingSpinner className="w-10 h-10" /></div>;
+    return (
+      <div className="space-y-5 max-w-7xl mx-auto animate-pulse">
+        <div className="h-14 w-80 rounded-xl bg-surface border border-default" />
+        <div className="h-96 rounded-2xl bg-surface border border-default" />
+      </div>
+    );
   }
 
   const totalTrades = filteredTrades.length;

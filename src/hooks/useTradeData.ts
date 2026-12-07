@@ -1,12 +1,14 @@
-import { useEffect, useCallback } from 'react';
+import { useEffect, useCallback, useMemo } from 'react';
 import { useTradeStore } from '@/store/useTradeStore';
 import { tradeService } from '@/services/tradeService';
 
 export const useTradeData = (accountIds: string[]) => {
   const { trades, loading, error, setTrades, setLoading, setError } = useTradeStore();
+  const accountIdsKey = useMemo(() => accountIds.join(','), [accountIds]);
 
   const fetchTrades = useCallback(async () => {
-    if (!accountIds || accountIds.length === 0) {
+    const ids = accountIdsKey ? accountIdsKey.split(',').filter(Boolean) : [];
+    if (ids.length === 0) {
       setTrades([]);
       return;
     }
@@ -14,14 +16,14 @@ export const useTradeData = (accountIds: string[]) => {
     try {
       setLoading(true);
       setError(null);
-      const fetchedTrades = await tradeService.fetchTradesForAccounts(accountIds);
+      const fetchedTrades = await tradeService.fetchTradesForAccounts(ids);
       setTrades(fetchedTrades);
     } catch (err: any) {
       setError(err.message || "Failed to fetch trades");
     } finally {
       setLoading(false);
     }
-  }, [accountIds, setTrades, setLoading, setError]);
+  }, [accountIdsKey, setTrades, setLoading, setError]);
 
   useEffect(() => {
     fetchTrades();

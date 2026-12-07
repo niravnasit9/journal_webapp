@@ -2,7 +2,7 @@ import React from "react";
 
 export function Card({ className = "", children, ...props }: React.HTMLAttributes<HTMLDivElement>) {
   return (
-    <div className={`bg-surface border border-default rounded-xl overflow-hidden ${className}`} {...props}>
+    <div className={`bg-surface border border-default rounded-2xl shadow-sm overflow-hidden ${className}`} {...props}>
       {children}
     </div>
   );
