@@ -466,6 +466,20 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               </Button>
             )}
             {(!isDrawerCollapsed || isMobileMenuOpen) && <ThemeToggle />}
+            <button
+              type="button"
+              title="Install App on Device"
+              onClick={() => {
+                setIsMobileMenuOpen(false);
+                window.dispatchEvent(new Event("open-pwa-install"));
+              }}
+              className={`w-full flex items-center gap-2 rounded-lg bg-blue-600/10 hover:bg-blue-600/20 border border-blue-500/25 text-blue-600 dark:text-blue-400 text-xs font-semibold py-2 transition-colors cursor-pointer ${
+                isDrawerCollapsed ? "md:justify-center px-2" : "px-3"
+              }`}
+            >
+              <i className="las la-mobile-alt text-base" />
+              <span className={isDrawerCollapsed ? "md:hidden" : ""}>Install App</span>
+            </button>
             <Button 
               variant="danger" 
               size="sm"
@@ -501,6 +515,15 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             <Logo />
           </Link>
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => window.dispatchEvent(new Event("open-pwa-install"))}
+              title="Install App"
+              aria-label="Install App"
+              className="w-9 h-9 flex items-center justify-center rounded-xl bg-blue-600/10 border border-blue-500/25 text-blue-600 dark:text-blue-400 hover:bg-blue-600/20 transition-colors cursor-pointer"
+            >
+              <i className="las la-download text-base" />
+            </button>
             <button
               type="button"
               onClick={() => window.dispatchEvent(new Event("open-command-palette"))}
