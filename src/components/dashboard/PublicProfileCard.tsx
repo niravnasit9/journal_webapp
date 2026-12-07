@@ -22,6 +22,8 @@ export default function PublicProfileCard({
 }: PublicProfileCardProps) {
   const [isPublic, setIsPublic] = useState(false);
   const [bio, setBio] = useState("");
+  const [showTopStrategy, setShowTopStrategy] = useState(true);
+  const [showSymbols, setShowSymbols] = useState(true);
   const [lastUpdated, setLastUpdated] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [publishing, setPublishing] = useState(false);
@@ -35,6 +37,8 @@ export default function PublicProfileCard({
           const d = snap.data();
           setIsPublic(Boolean(d.is_public));
           setBio(d.bio || "");
+          setShowTopStrategy(d.top_strategy !== null);
+          setShowSymbols(Array.isArray(d.top_symbols) ? d.top_symbols.length > 0 : true);
           setLastUpdated(d.updated_at || null);
         }
       } catch {
@@ -190,8 +194,8 @@ export default function PublicProfileCard({
           return_pct: Number(returnPct.toFixed(2)),
           max_drawdown_pct: Number(maxDrawdownPct.toFixed(2)),
           equity_curve_pct: sampledCurve,
-          top_strategy: topStrategy,
-          top_symbols: topSymbols,
+          top_strategy: showTopStrategy ? topStrategy : null,
+          top_symbols: showSymbols ? topSymbols : [],
           updated_at: now,
         },
         { merge: true }
@@ -258,6 +262,27 @@ export default function PublicProfileCard({
             placeholder="e.g. Intraday XAUUSD & Nifty Options · Rule-based SMC trader"
             className="w-full bg-base border border-default rounded-xl px-3.5 py-2.5 text-sm text-primary placeholder:text-muted focus:outline-none focus:border-blue-500"
           />
+        </div>
+
+        <div className="flex flex-wrap gap-4 text-xs font-semibold text-secondary">
+          <label className="inline-flex items-center gap-2 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={showTopStrategy}
+              onChange={(e) => setShowTopStrategy(e.target.checked)}
+              className="rounded border-default text-blue-600 focus:ring-blue-500"
+            />
+            Show Top Strategy
+          </label>
+          <label className="inline-flex items-center gap-2 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={showSymbols}
+              onChange={(e) => setShowSymbols(e.target.checked)}
+              className="rounded border-default text-blue-600 focus:ring-blue-500"
+            />
+            Show Traded Symbols
+          </label>
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3">

@@ -6,6 +6,8 @@ import { db } from "@/lib/firebase/config";
 import { TradeDoc } from "@/lib/firebase/schema";
 import { Button } from "@/components/ui/Button";
 import LoadingSpinner from "@/components/ui/LoadingSpinner";
+import { classifyIstSession } from "@/config/sessions";
+import { MISTAKE_REGISTRY } from "@/config/mistakes";
 import toast from "react-hot-toast";
 import {
   startOfWeek,
@@ -173,20 +175,8 @@ export default function WeeklyScorecard({
       const ds = dayStats.get(dayKey) || { count: 0, pnl: 0 };
       dayStats.set(dayKey, { count: ds.count + 1, pnl: ds.pnl + pnl });
 
-      // IST Session bucket
-      const utcMins = dt.getUTCHours() * 60 + dt.getUTCMinutes();
-      const istMins = (utcMins + 330) % 1440;
-      let sess = "Off-Peak";
-      if (isDomestic) {
-        if (istMins >= 555 && istMins < 690) sess = "Morning (09:15–11:30)";
-        else if (istMins >= 690 && istMins < 840) sess = "Midday (11:30–14:00)";
-        else if (istMins >= 840 && istMins <= 930) sess = "Closing (14:00–15:30)";
-      } else {
-        if (istMins >= 330 && istMins < 810) sess = "Asian (05:30–13:30)";
-        else if (istMins >= 810 && istMins < 1110) sess = "London (13:30–18:30)";
-        else if (istMins >= 1110 && istMins < 1350) sess = "NY Overlap (18:30–22:30)";
-        else sess = "Late NY (22:30–05:30)";
-      }
+      // IST Session bucket via centralized sessions registry
+      const sess = classifyIstSession(t.close_time, isDomestic);
       const ss = sessionStats.get(sess) || { count: 0, pnl: 0 };
       sessionStats.set(sess, { count: ss.count + 1, pnl: ss.pnl + pnl });
     });
@@ -324,6 +314,26 @@ export default function WeeklyScorecard({
       });
     }
 
+    // 8. Dollar Risk Cap Breach
+    let capBreachCount = 0;
+    let capBreachPnl = 0;
+    sortedTrades.forEach((t) => {
+      const cap = Number(t.risk_cap_amount || 0);
+      const p = getNet(t);
+      if (cap > 0 && p < -cap) {
+        capBreachCount++;
+        capBreachPnl += p + cap;
+      }
+    });
+    if (capBreachCount > 0) {
+      detectedMistakes.push({
+        title: MISTAKE_REGISTRY.RISK_CAP_BREACH.title,
+        detail: `${capBreachCount} trade${capBreachCount > 1 ? "s" : ""} exceeded your fixed risk cap`,
+        impact: capBreachPnl,
+        severity: "high",
+      });
+    }
+
     // Sort detected mistakes by largest negative impact first
     detectedMistakes.sort((a, b) => a.impact - b.impact);
 
@@ -331,6 +341,13 @@ export default function WeeklyScorecard({
     const winRate = total > 0 ? (wins / total) * 100 : 0;
     const pf = grossLoss > 0 ? grossWin / grossLoss : grossWin > 0 ? Infinity : 0;
     const reviewPct = total > 0 ? (reviewedCount / total) * 100 : 0;
+    const disciplineScore =
+      total === 0
+        ? 100
+        : Math.max(
+            0,
+            Math.min(100, Math.round(70 + reviewPct * 0.3 - detectedMistakes.length * 10))
+          );
 
     let bestSession: { name: string; pnl: number } | null = null;
     for (const [name, ss] of Array.from(sessionStats.entries())) {
@@ -373,6 +390,7 @@ export default function WeeklyScorecard({
       topMistake,
       topEmotion,
       detectedMistakes,
+      disciplineScore,
     };
   }, [trades, weekStart, weekEnd, isDomestic]);
 
@@ -580,11 +598,16 @@ export default function WeeklyScorecard({
         </div>
 
         <div className="rounded-2xl bg-surface border border-default border-t-2 border-t-amber-500 p-5">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-muted block">
-            Journal Discipline
-          </span>
-          <p className="text-xl sm:text-2xl font-mono font-extrabold text-primary mt-1.5">
-            {summary.reviewPct.toFixed(0)}%
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-muted block">
+              Discipline Score
+            </span>
+            <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-base border border-default text-primary tabular-nums">
+              {summary.reviewPct.toFixed(0)}% reviewed
+            </span>
+          </div>
+          <p className="text-xl sm:text-2xl font-mono tabular-nums font-extrabold text-primary mt-1.5">
+            {summary.disciplineScore} / 100
           </p>
           <p className="text-xs text-secondary mt-1">
             Top Emotion: <strong className="text-primary">{summary.topEmotion}</strong>

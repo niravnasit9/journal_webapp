@@ -185,6 +185,15 @@ export default function ReportsPage() {
             CSV Export
           </button>
         </div>
+        <button
+          type="button"
+          onClick={() => window.print()}
+          className="print:hidden px-3 h-9 rounded-xl bg-surface border border-default text-xs font-semibold text-secondary hover:text-primary inline-flex items-center gap-1.5 cursor-pointer"
+          title="Print or Save as PDF"
+        >
+          <i className="las la-print text-base" />
+          <span>Print / PDF</span>
+        </button>
       </div>
 
       {viewMode === "scorecard" ? (
