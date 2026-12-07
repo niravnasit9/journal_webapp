@@ -67,6 +67,36 @@ export interface RawExecutionDoc {
   stamp_duty: number;
 }
 
+export type LiquiditySweepType =
+  | "NONE"
+  | "DAILY_HIGH_SWEEP"
+  | "DAILY_LOW_SWEEP"
+  | "SESSION_SWEEP"
+  | "RANGE_FALSE_BREAKOUT"
+  | "REJECTION_TRAP";
+
+export type FibZone =
+  | "NONE"
+  | "0.382-0.5"
+  | "0.618_GOLDEN"
+  | "0.705-0.786_OTE"
+  | "CUSTOM";
+
+export type TimeframeConfirmation =
+  | "NONE"
+  | "5M_CLOSE_1M_PULLBACK"
+  | "15M_CLOSE_5M_ENTRY"
+  | "1H_STRUCTURE";
+
+export type TrancheRole = "INITIAL" | "PULLBACK_1M" | "ADD_ON";
+
+export interface BreakevenState {
+  moved: boolean;
+  moved_at?: string;
+  moved_price?: number;
+  timing?: "BEFORE_SWEEP" | "AFTER_SWEEP" | "AT_1R" | "AT_TARGET";
+}
+
 export interface CombinedTradeEntry {
   id: string;
   open_time: string;
@@ -78,6 +108,8 @@ export interface CombinedTradeEntry {
   net_pnl?: number;
   commission?: number;
   notes?: string;
+  role?: TrancheRole;
+  r_multiple?: number;
 }
 
 export interface TradeDoc {
@@ -127,6 +159,17 @@ export interface TradeDoc {
   indicator_name?: string | null;
   used_indicator?: boolean;
   combined_entries?: CombinedTradeEntry[];
+  sweep_type?: LiquiditySweepType;
+  fib_zone?: FibZone;
+  fib_custom_level?: string;
+  tf_confirmation?: TimeframeConfirmation;
+  risk_cap_amount?: number;
+  target_r_multiple?: number;
+  actual_r_multiple?: number;
+  breakeven_c2c?: BreakevenState;
+  hide_monetary_amounts?: boolean;
+  hide_account_identity?: boolean;
+  hide_lot_size?: boolean;
   notes: string;
   screenshot_url: string;
   entry_chart_url?: string;
