@@ -11,6 +11,8 @@ import ThemeToggle from "@/components/ThemeToggle";
 import Logo from "@/components/ui/Logo";
 import { formatTradeDate, getTradeDuration } from "@/lib/dateUtils";
 import InteractiveTradeReplay from "@/components/trade/InteractiveTradeReplay";
+import { PrivacyGuardWrapper } from "@/components/shared/PrivacyGuardWrapper";
+import { FIB_ZONE_OPTIONS, LIQUIDITY_SWEEP_OPTIONS } from "@/config/strategies";
 import toast from "react-hot-toast";
 
 export default function PublicTradePage() {
@@ -176,6 +178,21 @@ export default function PublicTradePage() {
                       Grade {trade.setup_grade}
                     </span>
                   )}
+                  {trade.sweep_type && trade.sweep_type !== "NONE" && (
+                    <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20">
+                      {LIQUIDITY_SWEEP_OPTIONS.find((o) => o.value === trade.sweep_type)?.shortLabel || trade.sweep_type}
+                    </span>
+                  )}
+                  {trade.fib_zone && trade.fib_zone !== "NONE" && (
+                    <span className="text-[11px] font-mono font-semibold px-2.5 py-0.5 rounded-full bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 border border-cyan-500/20">
+                      {FIB_ZONE_OPTIONS.find((o) => o.value === trade.fib_zone)?.label || trade.fib_zone}
+                    </span>
+                  )}
+                  {trade.breakeven_c2c?.moved && (
+                    <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
+                      C2C Breakeven
+                    </span>
+                  )}
                 </div>
 
                 <h1 className="text-2xl sm:text-3xl font-extrabold text-primary tracking-tight">
@@ -195,18 +212,28 @@ export default function PublicTradePage() {
                   Net Realized P&amp;L
                 </span>
                 <span
-                  className={`text-2xl sm:text-3xl font-mono font-extrabold mt-0.5 block ${
+                  className={`text-2xl sm:text-3xl font-mono tabular-nums font-extrabold mt-0.5 block ${
                     isWin
                       ? "text-emerald-600 dark:text-emerald-400"
                       : "text-rose-600 dark:text-rose-400"
                   }`}
                 >
-                  {isWin ? "+" : "-"}
-                  {formatAmt(netPnl)}
+                  <PrivacyGuardWrapper
+                    hideAmounts={Boolean(trade.hide_monetary_amounts)}
+                    maskedPlaceholder={`${priceMovePct >= 0 ? "+" : ""}${priceMovePct.toFixed(2)}%`}
+                  >
+                    {isWin ? "+" : "-"}
+                    {formatAmt(netPnl)}
+                  </PrivacyGuardWrapper>
                 </span>
-                <span className="text-[11px] font-mono text-muted mt-1 block">
-                  Gross {grossPnl >= 0 ? "+" : "-"}
-                  {formatAmt(grossPnl)} − Fees {formatAmt(fees)}
+                <span className="text-[11px] font-mono tabular-nums text-muted mt-1 block">
+                  <PrivacyGuardWrapper
+                    hideAmounts={Boolean(trade.hide_monetary_amounts)}
+                    maskedPlaceholder="Monetary amounts hidden"
+                  >
+                    Gross {grossPnl >= 0 ? "+" : "-"}
+                    {formatAmt(grossPnl)} − Fees {formatAmt(fees)}
+                  </PrivacyGuardWrapper>
                 </span>
               </div>
             </div>

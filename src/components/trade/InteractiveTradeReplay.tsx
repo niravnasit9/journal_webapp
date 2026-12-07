@@ -3,6 +3,7 @@
 import { useState, useEffect, useMemo } from "react";
 import { TradeDoc } from "@/lib/firebase/schema";
 import { getLocalJsDate, formatTradeDate } from "@/lib/dateUtils";
+import { PrivacyGuardWrapper } from "@/components/shared/PrivacyGuardWrapper";
 
 interface Candle {
   time: number; // unix seconds (IST-shifted from /api/candles, or UTC sec)
@@ -120,7 +121,7 @@ export default function InteractiveTradeReplay({
 
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
-  const [speed, setSpeed] = useState<1 | 2 | 4>(1);
+  const [speed, setSpeed] = useState<0.5 | 1 | 2 | 5>(1);
 
   const priceDecimals = isDomestic ? 2 : 5;
 
@@ -180,13 +181,42 @@ export default function InteractiveTradeReplay({
       return;
     }
 
-    const delay = speed === 4 ? 140 : speed === 2 ? 280 : 520;
+    const delay =
+      speed === 5 ? 100 : speed === 2 ? 260 : speed === 0.5 ? 900 : 500;
     const timer = setTimeout(() => {
       setCurrentIndex((prev) => Math.min(candles.length - 1, prev + 1));
     }, delay);
 
     return () => clearTimeout(timer);
   }, [isPlaying, currentIndex, candles.length, speed]);
+
+  // Keyboard shortcuts: Space (play/pause), ArrowLeft / ArrowRight (step bar)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if (e.code === "Space") {
+        e.preventDefault();
+        setIsPlaying((prev) => {
+          if (!prev && currentIndex >= candles.length - 1) {
+            setCurrentIndex(0);
+            return true;
+          }
+          return !prev;
+        });
+      } else if (e.code === "ArrowLeft") {
+        e.preventDefault();
+        setIsPlaying(false);
+        setCurrentIndex((p) => Math.max(0, p - 1));
+      } else if (e.code === "ArrowRight") {
+        e.preventDefault();
+        setIsPlaying(false);
+        setCurrentIndex((p) => Math.min(Math.max(0, candles.length - 1), p + 1));
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [candles.length, currentIndex]);
 
   // Map entry, exit, and pyramided entries onto bar indices
   const markers = useMemo(() => {
@@ -373,18 +403,20 @@ export default function InteractiveTradeReplay({
               {currentIndex >= markers.exitIdx ? "Final P&L" : "Floating P&L"}
             </span>
             <span
-              className={`font-extrabold ${
+              className={`font-extrabold tabular-nums ${
                 livePnlEstimate >= 0
                   ? "text-emerald-600 dark:text-emerald-400"
                   : "text-rose-600 dark:text-rose-400"
               }`}
             >
-              {livePnlEstimate >= 0 ? "+" : "-"}
-              {currencySymbol}
-              {Math.abs(livePnlEstimate).toLocaleString("en-IN", {
-                minimumFractionDigits: 2,
-                maximumFractionDigits: 2,
-              })}
+              <PrivacyGuardWrapper hideAmounts={Boolean(trade.hide_monetary_amounts)} maskedPlaceholder="Hidden (Privacy)">
+                {livePnlEstimate >= 0 ? "+" : "-"}
+                {currencySymbol}
+                {Math.abs(livePnlEstimate).toLocaleString("en-IN", {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                })}
+              </PrivacyGuardWrapper>
             </span>
           </div>
         </div>
@@ -401,6 +433,34 @@ export default function InteractiveTradeReplay({
             viewBox={`0 0 ${chartGeom.w} ${chartGeom.h}`}
             className="w-full h-[210px] sm:h-[260px] select-none"
           >
+            {/* Stop-Loss Dashed Line */}
+            {trade.stop_loss_price && trade.stop_loss_price > 0 && (
+              <line
+                x1={chartGeom.padX}
+                y1={chartGeom.yOf(trade.stop_loss_price)}
+                x2={chartGeom.w - chartGeom.padX}
+                y2={chartGeom.yOf(trade.stop_loss_price)}
+                stroke="#f43f5e"
+                strokeWidth={1}
+                strokeDasharray="3 3"
+                opacity={0.75}
+              />
+            )}
+
+            {/* Breakeven (C2C) Shift Line */}
+            {trade.breakeven_c2c?.moved && (
+              <line
+                x1={chartGeom.padX}
+                y1={chartGeom.yOf(trade.breakeven_c2c.moved_price || trade.open_price)}
+                x2={chartGeom.w - chartGeom.padX}
+                y2={chartGeom.yOf(trade.breakeven_c2c.moved_price || trade.open_price)}
+                stroke="#f59e0b"
+                strokeWidth={1.25}
+                strokeDasharray="5 3"
+                opacity={0.85}
+              />
+            )}
+
             {/* Entry Price Dashed Line */}
             {trade.open_price > 0 && (
               <line
@@ -601,7 +661,7 @@ export default function InteractiveTradeReplay({
           </div>
 
           <div className="inline-flex bg-base p-1 rounded-xl border border-default">
-            {([1, 2, 4] as const).map((sp) => (
+            {([0.5, 1, 2, 5] as const).map((sp) => (
               <button
                 key={sp}
                 type="button"
