@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <linearGradient id="ppBg" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2563eb" />
+      <stop offset="100%" stop-color="#1e3a8a" />
+    </linearGradient>
+    <linearGradient id="ppBarAccent" x1="0" y1="120" x2="0" y2="392" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#34d399" />
+      <stop offset="100%" stop-color="#10b981" />
+    </linearGradient>
+  </defs>
+
+  <!-- Squircle Background -->
+  <rect width="512" height="512" rx="116" fill="url(#ppBg)" />
+  <rect x="12" y="12" width="488" height="488" rx="106" stroke="#ffffff" stroke-opacity="0.18" stroke-width="4" />
+
+  <!-- Subtle Horizontal Baseline -->
+  <line x1="104" y1="392" x2="408" y2="392" stroke="#ffffff" stroke-opacity="0.25" stroke-width="10" stroke-linecap="round" />
+
+  <!-- Three Ascending Institutional Bars -->
+  <rect x="120" y="268" width="64" height="104" rx="18" fill="#ffffff" fill-opacity="0.88" />
+  <rect x="224" y="204" width="64" height="168" rx="18" fill="#ffffff" />
+  <rect x="328" y="132" width="64" height="240" rx="18" fill="url(#ppBarAccent)" />
+
+  <!-- Crisp Pulse Line Overlay -->
+  <path
+    d="M116 218L178 218L212 168L252 254L290 192L322 192"
+    stroke="#ffffff"
+    stroke-opacity="0.92"
+    stroke-width="16"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+</svg>

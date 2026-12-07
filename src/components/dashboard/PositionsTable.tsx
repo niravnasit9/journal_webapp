@@ -1,9 +1,12 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
 import { useUiStore } from "@/store/useUiStore";
-import { TradeDoc } from "@/lib/firebase/schema";
+import { StrategyDoc, TradeDoc } from "@/lib/firebase/schema";
+import { db } from "@/lib/firebase/config";
+import { collection, getDocs, query, where } from "firebase/firestore";
+import { DEMO_STRATEGIES } from "@/lib/adminDemoData";
 import { format } from "date-fns";
 import { DateRangePicker, DateRangePreset, DateRange } from "@/components/ui/DateRangePicker";
 import ShareTradeModal from "@/components/dashboard/ShareTradeModal";
@@ -19,17 +22,33 @@ interface PositionsTableProps {
   positions: TradeDoc[];
   onTradesCombined?: (updatedPrimary: TradeDoc, deletedIds: string[]) => void;
   onTradesUncombined?: (restoredTrades: TradeDoc[], originalCombinedId: string) => void;
+  onTradeUpdated?: (updatedTrade: TradeDoc) => void;
 }
 
 export default function PositionsTable({
   positions,
   onTradesCombined,
   onTradesUncombined,
+  onTradeUpdated,
 }: PositionsTableProps) {
-  const { role } = useAuth();
+  const { user, role } = useAuth();
   const { isDemoMode } = useDemo();
   const { activeWorkspace } = useUiStore();
   const isDomestic = activeWorkspace === "DOMESTIC";
+  const [strategies, setStrategies] = useState<StrategyDoc[]>([]);
+
+  useEffect(() => {
+    if (role === "admin") {
+      setStrategies(DEMO_STRATEGIES);
+      return;
+    }
+    if (!user?.uid) return;
+    getDocs(query(collection(db, "strategies"), where("owner_uid", "==", user.uid)))
+      .then((snap) => {
+        setStrategies(snap.docs.map((d) => ({ id: d.id, ...d.data() } as StrategyDoc)));
+      })
+      .catch(() => {});
+  }, [user?.uid, role]);
 
   const [datePreset, setDatePreset] = useState<DateRangePreset>("all");
   const [dateFrom, setDateFrom] = useState("");
@@ -521,17 +540,14 @@ export default function PositionsTable({
                             }`.trim()
                           : t.symbol || "Asset";
 
+                      const strategyObj = strategies.find((s) => s.id === t.strategy_id);
+                      const isCombined = Boolean(t.combined_entries && t.combined_entries.length > 1);
+
                       return (
                         <div
                           key={t.id}
-                          onClick={() => {
-                            if (t.combined_entries && t.combined_entries.length > 1) {
-                              setInspectedCombinedTrade(t);
-                            }
-                          }}
-                          className={`px-4 sm:px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-elevated/30 transition-colors ${
-                            t.combined_entries && t.combined_entries.length > 1 ? "cursor-pointer" : ""
-                          }`}
+                          onClick={() => setInspectedCombinedTrade(t)}
+                          className="px-4 sm:px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-elevated/50 transition-colors cursor-pointer"
                         >
                           <div className="flex items-start sm:items-center gap-3 min-w-0">
                             <input
@@ -556,6 +572,11 @@ export default function PositionsTable({
                                 <span className="font-bold text-sm text-primary truncate">
                                   {assetLabel}
                                 </span>
+                                {strategyObj && (
+                                  <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20">
+                                    {strategyObj.name}
+                                  </span>
+                                )}
                                 {t.combined_entries && t.combined_entries.length > 1 && (
                                   <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
                                     Combined ({t.combined_entries.length})
@@ -624,6 +645,17 @@ export default function PositionsTable({
                             </span>
 
                             <div className="flex items-center gap-1.5 shrink-0">
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setInspectedCombinedTrade(t);
+                                }}
+                                className="w-8 h-8 rounded-lg bg-base border border-subtle hover:border-blue-500/40 text-secondary hover:text-blue-600 dark:hover:text-blue-400 flex items-center justify-center transition-colors cursor-pointer"
+                                title={isCombined ? "Inspect tranches & telemetry" : "Inspect trade details"}
+                              >
+                                <i className={`las ${isCombined ? "la-layer-group" : "la-eye"} text-sm`} />
+                              </button>
                               <Link
                                 href={`/trade/${t.id}`}
                                 onClick={(e) => e.stopPropagation()}
@@ -666,7 +698,16 @@ export default function PositionsTable({
       <CombinedTradeModal
         trade={inspectedCombinedTrade}
         isDomestic={isDomestic}
+        strategies={strategies}
         onClose={() => setInspectedCombinedTrade(null)}
+        onShare={(t) => {
+          setInspectedCombinedTrade(null);
+          setShareTrade(t);
+        }}
+        onUpdated={(updatedTrade) => {
+          setInspectedCombinedTrade(updatedTrade);
+          onTradeUpdated?.(updatedTrade);
+        }}
         onUncombined={onTradesUncombined}
       />
     </div>

@@ -1,9 +1,10 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import { AuthProvider } from "@/lib/firebase/authContext";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { DemoProvider } from "@/lib/demoContext";
 import { MarketModeProvider } from "@/contexts/MarketModeContext";
+import PwaInstallPrompt from "@/components/shared/PwaInstallPrompt";
 import Script from "next/script";
 import { Toaster } from "react-hot-toast";
 import "./globals.css";
@@ -16,6 +17,20 @@ const inter = Inter({
 export const metadata: Metadata = {
   title: "ProfitPulse — Trading Journal",
   description: "Track, analyze and improve your trading with ProfitPulse",
+  manifest: "/manifest.webmanifest",
+  icons: {
+    icon: "/icon.svg",
+    apple: "/icon.svg",
+  },
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "ProfitPulse",
+  },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#2563eb",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -40,6 +55,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <AuthProvider>
             <DemoProvider>
               <MarketModeProvider>
+                <PwaInstallPrompt />
                 {children}
               </MarketModeProvider>
             </DemoProvider>
