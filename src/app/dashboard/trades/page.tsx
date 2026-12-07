@@ -21,6 +21,8 @@ import { formatTradeDate, getLocalJsDate, getTradeDuration } from "@/lib/dateUti
 import { useUiStore } from "@/store/useUiStore";
 import ShareTradeModal from "@/components/dashboard/ShareTradeModal";
 import CombinedTradeModal from "@/components/dashboard/CombinedTradeModal";
+import { WorkspaceBadge } from "@/components/shared/WorkspaceBadge";
+import { LIQUIDITY_SWEEP_OPTIONS } from "@/config/strategies";
 
 
 export default function TradesPage() {
@@ -38,6 +40,7 @@ export default function TradesPage() {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [combining, setCombining] = useState(false);
   const [dismissedClusters, setDismissedClusters] = useState<string[]>([]);
+  const [sweepFilter, setSweepFilter] = useState<string>("ALL");
   const { activeWorkspace, setWorkspace } = useUiStore();
   const isDomestic = activeWorkspace === "DOMESTIC";
   const currencySymbol = isDomestic ? "₹" : "$";
@@ -120,6 +123,11 @@ export default function TradesPage() {
     // 4. IPO filter
     if (isDomestic && !includeIpos) {
       if ((t as any).domestic_segment === "IPO") return false;
+    }
+
+    // 5. Liquidity Sweep filter
+    if (sweepFilter !== "ALL") {
+      if ((t.sweep_type || "NONE") !== sweepFilter) return false;
     }
     
     return matchesSearch && matchesAccount;
@@ -333,6 +341,19 @@ export default function TradesPage() {
               ]}
               value={selectedAccountId}
               onChange={(e) => setSelectedAccountId(e.target.value)}
+            />
+          </div>
+          <div className="w-full sm:w-44">
+            <Select
+              options={[
+                { value: "ALL", label: "All Sweep Types" },
+                ...LIQUIDITY_SWEEP_OPTIONS.map((o) => ({
+                  value: o.value,
+                  label: o.shortLabel,
+                })),
+              ]}
+              value={sweepFilter}
+              onChange={(e) => setSweepFilter(e.target.value)}
             />
           </div>
         </div>
@@ -716,6 +737,12 @@ export default function TradesPage() {
         trade={inspectedCombinedTrade}
         isDomestic={isDomestic}
         onClose={() => setInspectedCombinedTrade(null)}
+        onUpdated={(updatedTrade) => {
+          setTrades((prev) =>
+            prev.map((t) => (t.id === updatedTrade.id ? updatedTrade : t))
+          );
+          setInspectedCombinedTrade(updatedTrade);
+        }}
         onUncombined={(restoredTrades, originalCombinedId) => {
           setTrades((prev) => {
             const next = [...prev.filter((t) => t.id !== originalCombinedId), ...restoredTrades];

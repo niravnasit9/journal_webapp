@@ -1,13 +1,26 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Portal from "@/components/ui/Portal";
 import { Button } from "@/components/ui/Button";
-import { TradeDoc } from "@/lib/firebase/schema";
+import {
+  BreakevenState,
+  FibZone,
+  LiquiditySweepType,
+  TimeframeConfirmation,
+  TradeDoc,
+} from "@/lib/firebase/schema";
 import { formatTradeDate, getLocalJsDate } from "@/lib/dateUtils";
 import { useAuth } from "@/lib/firebase/authContext";
 import { useDemo } from "@/lib/demoContext";
 import { uncombineTradeGroup } from "@/lib/tradeCombine";
+import { db } from "@/lib/firebase/config";
+import { doc, setDoc } from "firebase/firestore";
+import {
+  FIB_ZONE_OPTIONS,
+  LIQUIDITY_SWEEP_OPTIONS,
+  TF_CONFIRMATION_OPTIONS,
+} from "@/config/strategies";
 import toast from "react-hot-toast";
 
 interface CombinedTradeModalProps {
@@ -15,6 +28,7 @@ interface CombinedTradeModalProps {
   isDomestic: boolean;
   onClose: () => void;
   onUncombined?: (restoredTrades: TradeDoc[], originalCombinedId: string) => void;
+  onUpdated?: (updatedTrade: TradeDoc) => void;
 }
 
 export default function CombinedTradeModal({
@@ -22,14 +36,57 @@ export default function CombinedTradeModal({
   isDomestic,
   onClose,
   onUncombined,
+  onUpdated,
 }: CombinedTradeModalProps) {
   const { role } = useAuth();
   const { isDemoMode } = useDemo();
   const [splitting, setSplitting] = useState(false);
+  const [savingMeta, setSavingMeta] = useState(false);
+
+  const [sweepType, setSweepType] = useState<LiquiditySweepType>("NONE");
+  const [fibZone, setFibZone] = useState<FibZone>("NONE");
+  const [tfConfirm, setTfConfirm] = useState<TimeframeConfirmation>("NONE");
+  const [c2cMoved, setC2cMoved] = useState(false);
+  const [c2cTiming, setC2cTiming] = useState<NonNullable<BreakevenState["timing"]>>("AT_1R");
+
+  useEffect(() => {
+    if (trade) {
+      setSweepType(trade.sweep_type || "NONE");
+      setFibZone(trade.fib_zone || "NONE");
+      setTfConfirm(trade.tf_confirmation || "NONE");
+      setC2cMoved(Boolean(trade.breakeven_c2c?.moved));
+      setC2cTiming(trade.breakeven_c2c?.timing || "AT_1R");
+    }
+  }, [trade]);
 
   if (!trade || !trade.combined_entries || trade.combined_entries.length === 0) {
     return null;
   }
+
+  const handleSaveTelemetry = async () => {
+    setSavingMeta(true);
+    const patch: Partial<TradeDoc> = {
+      sweep_type: sweepType,
+      fib_zone: fibZone,
+      tf_confirmation: tfConfirm,
+      breakeven_c2c: {
+        moved: c2cMoved,
+        timing: c2cMoved ? c2cTiming : undefined,
+        moved_price: c2cMoved ? trade.open_price : undefined,
+      },
+    };
+    try {
+      if (!(isDemoMode || role === "admin")) {
+        await setDoc(doc(db, "trades", trade.id), patch, { merge: true });
+      }
+      onUpdated?.({ ...trade, ...patch });
+      toast.success("Execution telemetry saved!");
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to save telemetry.");
+    } finally {
+      setSavingMeta(false);
+    }
+  };
 
   const handleUncombine = async () => {
     setSplitting(true);
@@ -150,8 +207,87 @@ export default function CombinedTradeModal({
             </div>
           </div>
 
-          {/* Individual Pyramided Entries */}
-          <div className="p-4 overflow-y-auto space-y-2.5">
+          {/* Individual Pyramided Entries + Execution Telemetry */}
+          <div className="p-4 overflow-y-auto space-y-3">
+            {/* Liquidity Sweep, Fib Zone & C2C Breakeven Telemetry */}
+            <div className="rounded-xl bg-base border border-subtle p-3.5 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-muted">
+                  Setup &amp; Breakeven (C2C) Telemetry
+                </span>
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="sm"
+                  disabled={savingMeta}
+                  onClick={handleSaveTelemetry}
+                >
+                  {savingMeta ? "Saving..." : "Save Tags"}
+                </Button>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <select
+                  value={sweepType}
+                  onChange={(e) => setSweepType(e.target.value as LiquiditySweepType)}
+                  className="bg-surface border border-default rounded-lg px-2.5 py-1.5 text-xs font-semibold text-primary focus:outline-none focus:border-blue-500"
+                >
+                  {LIQUIDITY_SWEEP_OPTIONS.map((o) => (
+                    <option key={o.value} value={o.value}>
+                      Sweep: {o.shortLabel}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={fibZone}
+                  onChange={(e) => setFibZone(e.target.value as FibZone)}
+                  className="bg-surface border border-default rounded-lg px-2.5 py-1.5 text-xs font-semibold text-primary focus:outline-none focus:border-blue-500"
+                >
+                  {FIB_ZONE_OPTIONS.map((o) => (
+                    <option key={o.value} value={o.value}>
+                      Fib: {o.label}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={tfConfirm}
+                  onChange={(e) => setTfConfirm(e.target.value as TimeframeConfirmation)}
+                  className="bg-surface border border-default rounded-lg px-2.5 py-1.5 text-xs font-semibold text-primary focus:outline-none focus:border-blue-500"
+                >
+                  {TF_CONFIRMATION_OPTIONS.map((o) => (
+                    <option key={o.value} value={o.value}>
+                      TF: {o.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <label className="inline-flex items-center gap-2 text-xs font-semibold text-primary cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={c2cMoved}
+                    onChange={(e) => setC2cMoved(e.target.checked)}
+                    className="rounded border-default text-blue-600 focus:ring-blue-500"
+                  />
+                  Moved SL to Breakeven (C2C)
+                </label>
+                {c2cMoved && (
+                  <select
+                    value={c2cTiming}
+                    onChange={(e) =>
+                      setC2cTiming(e.target.value as NonNullable<BreakevenState["timing"]>)
+                    }
+                    className="bg-surface border border-default rounded-lg px-2.5 py-1 text-xs font-semibold text-amber-600 dark:text-amber-400 focus:outline-none focus:border-blue-500"
+                  >
+                    <option value="BEFORE_SWEEP">Before Sweep</option>
+                    <option value="AFTER_SWEEP">After Sweep</option>
+                    <option value="AT_1R">At 1R</option>
+                    <option value="AT_TARGET">Near Target</option>
+                  </select>
+                )}
+              </div>
+            </div>
+
             {trade.combined_entries.map((entry, idx) => {
               const entryNet = isDomestic
                 ? entry.net_pnl ?? entry.profit_loss ?? 0

@@ -10,6 +10,7 @@ import { useDemo } from "@/lib/demoContext";
 import { DEMO_ACCOUNTS, generateTradesForAccount } from "@/lib/adminDemoData";
 import LoadingSpinner from "@/components/ui/LoadingSpinner";
 import { useUiStore } from "@/store/useUiStore";
+import { FIB_ZONE_OPTIONS, LIQUIDITY_SWEEP_OPTIONS } from "@/config/strategies";
 import {
   ResponsiveContainer,
   AreaChart,
@@ -924,6 +925,116 @@ export default function AnalyticsOverview() {
                   </div>
                 </div>
               </div>
+              {/* Liquidity Sweep & Fib Zone Execution Edge Breakdown */}
+              <div className="bg-surface border border-default rounded-2xl p-4 sm:p-6 shadow-sm space-y-4">
+                <div>
+                  <h2 className="text-base font-bold text-primary">
+                    Liquidity Sweep &amp; Fibonacci Zone Breakdown
+                  </h2>
+                  <p className="text-xs text-secondary">
+                    Compare win rate and net P&amp;L across tagged price-action sweep types and Fib zones
+                  </p>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-muted block">
+                      By Liquidity Sweep Type
+                    </span>
+                    {LIQUIDITY_SWEEP_OPTIONS.map((opt) => {
+                      const matched = filteredTrades.filter(
+                        (t) => (t.sweep_type || "NONE") === opt.value
+                      );
+                      const mWins = matched.filter((t) => {
+                        const net = isDomestic
+                          ? (t as any).net_pnl ?? t.profit_loss ?? 0
+                          : (t.profit_loss || 0) - (t.commission || 0);
+                        return net > 0;
+                      }).length;
+                      const mPnl = matched.reduce((sum, t) => {
+                        const net = isDomestic
+                          ? (t as any).net_pnl ?? t.profit_loss ?? 0
+                          : (t.profit_loss || 0) - (t.commission || 0);
+                        return sum + net;
+                      }, 0);
+                      const mWr = matched.length > 0 ? (mWins / matched.length) * 100 : 0;
+                      return (
+                        <div
+                          key={opt.value}
+                          className="rounded-xl bg-base border border-subtle px-3 py-2 flex items-center justify-between gap-2 text-xs font-mono tabular-nums"
+                        >
+                          <span className="font-sans font-semibold text-primary truncate">
+                            {opt.label}
+                          </span>
+                          <div className="flex items-center gap-3 shrink-0">
+                            <span className="text-secondary">
+                              {matched.length}t · {mWr.toFixed(0)}%
+                            </span>
+                            <span
+                              className={`font-bold ${
+                                mPnl >= 0
+                                  ? "text-emerald-600 dark:text-emerald-400"
+                                  : "text-rose-600 dark:text-rose-400"
+                              }`}
+                            >
+                              {mPnl >= 0 ? "+" : ""}
+                              {formatMoney(mPnl)}
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  <div className="space-y-2">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-muted block">
+                      By Fibonacci Zone
+                    </span>
+                    {FIB_ZONE_OPTIONS.map((opt) => {
+                      const matched = filteredTrades.filter(
+                        (t) => (t.fib_zone || "NONE") === opt.value
+                      );
+                      const mWins = matched.filter((t) => {
+                        const net = isDomestic
+                          ? (t as any).net_pnl ?? t.profit_loss ?? 0
+                          : (t.profit_loss || 0) - (t.commission || 0);
+                        return net > 0;
+                      }).length;
+                      const mPnl = matched.reduce((sum, t) => {
+                        const net = isDomestic
+                          ? (t as any).net_pnl ?? t.profit_loss ?? 0
+                          : (t.profit_loss || 0) - (t.commission || 0);
+                        return sum + net;
+                      }, 0);
+                      const mWr = matched.length > 0 ? (mWins / matched.length) * 100 : 0;
+                      return (
+                        <div
+                          key={opt.value}
+                          className="rounded-xl bg-base border border-subtle px-3 py-2 flex items-center justify-between gap-2 text-xs font-mono tabular-nums"
+                        >
+                          <span className="font-sans font-semibold text-primary truncate">
+                            {opt.label}
+                          </span>
+                          <div className="flex items-center gap-3 shrink-0">
+                            <span className="text-secondary">
+                              {matched.length}t · {mWr.toFixed(0)}%
+                            </span>
+                            <span
+                              className={`font-bold ${
+                                mPnl >= 0
+                                  ? "text-emerald-600 dark:text-emerald-400"
+                                  : "text-rose-600 dark:text-rose-400"
+                              }`}
+                            >
+                              {mPnl >= 0 ? "+" : ""}
+                              {formatMoney(mPnl)}
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
             </div>
           )}
 
@@ -1071,6 +1182,116 @@ export default function AnalyticsOverview() {
                   </ResponsiveContainer>
                 </div>
               </div>
+              {/* Liquidity Sweep & Fib Zone Execution Edge Breakdown */}
+              <div className="bg-surface border border-default rounded-2xl p-4 sm:p-6 shadow-sm space-y-4">
+                <div>
+                  <h2 className="text-base font-bold text-primary">
+                    Liquidity Sweep &amp; Fibonacci Zone Breakdown
+                  </h2>
+                  <p className="text-xs text-secondary">
+                    Compare win rate and net P&amp;L across tagged price-action sweep types and Fib zones
+                  </p>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-muted block">
+                      By Liquidity Sweep Type
+                    </span>
+                    {LIQUIDITY_SWEEP_OPTIONS.map((opt) => {
+                      const matched = filteredTrades.filter(
+                        (t) => (t.sweep_type || "NONE") === opt.value
+                      );
+                      const mWins = matched.filter((t) => {
+                        const net = isDomestic
+                          ? (t as any).net_pnl ?? t.profit_loss ?? 0
+                          : (t.profit_loss || 0) - (t.commission || 0);
+                        return net > 0;
+                      }).length;
+                      const mPnl = matched.reduce((sum, t) => {
+                        const net = isDomestic
+                          ? (t as any).net_pnl ?? t.profit_loss ?? 0
+                          : (t.profit_loss || 0) - (t.commission || 0);
+                        return sum + net;
+                      }, 0);
+                      const mWr = matched.length > 0 ? (mWins / matched.length) * 100 : 0;
+                      return (
+                        <div
+                          key={opt.value}
+                          className="rounded-xl bg-base border border-subtle px-3 py-2 flex items-center justify-between gap-2 text-xs font-mono tabular-nums"
+                        >
+                          <span className="font-sans font-semibold text-primary truncate">
+                            {opt.label}
+                          </span>
+                          <div className="flex items-center gap-3 shrink-0">
+                            <span className="text-secondary">
+                              {matched.length}t · {mWr.toFixed(0)}%
+                            </span>
+                            <span
+                              className={`font-bold ${
+                                mPnl >= 0
+                                  ? "text-emerald-600 dark:text-emerald-400"
+                                  : "text-rose-600 dark:text-rose-400"
+                              }`}
+                            >
+                              {mPnl >= 0 ? "+" : ""}
+                              {formatMoney(mPnl)}
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  <div className="space-y-2">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-muted block">
+                      By Fibonacci Zone
+                    </span>
+                    {FIB_ZONE_OPTIONS.map((opt) => {
+                      const matched = filteredTrades.filter(
+                        (t) => (t.fib_zone || "NONE") === opt.value
+                      );
+                      const mWins = matched.filter((t) => {
+                        const net = isDomestic
+                          ? (t as any).net_pnl ?? t.profit_loss ?? 0
+                          : (t.profit_loss || 0) - (t.commission || 0);
+                        return net > 0;
+                      }).length;
+                      const mPnl = matched.reduce((sum, t) => {
+                        const net = isDomestic
+                          ? (t as any).net_pnl ?? t.profit_loss ?? 0
+                          : (t.profit_loss || 0) - (t.commission || 0);
+                        return sum + net;
+                      }, 0);
+                      const mWr = matched.length > 0 ? (mWins / matched.length) * 100 : 0;
+                      return (
+                        <div
+                          key={opt.value}
+                          className="rounded-xl bg-base border border-subtle px-3 py-2 flex items-center justify-between gap-2 text-xs font-mono tabular-nums"
+                        >
+                          <span className="font-sans font-semibold text-primary truncate">
+                            {opt.label}
+                          </span>
+                          <div className="flex items-center gap-3 shrink-0">
+                            <span className="text-secondary">
+                              {matched.length}t · {mWr.toFixed(0)}%
+                            </span>
+                            <span
+                              className={`font-bold ${
+                                mPnl >= 0
+                                  ? "text-emerald-600 dark:text-emerald-400"
+                                  : "text-rose-600 dark:text-rose-400"
+                              }`}
+                            >
+                              {mPnl >= 0 ? "+" : ""}
+                              {formatMoney(mPnl)}
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
             </div>
           )}
 
@@ -1144,6 +1365,116 @@ export default function AnalyticsOverview() {
                       </Bar>
                     </BarChart>
                   </ResponsiveContainer>
+                </div>
+              </div>
+              {/* Liquidity Sweep & Fib Zone Execution Edge Breakdown */}
+              <div className="bg-surface border border-default rounded-2xl p-4 sm:p-6 shadow-sm space-y-4">
+                <div>
+                  <h2 className="text-base font-bold text-primary">
+                    Liquidity Sweep &amp; Fibonacci Zone Breakdown
+                  </h2>
+                  <p className="text-xs text-secondary">
+                    Compare win rate and net P&amp;L across tagged price-action sweep types and Fib zones
+                  </p>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-muted block">
+                      By Liquidity Sweep Type
+                    </span>
+                    {LIQUIDITY_SWEEP_OPTIONS.map((opt) => {
+                      const matched = filteredTrades.filter(
+                        (t) => (t.sweep_type || "NONE") === opt.value
+                      );
+                      const mWins = matched.filter((t) => {
+                        const net = isDomestic
+                          ? (t as any).net_pnl ?? t.profit_loss ?? 0
+                          : (t.profit_loss || 0) - (t.commission || 0);
+                        return net > 0;
+                      }).length;
+                      const mPnl = matched.reduce((sum, t) => {
+                        const net = isDomestic
+                          ? (t as any).net_pnl ?? t.profit_loss ?? 0
+                          : (t.profit_loss || 0) - (t.commission || 0);
+                        return sum + net;
+                      }, 0);
+                      const mWr = matched.length > 0 ? (mWins / matched.length) * 100 : 0;
+                      return (
+                        <div
+                          key={opt.value}
+                          className="rounded-xl bg-base border border-subtle px-3 py-2 flex items-center justify-between gap-2 text-xs font-mono tabular-nums"
+                        >
+                          <span className="font-sans font-semibold text-primary truncate">
+                            {opt.label}
+                          </span>
+                          <div className="flex items-center gap-3 shrink-0">
+                            <span className="text-secondary">
+                              {matched.length}t · {mWr.toFixed(0)}%
+                            </span>
+                            <span
+                              className={`font-bold ${
+                                mPnl >= 0
+                                  ? "text-emerald-600 dark:text-emerald-400"
+                                  : "text-rose-600 dark:text-rose-400"
+                              }`}
+                            >
+                              {mPnl >= 0 ? "+" : ""}
+                              {formatMoney(mPnl)}
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  <div className="space-y-2">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-muted block">
+                      By Fibonacci Zone
+                    </span>
+                    {FIB_ZONE_OPTIONS.map((opt) => {
+                      const matched = filteredTrades.filter(
+                        (t) => (t.fib_zone || "NONE") === opt.value
+                      );
+                      const mWins = matched.filter((t) => {
+                        const net = isDomestic
+                          ? (t as any).net_pnl ?? t.profit_loss ?? 0
+                          : (t.profit_loss || 0) - (t.commission || 0);
+                        return net > 0;
+                      }).length;
+                      const mPnl = matched.reduce((sum, t) => {
+                        const net = isDomestic
+                          ? (t as any).net_pnl ?? t.profit_loss ?? 0
+                          : (t.profit_loss || 0) - (t.commission || 0);
+                        return sum + net;
+                      }, 0);
+                      const mWr = matched.length > 0 ? (mWins / matched.length) * 100 : 0;
+                      return (
+                        <div
+                          key={opt.value}
+                          className="rounded-xl bg-base border border-subtle px-3 py-2 flex items-center justify-between gap-2 text-xs font-mono tabular-nums"
+                        >
+                          <span className="font-sans font-semibold text-primary truncate">
+                            {opt.label}
+                          </span>
+                          <div className="flex items-center gap-3 shrink-0">
+                            <span className="text-secondary">
+                              {matched.length}t · {mWr.toFixed(0)}%
+                            </span>
+                            <span
+                              className={`font-bold ${
+                                mPnl >= 0
+                                  ? "text-emerald-600 dark:text-emerald-400"
+                                  : "text-rose-600 dark:text-rose-400"
+                              }`}
+                            >
+                              {mPnl >= 0 ? "+" : ""}
+                              {formatMoney(mPnl)}
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
             </div>
@@ -1267,6 +1598,116 @@ export default function AnalyticsOverview() {
                       </Bar>
                     </BarChart>
                   </ResponsiveContainer>
+                </div>
+              </div>
+              {/* Liquidity Sweep & Fib Zone Execution Edge Breakdown */}
+              <div className="bg-surface border border-default rounded-2xl p-4 sm:p-6 shadow-sm space-y-4">
+                <div>
+                  <h2 className="text-base font-bold text-primary">
+                    Liquidity Sweep &amp; Fibonacci Zone Breakdown
+                  </h2>
+                  <p className="text-xs text-secondary">
+                    Compare win rate and net P&amp;L across tagged price-action sweep types and Fib zones
+                  </p>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-muted block">
+                      By Liquidity Sweep Type
+                    </span>
+                    {LIQUIDITY_SWEEP_OPTIONS.map((opt) => {
+                      const matched = filteredTrades.filter(
+                        (t) => (t.sweep_type || "NONE") === opt.value
+                      );
+                      const mWins = matched.filter((t) => {
+                        const net = isDomestic
+                          ? (t as any).net_pnl ?? t.profit_loss ?? 0
+                          : (t.profit_loss || 0) - (t.commission || 0);
+                        return net > 0;
+                      }).length;
+                      const mPnl = matched.reduce((sum, t) => {
+                        const net = isDomestic
+                          ? (t as any).net_pnl ?? t.profit_loss ?? 0
+                          : (t.profit_loss || 0) - (t.commission || 0);
+                        return sum + net;
+                      }, 0);
+                      const mWr = matched.length > 0 ? (mWins / matched.length) * 100 : 0;
+                      return (
+                        <div
+                          key={opt.value}
+                          className="rounded-xl bg-base border border-subtle px-3 py-2 flex items-center justify-between gap-2 text-xs font-mono tabular-nums"
+                        >
+                          <span className="font-sans font-semibold text-primary truncate">
+                            {opt.label}
+                          </span>
+                          <div className="flex items-center gap-3 shrink-0">
+                            <span className="text-secondary">
+                              {matched.length}t · {mWr.toFixed(0)}%
+                            </span>
+                            <span
+                              className={`font-bold ${
+                                mPnl >= 0
+                                  ? "text-emerald-600 dark:text-emerald-400"
+                                  : "text-rose-600 dark:text-rose-400"
+                              }`}
+                            >
+                              {mPnl >= 0 ? "+" : ""}
+                              {formatMoney(mPnl)}
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  <div className="space-y-2">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-muted block">
+                      By Fibonacci Zone
+                    </span>
+                    {FIB_ZONE_OPTIONS.map((opt) => {
+                      const matched = filteredTrades.filter(
+                        (t) => (t.fib_zone || "NONE") === opt.value
+                      );
+                      const mWins = matched.filter((t) => {
+                        const net = isDomestic
+                          ? (t as any).net_pnl ?? t.profit_loss ?? 0
+                          : (t.profit_loss || 0) - (t.commission || 0);
+                        return net > 0;
+                      }).length;
+                      const mPnl = matched.reduce((sum, t) => {
+                        const net = isDomestic
+                          ? (t as any).net_pnl ?? t.profit_loss ?? 0
+                          : (t.profit_loss || 0) - (t.commission || 0);
+                        return sum + net;
+                      }, 0);
+                      const mWr = matched.length > 0 ? (mWins / matched.length) * 100 : 0;
+                      return (
+                        <div
+                          key={opt.value}
+                          className="rounded-xl bg-base border border-subtle px-3 py-2 flex items-center justify-between gap-2 text-xs font-mono tabular-nums"
+                        >
+                          <span className="font-sans font-semibold text-primary truncate">
+                            {opt.label}
+                          </span>
+                          <div className="flex items-center gap-3 shrink-0">
+                            <span className="text-secondary">
+                              {matched.length}t · {mWr.toFixed(0)}%
+                            </span>
+                            <span
+                              className={`font-bold ${
+                                mPnl >= 0
+                                  ? "text-emerald-600 dark:text-emerald-400"
+                                  : "text-rose-600 dark:text-rose-400"
+                              }`}
+                            >
+                              {mPnl >= 0 ? "+" : ""}
+                              {formatMoney(mPnl)}
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
             </div>

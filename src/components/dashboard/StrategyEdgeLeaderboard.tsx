@@ -13,6 +13,7 @@ import {
   format,
 } from "date-fns";
 import { Button } from "@/components/ui/Button";
+import { classifyIstSession } from "@/config/sessions";
 
 interface StrategyEdgeLeaderboardProps {
   strategies: StrategyDoc[];
@@ -255,19 +256,7 @@ export default function StrategyEdgeLeaderboard({
           dayMap.set(dayName, { pnl: prev.pnl + pnl, count: prev.count + 1 });
         }
 
-        const utcMins = dt.getUTCHours() * 60 + dt.getUTCMinutes();
-        const istMins = (utcMins + 330) % 1440;
-        let sess = "Off-Peak";
-        if (isDomestic) {
-          if (istMins >= 555 && istMins < 690) sess = "Morning (09:15–11:30)";
-          else if (istMins >= 690 && istMins < 840) sess = "Midday (11:30–14:00)";
-          else if (istMins >= 840 && istMins <= 930) sess = "Closing (14:00–15:30)";
-        } else {
-          if (istMins >= 330 && istMins < 810) sess = "Asian (05:30–13:30)";
-          else if (istMins >= 810 && istMins < 1110) sess = "London (13:30–18:30)";
-          else if (istMins >= 1110 && istMins < 1350) sess = "NY Overlap (18:30–22:30)";
-          else sess = "Late NY (22:30–05:30)";
-        }
+        const sess = classifyIstSession(t.close_time, isDomestic);
         sessMap.set(sess, (sessMap.get(sess) || 0) + pnl);
 
         if (t.setup_grade === "A+" || t.setup_grade === "A") {
