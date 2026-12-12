@@ -586,17 +586,35 @@ function CheckoutContent() {
               </div>
 
               <div className="flex justify-between items-center">
-                <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Amount Paid</span>
-                <span className="text-lg font-bold text-slate-900 dark:text-primary">${amount.toFixed(2)}</span>
+                <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Billing Cycle</span>
+                <span className="text-sm font-bold text-slate-900 dark:text-primary capitalize">{activeMeta.label}</span>
               </div>
 
-              {cryptoInvoiceActive && selectedCryptoId && (
+              <div className="flex justify-between items-center">
+                <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Amount Paid</span>
+                <span className="text-lg font-bold text-slate-900 dark:text-primary font-mono">
+                  {paymentMethod === "upi"
+                    ? `₹${inrAmount.toLocaleString("en-IN")}`
+                    : `$${amount.toFixed(2)}`}
+                </span>
+              </div>
+
+              {paymentMethod === "upi" ? (
                 <div className="flex justify-between items-center">
-                  <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Network</span>
-                  <span className="text-sm font-medium text-slate-700 dark:text-slate-300">
-                    {cryptoOptions.find(c => c.id === selectedCryptoId)?.network} • {cryptoOptions.find(c => c.id === selectedCryptoId)?.symbol}
+                  <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Payment Method</span>
+                  <span className="text-sm font-medium text-slate-700 dark:text-slate-300 font-mono">
+                    UPI · {selectedUpiOption.upiId}
                   </span>
                 </div>
+              ) : (
+                cryptoInvoiceActive && selectedCryptoId && (
+                  <div className="flex justify-between items-center">
+                    <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Network</span>
+                    <span className="text-sm font-medium text-slate-700 dark:text-slate-300">
+                      {cryptoOptions.find(c => c.id === selectedCryptoId)?.network} • {cryptoOptions.find(c => c.id === selectedCryptoId)?.symbol}
+                    </span>
+                  </div>
+                )
               )}
 
               <div className="flex justify-between items-center pt-2">

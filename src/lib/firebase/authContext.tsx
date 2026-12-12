@@ -2,7 +2,7 @@
 
 import React, { createContext, useContext, useEffect, useState } from "react";
 import { User, onAuthStateChanged } from "firebase/auth";
-import { doc, getDoc, onSnapshot } from "firebase/firestore";
+import { doc, onSnapshot } from "firebase/firestore";
 import { auth, db } from "./config";
 import { UserDoc } from "@/lib/firebase/schema";
 
@@ -30,21 +30,41 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [userDoc, setUserDoc] = useState<UserDoc | null>(null);
 
   useEffect(() => {
+    let unsubscribeUserDoc: (() => void) | null = null;
+    let loadTimeout: ReturnType<typeof setTimeout> | null = null;
 
     const unsubscribeAuth = onAuthStateChanged(auth, (firebaseUser) => {
+      if (unsubscribeUserDoc) {
+        unsubscribeUserDoc();
+        unsubscribeUserDoc = null;
+      }
+      if (loadTimeout) {
+        clearTimeout(loadTimeout);
+        loadTimeout = null;
+      }
+
       if (firebaseUser) {
         // 1. Set user IMMEDIATELY
         setUser(firebaseUser);
 
-        // 2. Fetch role and tier using a one-time fetch to avoid hanging listeners
-        const fetchDoc = getDoc(doc(db, "users", firebaseUser.uid));
-        const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), 8000));
-        
-        Promise.race([fetchDoc, timeout])
-          .then((docSnap: any) => {
-            if (docSnap.exists && docSnap.exists()) {
+        // Fallback so initial loading never hangs if Firestore is unreachable
+        loadTimeout = setTimeout(() => {
+          setRole((prev) => prev || "user");
+          setTier((prev) => prev || "free");
+          setLoading(false);
+        }, 8000);
+
+        // 2. Real-time listener on users/{uid} so plan upgrades reflect immediately without refreshing
+        unsubscribeUserDoc = onSnapshot(
+          doc(db, "users", firebaseUser.uid),
+          (docSnap) => {
+            if (loadTimeout) {
+              clearTimeout(loadTimeout);
+              loadTimeout = null;
+            }
+            if (docSnap.exists()) {
               const data = docSnap.data();
-              setRole(data.role as "admin" | "user");
+              setRole((data.role as "admin" | "user") || "user");
               setTier(data.subscription_tier || "free");
               setUserDoc(data as UserDoc);
             } else {
@@ -53,18 +73,24 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
               setUserDoc(null);
             }
             setLoading(false);
-          })
-          .catch((error) => {
-            console.error("Error fetching user document:", error);
-            setRole("user");
-            setTier("free");
+          },
+          (error) => {
+            if (loadTimeout) {
+              clearTimeout(loadTimeout);
+              loadTimeout = null;
+            }
+            console.warn("User document listener warning:", error);
+            setRole((prev) => prev || "user");
+            setTier((prev) => prev || "free");
             setLoading(false);
-          });
+          }
+        );
       } else {
         // No user — clear everything and stop loading
         setUser(null);
         setRole(null);
         setTier("free");
+        setUserDoc(null);
         document.cookie = "userRole=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
         setLoading(false);
       }
@@ -72,6 +98,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
     return () => {
       unsubscribeAuth();
+      if (unsubscribeUserDoc) unsubscribeUserDoc();
+      if (loadTimeout) clearTimeout(loadTimeout);
     };
   }, []);
 
