@@ -146,7 +146,7 @@ export default function UserSupportPage() {
       </div>
 
       {/* Summary KPI Strip */}
-      <div className="grid grid-cols-3 gap-3.5">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-3.5">
         <div className="rounded-2xl bg-surface border border-default p-4">
           <span className="text-[10px] font-bold uppercase tracking-wider text-muted block">Total Tickets</span>
           <span className="text-xl font-mono tabular-nums font-extrabold text-primary mt-1 block">
@@ -168,8 +168,8 @@ export default function UserSupportPage() {
       </div>
 
       {/* Filter Toolbar */}
-      <div className="rounded-2xl bg-surface border border-default p-3 sm:p-3.5 flex flex-wrap items-center justify-between gap-2.5 shadow-sm">
-        <div className="flex-1 min-w-[200px]">
+      <div className="rounded-2xl bg-surface border border-default p-3 sm:p-3.5 flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center justify-between gap-2.5 shadow-sm">
+        <div className="w-full sm:flex-1 sm:min-w-[200px]">
           <Input
             placeholder="Search tickets by subject or ID..."
             value={searchQuery}
@@ -178,7 +178,7 @@ export default function UserSupportPage() {
           />
         </div>
 
-        <div className="inline-flex items-center bg-base border border-default rounded-xl p-0.5 text-xs font-semibold">
+        <div className="w-full sm:w-auto grid grid-cols-3 sm:inline-flex items-center bg-base border border-default rounded-xl p-0.5 text-xs font-semibold">
           {(["all", "open", "closed"] as const).map((st) => (
             <button
               key={st}

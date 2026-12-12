@@ -105,33 +105,30 @@ export default function HeroSection() {
                   <button
                     type="button"
                     onClick={() => setHeroTab("replay")}
-                    className={`px-2.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold transition-colors cursor-pointer ${
-                      heroTab === "replay"
-                        ? "bg-blue-600 text-white"
-                        : "text-secondary hover:text-primary"
-                    }`}
+                    className={`px-2.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold transition-colors cursor-pointer ${heroTab === "replay"
+                      ? "bg-blue-600 text-white"
+                      : "text-secondary hover:text-primary"
+                      }`}
                   >
                     1. Trade Replay
                   </button>
                   <button
                     type="button"
                     onClick={() => setHeroTab("workspace")}
-                    className={`px-2.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold transition-colors cursor-pointer ${
-                      heroTab === "workspace"
-                        ? "bg-blue-600 text-white"
-                        : "text-secondary hover:text-primary"
-                    }`}
+                    className={`px-2.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold transition-colors cursor-pointer ${heroTab === "workspace"
+                      ? "bg-blue-600 text-white"
+                      : "text-secondary hover:text-primary"
+                      }`}
                   >
                     2. Workspaces
                   </button>
                   <button
                     type="button"
                     onClick={() => setHeroTab("verified")}
-                    className={`px-2.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold transition-colors cursor-pointer ${
-                      heroTab === "verified"
-                        ? "bg-blue-600 text-white"
-                        : "text-secondary hover:text-primary"
-                    }`}
+                    className={`px-2.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold transition-colors cursor-pointer ${heroTab === "verified"
+                      ? "bg-blue-600 text-white"
+                      : "text-secondary hover:text-primary"
+                      }`}
                   >
                     3. Verified %
                   </button>
@@ -273,9 +270,8 @@ export default function HeroSection() {
                           key={sp}
                           type="button"
                           onClick={() => setReplaySpeed(sp)}
-                          className={`px-2 py-0.5 rounded cursor-pointer ${
-                            replaySpeed === sp ? "bg-blue-600 text-white" : "text-secondary"
-                          }`}
+                          className={`px-2 py-0.5 rounded cursor-pointer ${replaySpeed === sp ? "bg-blue-600 text-white" : "text-secondary"
+                            }`}
                         >
                           {sp}x
                         </button>
@@ -293,22 +289,20 @@ export default function HeroSection() {
                       <button
                         type="button"
                         onClick={() => setPreviewMode("global")}
-                        className={`px-3 py-1 rounded-lg cursor-pointer ${
-                          previewMode === "global"
-                            ? "bg-blue-600 text-white"
-                            : "text-secondary"
-                        }`}
+                        className={`px-3 py-1 rounded-lg cursor-pointer ${previewMode === "global"
+                          ? "bg-blue-600 text-white"
+                          : "text-secondary"
+                          }`}
                       >
                         Global (USD)
                       </button>
                       <button
                         type="button"
                         onClick={() => setPreviewMode("domestic")}
-                        className={`px-3 py-1 rounded-lg cursor-pointer ${
-                          previewMode === "domestic"
-                            ? "bg-emerald-600 text-white"
-                            : "text-secondary"
-                        }`}
+                        className={`px-3 py-1 rounded-lg cursor-pointer ${previewMode === "domestic"
+                          ? "bg-emerald-600 text-white"
+                          : "text-secondary"
+                          }`}
                       >
                         Domestic (INR)
                       </button>
@@ -320,9 +314,8 @@ export default function HeroSection() {
                           key={u}
                           type="button"
                           onClick={() => setUnitMode(u)}
-                          className={`px-2 py-0.5 rounded cursor-pointer ${
-                            unitMode === u ? "bg-blue-600 text-white" : "text-secondary"
-                          }`}
+                          className={`px-2 py-0.5 rounded cursor-pointer ${unitMode === u ? "bg-blue-600 text-white" : "text-secondary"
+                            }`}
                         >
                           {u === "CURRENCY" ? (previewMode === "global" ? "$" : "₹") : u === "PERCENT" ? "%" : "R"}
                         </button>
@@ -339,10 +332,10 @@ export default function HeroSection() {
                         {unitMode === "PERCENT"
                           ? "+8.57%"
                           : unitMode === "R"
-                          ? "+8.57R"
-                          : previewMode === "global"
-                          ? "+$482.50"
-                          : "+₹42,850"}
+                            ? "+8.57R"
+                            : previewMode === "global"
+                              ? "+$482.50"
+                              : "+₹42,850"}
                       </span>
                     </div>
                     <div className="rounded-xl bg-base border border-subtle p-3">
@@ -399,11 +392,10 @@ export default function HeroSection() {
                     <button
                       type="button"
                       onClick={() => setPrivacyMasked((p) => !p)}
-                      className={`px-3 py-1 rounded-full text-xs font-bold border cursor-pointer transition-colors ${
-                        privacyMasked
-                          ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
-                          : "bg-base text-secondary border-default"
-                      }`}
+                      className={`px-3 py-1 rounded-full text-xs font-bold border cursor-pointer transition-colors ${privacyMasked
+                        ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
+                        : "bg-base text-secondary border-default"
+                        }`}
                     >
                       {privacyMasked ? "Privacy Mask: ON (₹/$ Hidden)" : "Privacy Mask: OFF"}
                     </button>

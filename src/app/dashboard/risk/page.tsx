@@ -267,7 +267,7 @@ export default function RiskCenterPage() {
               })}
             </p>
             {tranches > 1 && (
-              <div className="pt-2 border-t border-subtle grid grid-cols-3 gap-2 text-[11px] font-mono tabular-nums">
+              <div className="pt-2 border-t border-subtle grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px] font-mono tabular-nums">
                 {trancheWeights.map((w, idx) => {
                   const tSize = suggestedSize * w;
                   return (

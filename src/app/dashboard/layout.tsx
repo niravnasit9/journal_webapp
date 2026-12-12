@@ -510,17 +510,17 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
         `}} />
 
-        <div className="md:hidden h-16 border-b border-subtle bg-surface flex items-center justify-between px-4 sticky top-0 z-30 shadow-sm">
-          <Link href="/dashboard" onClick={() => setIsMobileMenuOpen(false)}>
+        <div className="md:hidden h-16 border-b border-subtle bg-surface flex items-center justify-between px-3 sm:px-4 sticky top-0 z-30 shadow-sm gap-2">
+          <Link href="/dashboard" onClick={() => setIsMobileMenuOpen(false)} className="shrink-0">
             <Logo />
           </Link>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <button
               type="button"
               onClick={() => window.dispatchEvent(new Event("open-pwa-install"))}
               title="Install App"
               aria-label="Install App"
-              className="w-9 h-9 flex items-center justify-center rounded-xl bg-blue-600/10 border border-blue-500/25 text-blue-600 dark:text-blue-400 hover:bg-blue-600/20 transition-colors cursor-pointer"
+              className="w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center rounded-xl bg-blue-600/10 border border-blue-500/25 text-blue-600 dark:text-blue-400 hover:bg-blue-600/20 transition-colors cursor-pointer"
             >
               <i className="las la-download text-base" />
             </button>
@@ -529,7 +529,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               onClick={() => window.dispatchEvent(new Event("open-command-palette"))}
               title="Quick Search (Ctrl+K)"
               aria-label="Quick Search"
-              className="w-9 h-9 flex items-center justify-center rounded-xl bg-elevated border border-default text-secondary hover:text-primary transition-colors cursor-pointer"
+              className="w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center rounded-xl bg-elevated border border-default text-secondary hover:text-primary transition-colors cursor-pointer"
             >
               <i className="las la-search text-base" />
             </button>
@@ -539,13 +539,14 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               onClick={handleLogout}
               title="Sign Out"
               aria-label="Sign Out"
-              className="w-9 h-9 flex items-center justify-center rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400 hover:bg-rose-500/20 transition-colors cursor-pointer"
+              className="w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400 hover:bg-rose-500/20 transition-colors cursor-pointer"
             >
-              <i className="las la-sign-out-alt text-lg"></i>
+              <i className="las la-sign-out-alt text-base sm:text-lg"></i>
             </button>
             <button 
               onClick={() => setIsMobileMenuOpen(true)}
-              className="text-secondary p-2 -mr-2 hover:text-primary"
+              aria-label="Open menu"
+              className="text-secondary p-1.5 sm:p-2 -mr-1 hover:text-primary"
             >
               <i className="las la-bars text-2xl"></i>
             </button>

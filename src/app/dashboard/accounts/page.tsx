@@ -312,7 +312,7 @@ export default function UserAccountsPage() {
                   </div>
 
                   {/* P&L Breakdown */}
-                  <div className="mb-5 p-3.5 rounded-xl bg-elevated/60 border border-subtle grid grid-cols-3 gap-3">
+                  <div className="mb-5 p-3.5 rounded-xl bg-elevated/60 border border-subtle grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
                       <p className="text-[10px] text-muted font-semibold uppercase tracking-wider mb-0.5">
                         Net Return

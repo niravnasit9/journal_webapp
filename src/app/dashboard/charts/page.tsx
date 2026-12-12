@@ -352,7 +352,7 @@ function ChartsContent() {
       {activeTab === "live" && (
         <div
           className={`w-full ${
-            isFullscreen ? "flex-1 min-h-0" : "h-[calc(100vh-145px)] min-h-[560px]"
+            isFullscreen ? "flex-1 min-h-0" : "h-[calc(100dvh-165px)] min-h-[380px] sm:min-h-[540px]"
           }`}
         >
           <TradingViewWidget

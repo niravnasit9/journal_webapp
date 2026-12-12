@@ -489,8 +489,8 @@ export default function TradesPage() {
 
       {/* Multi-Facet Filter Toolbar */}
       <div className="rounded-2xl bg-surface border border-default p-3 sm:p-3.5 space-y-2.5 shadow-sm">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="flex-1 min-w-[180px]">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5">
+          <div className="w-full sm:flex-1 sm:min-w-[180px]">
             <Input
               placeholder="Search symbol or account..."
               value={searchTerm}

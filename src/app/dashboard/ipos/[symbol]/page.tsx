@@ -339,7 +339,7 @@ export default function IpoDetailPage() {
             </div>
 
             {/* Premium / LTP Box */}
-            <div className="bg-elevated p-4 sm:p-5 rounded-2xl border border-default shadow-xs flex flex-col justify-center items-center min-w-[200px]">
+            <div className="bg-elevated p-4 sm:p-5 rounded-2xl border border-default shadow-xs flex flex-col justify-center items-center w-full md:w-auto md:min-w-[200px]">
               <p className="text-[10px] text-muted uppercase tracking-widest font-bold mb-1">
                 {ipoData.status === "Listed" ? "Current LTP" : "Expected Premium (GMP)"}
               </p>

@@ -274,8 +274,8 @@ export default function PropFirmsPage() {
           )}
 
           {/* Directory Search & Filter Bar */}
-          <div className="rounded-2xl bg-surface border border-default p-3 sm:p-3.5 flex flex-wrap items-center justify-between gap-2.5 shadow-sm">
-            <div className="flex-1 min-w-[200px]">
+          <div className="rounded-2xl bg-surface border border-default p-3 sm:p-3.5 flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center justify-between gap-2.5 shadow-sm">
+            <div className="w-full sm:flex-1 sm:min-w-[200px]">
               <Input
                 placeholder="Search prop firms (e.g. FTMO, FundingPips, E8)..."
                 value={searchQuery}
@@ -283,7 +283,7 @@ export default function PropFirmsPage() {
                 leftIcon={<i className="las la-search text-base" />}
               />
             </div>
-            <div className="inline-flex items-center bg-base border border-default rounded-xl p-0.5 text-xs font-semibold">
+            <div className="w-full sm:w-auto grid grid-cols-4 sm:inline-flex items-center bg-base border border-default rounded-xl p-0.5 text-xs font-semibold">
               {(["all", "static", "trailing", "eod"] as const).map((dd) => (
                 <button
                   key={dd}

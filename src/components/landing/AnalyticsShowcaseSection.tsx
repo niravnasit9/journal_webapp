@@ -86,11 +86,10 @@ export default function AnalyticsShowcaseSection() {
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold border transition-colors cursor-pointer ${
-                  isActive
-                    ? "bg-blue-600 text-white border-blue-600"
-                    : "bg-surface text-secondary border-default hover:text-primary hover:bg-elevated"
-                }`}
+                className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold border transition-colors cursor-pointer ${isActive
+                  ? "bg-blue-600 text-white border-blue-600"
+                  : "bg-surface text-secondary border-default hover:text-primary hover:bg-elevated"
+                  }`}
               >
                 <i className={`${tab.icon} text-base`} />
                 <span>{tab.label}</span>
@@ -125,16 +124,15 @@ export default function AnalyticsShowcaseSection() {
                       item.status === "win"
                         ? "bg-emerald-500/10 border-emerald-500/25 text-emerald-700 dark:text-emerald-300"
                         : item.status === "loss"
-                        ? "bg-rose-500/10 border-rose-500/25 text-rose-700 dark:text-rose-300"
-                        : "bg-elevated border-subtle text-muted";
+                          ? "bg-rose-500/10 border-rose-500/25 text-rose-700 dark:text-rose-300"
+                          : "bg-elevated border-subtle text-muted";
                     return (
                       <button
                         key={item.day}
                         type="button"
                         onClick={() => setSelectedDay(item)}
-                        className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${tone} ${
-                          isSelected ? "ring-2 ring-blue-500" : "hover:opacity-90"
-                        }`}
+                        className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${tone} ${isSelected ? "ring-2 ring-blue-500" : "hover:opacity-90"
+                          }`}
                       >
                         <div className="flex items-center justify-between text-[11px] font-mono opacity-80 mb-1">
                           <span>Day {item.day}</span>
@@ -161,13 +159,12 @@ export default function AnalyticsShowcaseSection() {
                 <div>
                   <span className="text-xs text-muted block">Net Realized P&amp;L</span>
                   <span
-                    className={`text-2xl font-mono font-bold mt-1 block ${
-                      selectedDay.status === "win"
-                        ? "text-emerald-600 dark:text-emerald-400"
-                        : selectedDay.status === "loss"
+                    className={`text-2xl font-mono font-bold mt-1 block ${selectedDay.status === "win"
+                      ? "text-emerald-600 dark:text-emerald-400"
+                      : selectedDay.status === "loss"
                         ? "text-rose-600 dark:text-rose-400"
                         : "text-primary"
-                    }`}
+                      }`}
                   >
                     {selectedDay.pnl}
                   </span>
@@ -210,11 +207,10 @@ export default function AnalyticsShowcaseSection() {
                         <span className="font-mono">
                           <span className="text-secondary mr-3">{s.wr} WR</span>
                           <span
-                            className={`font-bold ${
-                              s.pos
-                                ? "text-emerald-600 dark:text-emerald-400"
-                                : "text-rose-600 dark:text-rose-400"
-                            }`}
+                            className={`font-bold ${s.pos
+                              ? "text-emerald-600 dark:text-emerald-400"
+                              : "text-rose-600 dark:text-rose-400"
+                              }`}
                           >
                             {s.pnl}
                           </span>
@@ -222,9 +218,8 @@ export default function AnalyticsShowcaseSection() {
                       </div>
                       <div className="h-2 rounded-full bg-elevated overflow-hidden">
                         <div
-                          className={`h-full rounded-full ${
-                            s.pos ? "bg-blue-600" : "bg-rose-500"
-                          }`}
+                          className={`h-full rounded-full ${s.pos ? "bg-blue-600" : "bg-rose-500"
+                            }`}
                           style={{ width: `${s.pct}%` }}
                         />
                       </div>
@@ -259,11 +254,10 @@ export default function AnalyticsShowcaseSection() {
                       </div>
                       <div className="text-right font-mono">
                         <span
-                          className={`font-bold block ${
-                            row.pos
-                              ? "text-emerald-600 dark:text-emerald-400"
-                              : "text-rose-600 dark:text-rose-400"
-                          }`}
+                          className={`font-bold block ${row.pos
+                            ? "text-emerald-600 dark:text-emerald-400"
+                            : "text-rose-600 dark:text-rose-400"
+                            }`}
                         >
                           {row.net}
                         </span>
@@ -291,22 +285,20 @@ export default function AnalyticsShowcaseSection() {
                   <button
                     type="button"
                     onClick={() => setReviewSample("global")}
-                    className={`px-3 py-1 text-xs font-semibold rounded-md transition-colors cursor-pointer ${
-                      reviewSample === "global"
-                        ? "bg-blue-600 text-white"
-                        : "text-secondary hover:text-primary"
-                    }`}
+                    className={`px-3 py-1 text-xs font-semibold rounded-md transition-colors cursor-pointer ${reviewSample === "global"
+                      ? "bg-blue-600 text-white"
+                      : "text-secondary hover:text-primary"
+                      }`}
                   >
                     Global (XAUUSD)
                   </button>
                   <button
                     type="button"
                     onClick={() => setReviewSample("domestic")}
-                    className={`px-3 py-1 text-xs font-semibold rounded-md transition-colors cursor-pointer ${
-                      reviewSample === "domestic"
-                        ? "bg-blue-600 text-white"
-                        : "text-secondary hover:text-primary"
-                    }`}
+                    className={`px-3 py-1 text-xs font-semibold rounded-md transition-colors cursor-pointer ${reviewSample === "domestic"
+                      ? "bg-blue-600 text-white"
+                      : "text-secondary hover:text-primary"
+                      }`}
                   >
                     Domestic (NIFTY)
                   </button>
@@ -406,11 +398,10 @@ export default function AnalyticsShowcaseSection() {
                       key={item.id}
                       type="button"
                       onClick={() => setSelectedPrompt(item)}
-                      className={`w-full text-left p-3.5 rounded-xl border text-xs sm:text-sm font-medium transition-colors cursor-pointer ${
-                        active
-                          ? "bg-blue-600/10 border-blue-500/40 text-primary"
-                          : "bg-base border-default text-secondary hover:text-primary"
-                      }`}
+                      className={`w-full text-left p-3.5 rounded-xl border text-xs sm:text-sm font-medium transition-colors cursor-pointer ${active
+                        ? "bg-blue-600/10 border-blue-500/40 text-primary"
+                        : "bg-base border-default text-secondary hover:text-primary"
+                        }`}
                     >
                       <i className="las la-comment-dots text-blue-600 dark:text-blue-400 mr-2" />
                       {item.prompt}

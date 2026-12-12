@@ -240,8 +240,8 @@ export default function TransactionsPage() {
       </div>
 
       {/* Filter Toolbar */}
-      <div className="rounded-2xl bg-surface border border-default p-3 sm:p-3.5 flex flex-wrap items-center gap-2.5 shadow-sm">
-        <div className="flex-1 min-w-[200px]">
+      <div className="rounded-2xl bg-surface border border-default p-3 sm:p-3.5 flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5 shadow-sm">
+        <div className="w-full sm:flex-1 sm:min-w-[200px]">
           <Input
             placeholder="Search by Transaction ID (TxID), plan, or network..."
             value={searchTx}

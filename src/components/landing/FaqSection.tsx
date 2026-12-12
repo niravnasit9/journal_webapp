@@ -67,9 +67,8 @@ export default function FaqSection() {
                     {faq.question}
                   </span>
                   <i
-                    className={`las ${
-                      isOpen ? "la-minus text-blue-600 dark:text-blue-400" : "la-plus text-muted"
-                    } text-lg shrink-0 transition-transform`}
+                    className={`las ${isOpen ? "la-minus text-blue-600 dark:text-blue-400" : "la-plus text-muted"
+                      } text-lg shrink-0 transition-transform`}
                   />
                 </button>
                 {isOpen && (
