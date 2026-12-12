@@ -2,9 +2,10 @@
 
 import { useState, useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { doc, getDoc, collection, query, where, getDocs, updateDoc, deleteDoc } from "firebase/firestore";
+import { doc, getDoc, collection, query, where, getDocs, updateDoc, deleteDoc, onSnapshot } from "firebase/firestore";
 import { db } from "@/lib/firebase/config";
 import { UserDoc, Transaction, TradeDoc, FundedAccountRulesDoc } from "@/lib/firebase/schema";
+import { fetchDynamicPricingConfig, getDefaultDynamicPlans, PricingPlan } from "@/lib/pricingConfig";
 import LoadingSpinner from "@/components/ui/LoadingSpinner";
 import toast from "react-hot-toast";
 
@@ -15,6 +16,7 @@ export default function UserCRMProfile() {
 
   const [loading, setLoading] = useState(true);
   const [user, setUser] = useState<UserDoc | null>(null);
+  const [plans, setPlans] = useState<PricingPlan[]>(() => getDefaultDynamicPlans());
   const [ltv, setLtv] = useState(0);
   const [tradesCount, setTradesCount] = useState(0);
   const [winRate, setWinRate] = useState(0);
@@ -25,7 +27,15 @@ export default function UserCRMProfile() {
 
   useEffect(() => {
     if (!userId) return;
+    fetchDynamicPricingConfig().then((cfg) => setPlans(cfg.plans)).catch(() => {});
     fetchUserData();
+
+    const unsubUser = onSnapshot(doc(db, "users", userId), (snap) => {
+      if (snap.exists()) {
+        setUser({ ...snap.data(), id: snap.id } as UserDoc);
+      }
+    });
+    return () => unsubUser();
   }, [userId]);
 
   const fetchUserData = async () => {
@@ -127,12 +137,13 @@ export default function UserCRMProfile() {
             <div className="flex items-center gap-3">
               <span className="text-sm font-mono text-secondary">{user.email}</span>
               <span className={`px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-widest border shadow-[0_0_10px_rgba(currentColor,0.1)] ${
-                user.subscription_tier === 'elite' ? 'bg-purple-500/10 text-purple-400 border-purple-500/20 shadow-purple-500/20' :
-                user.subscription_tier === 'pro' ? 'bg-blue-500/10 text-blue-400 border-blue-500/20 shadow-blue-500/20' :
-                user.subscription_tier === 'starter' ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20 shadow-emerald-500/20' :
-                'bg-elevated text-secondary border-strong'
+                user.subscription_tier === 'elite' ? 'bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/20 shadow-purple-500/20' :
+                user.subscription_tier === 'pro' ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20 shadow-blue-500/20' :
+                user.subscription_tier === 'starter' ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20 shadow-emerald-500/20' :
+                user.subscription_tier === 'free' ? 'bg-elevated text-secondary border-strong' :
+                'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/20 shadow-indigo-500/20'
               }`}>
-                {user.subscription_tier} Tier
+                {(plans.find((p) => p.id.toLowerCase() === (user.subscription_tier || "free").toLowerCase())?.name || user.subscription_tier)} Tier
               </span>
             </div>
           </div>
@@ -156,7 +167,9 @@ export default function UserCRMProfile() {
             <div className="premium-inner-box p-4 flex justify-between items-center">
               <span className="text-xs font-bold text-muted uppercase tracking-widest">Plan Expiry</span>
               <span className="font-mono text-primary text-sm">
-                {user.plan_expires_at ? new Date(user.plan_expires_at).toLocaleDateString() : "Lifetime"}
+                {!user.plan_expires_at || new Date(user.plan_expires_at).getTime() > Date.now() + 10 * 365 * 24 * 60 * 60 * 1000
+                  ? "Lifetime"
+                  : new Date(user.plan_expires_at).toLocaleDateString()}
               </span>
             </div>
             <div className="premium-inner-box p-4 flex justify-between items-center">

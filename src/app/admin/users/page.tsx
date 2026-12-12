@@ -1,9 +1,10 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { collection, query, getDocs, deleteDoc, doc, where, updateDoc } from "firebase/firestore";
+import { collection, query, getDocs, deleteDoc, doc, where, updateDoc, onSnapshot } from "firebase/firestore";
 import { db } from "@/lib/firebase/config";
 import { UserDoc } from "@/lib/firebase/schema";
+import { fetchDynamicPricingConfig, getDefaultDynamicPlans, PricingPlan } from "@/lib/pricingConfig";
 import Link from "next/link";
 import toast from "react-hot-toast";
 import LoadingSpinner from "@/components/ui/LoadingSpinner";
@@ -14,6 +15,7 @@ import { Button } from "@/components/ui/Button";
 
 export default function AdminUsersPage() {
   const [users, setUsers] = useState<UserDoc[]>([]);
+  const [plans, setPlans] = useState<PricingPlan[]>(() => getDefaultDynamicPlans());
   const [loading, setLoading] = useState(true);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   
@@ -27,21 +29,44 @@ export default function AdminUsersPage() {
   const [customDays, setCustomDays] = useState<string>("");
 
   useEffect(() => {
-    fetchUsers();
+    fetchDynamicPricingConfig().then((cfg) => setPlans(cfg.plans)).catch(() => {});
+
+    const unsubUsers = onSnapshot(
+      query(collection(db, "users")),
+      (snap) => {
+        const userList = snap.docs.map((d) => ({ ...d.data(), uid: d.id } as UserDoc));
+        setUsers(userList);
+        setLoading(false);
+      },
+      (error) => {
+        console.error("Failed to fetch users", error);
+        toast.error("Failed to fetch users.");
+        setLoading(false);
+      }
+    );
+
+    const unsubPlans = onSnapshot(
+      doc(db, "settings", "pricing_plans"),
+      () => {
+        fetchDynamicPricingConfig().then((cfg) => setPlans(cfg.plans)).catch(() => {});
+      },
+      () => {}
+    );
+
+    return () => {
+      unsubUsers();
+      unsubPlans();
+    };
   }, []);
 
   const fetchUsers = async () => {
     try {
-      setLoading(true);
       const q = query(collection(db, "users"));
       const snap = await getDocs(q);
       const userList = snap.docs.map(d => ({ ...d.data(), uid: d.id } as UserDoc));
       setUsers(userList);
     } catch (error) {
       console.error("Failed to fetch users", error);
-      toast.error("Failed to fetch users.");
-    } finally {
-      setLoading(false);
     }
   };
 
@@ -153,15 +178,20 @@ export default function AdminUsersPage() {
   };
 
   const renderPlanBadge = (tier: string | undefined) => {
-    switch (tier) {
+    const key = (tier || "free").toLowerCase();
+    const matched = plans.find((p) => p.id.toLowerCase() === key);
+    const label = matched?.name || key.toUpperCase();
+    switch (key) {
       case 'elite':
-        return <span className="bg-amber-500/10 text-amber-400 border border-amber-500/20 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-widest">Elite</span>;
+        return <span className="bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-widest">{label}</span>;
       case 'pro':
-        return <span className="bg-teal-500/10 text-teal-400 border border-teal-500/20 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-widest">Pro</span>;
+        return <span className="bg-teal-500/10 text-teal-600 dark:text-teal-400 border border-teal-500/20 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-widest">{label}</span>;
       case 'starter':
-        return <span className="bg-blue-500/10 text-blue-400 border border-blue-500/20 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-widest">Starter</span>;
+        return <span className="bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-widest">{label}</span>;
+      case 'free':
+        return <span className="bg-elevated text-secondary border border-strong px-3 py-1 rounded-full text-xs font-bold uppercase tracking-widest">{label}</span>;
       default:
-        return <span className="bg-elevated text-neutral-300 border border-strong px-3 py-1 rounded-full text-xs font-bold uppercase tracking-widest">Free</span>;
+        return <span className="bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-widest">{label}</span>;
     }
   };
 
@@ -295,12 +325,7 @@ export default function AdminUsersPage() {
               <div>
                 <label className="label-premium mb-3 block">1. Select Plan Tier</label>
                 <div className="grid grid-cols-2 gap-3">
-                  {[
-                    { id: 'free', label: 'Free' },
-                    { id: 'starter', label: 'Starter' },
-                    { id: 'pro', label: 'Pro' },
-                    { id: 'elite', label: 'Elite' },
-                  ].map(plan => (
+                  {plans.map(plan => (
                     <div 
                       key={plan.id}
                       onClick={() => setSelectedTier(plan.id)}
@@ -310,8 +335,8 @@ export default function AdminUsersPage() {
                           : 'border-default bg-elevated hover:bg-elevated/50'
                       }`}
                     >
-                      <span className={`text-sm font-bold uppercase tracking-widest ${selectedTier === plan.id ? 'text-blue-400' : 'text-secondary'}`}>
-                        {plan.label}
+                      <span className={`text-sm font-bold uppercase tracking-widest ${selectedTier === plan.id ? 'text-blue-600 dark:text-blue-400' : 'text-secondary'}`}>
+                        {plan.name}
                       </span>
                     </div>
                   ))}

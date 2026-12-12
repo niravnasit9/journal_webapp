@@ -1,15 +1,17 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { collection, getDocs, query, doc, updateDoc } from "firebase/firestore";
+import { collection, query, doc, updateDoc, onSnapshot } from "firebase/firestore";
 import { db } from "@/lib/firebase/config";
 import { UserDoc } from "@/lib/firebase/schema";
+import { fetchDynamicPricingConfig, getDefaultDynamicPlans, PricingPlan } from "@/lib/pricingConfig";
 import LoadingSpinner from "@/components/ui/LoadingSpinner";
 import toast from "react-hot-toast";
 
 export default function AdminSubscriptionsPage() {
   const [loading, setLoading] = useState(true);
   const [users, setUsers] = useState<UserDoc[]>([]);
+  const [plans, setPlans] = useState<PricingPlan[]>(() => getDefaultDynamicPlans());
   const [filter, setFilter] = useState<"All" | "Active" | "Expiring Soon" | "Expired">("All");
   const [searchQuery, setSearchQuery] = useState("");
 
@@ -18,38 +20,55 @@ export default function AdminSubscriptionsPage() {
   const [currentUser, setCurrentUser] = useState<UserDoc | null>(null);
   
   // Access Modal States
-  const [selectedTier, setSelectedTier] = useState<"FREE" | "STARTER" | "PRO" | "ELITE">("FREE");
+  const [selectedTier, setSelectedTier] = useState<string>("FREE");
   const [selectedDuration, setSelectedDuration] = useState<"1_MONTH" | "3_MONTHS" | "1_YEAR" | "LIFETIME" | "CUSTOM">("1_MONTH");
   const [customExpiry, setCustomExpiry] = useState<string>("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
-    fetchUsers();
+    fetchDynamicPricingConfig().then((cfg) => setPlans(cfg.plans)).catch(() => {});
+
+    const unsubUsers = onSnapshot(
+      query(collection(db, "users")),
+      (uSnap) => {
+        const dbUsers: UserDoc[] = [];
+        uSnap.docs.forEach((d) => {
+          dbUsers.push({ ...d.data(), id: d.id } as UserDoc);
+        });
+        setUsers(dbUsers);
+        setLoading(false);
+      },
+      (error) => {
+        console.error("Failed to load users:", error);
+        toast.error("Failed to load subscriptions");
+        setLoading(false);
+      }
+    );
+
+    const unsubPlans = onSnapshot(
+      doc(db, "settings", "pricing_plans"),
+      () => {
+        fetchDynamicPricingConfig().then((cfg) => setPlans(cfg.plans)).catch(() => {});
+      },
+      () => {}
+    );
+
+    return () => {
+      unsubUsers();
+      unsubPlans();
+    };
   }, []);
 
-  const fetchUsers = async () => {
-    try {
-      setLoading(true);
-      const uSnap = await getDocs(query(collection(db, "users")));
-      const dbUsers: UserDoc[] = [];
-      uSnap.docs.forEach(d => {
-        dbUsers.push({ ...d.data(), id: d.id } as UserDoc);
-      });
-      setUsers(dbUsers);
-    } catch (error) {
-      console.error("Failed to load users:", error);
-      toast.error("Failed to load subscriptions");
-    } finally {
-      setLoading(false);
-    }
-  };
-
   const getStatus = (user: UserDoc) => {
-    if (user.subscription_tier === "free") return "FREE";
+    const t = (user.subscription_tier || "free").toLowerCase();
+    if (t === "free") return "FREE";
     if (!user.plan_expires_at) return "LIFETIME";
     
     const expiry = new Date(user.plan_expires_at);
     const now = new Date();
+    if (expiry.getTime() > now.getTime() + 10 * 365 * 24 * 60 * 60 * 1000) {
+      return "LIFETIME";
+    }
     const diffDays = Math.ceil((expiry.getTime() - now.getTime()) / (1000 * 3600 * 24));
     
     if (diffDays < 0) return "EXPIRED";
@@ -102,7 +121,6 @@ export default function AdminSubscriptionsPage() {
       
       toast.success("User access updated successfully");
       setIsModalOpen(false);
-      fetchUsers();
     } catch (error: any) {
       console.error("Update failed:", error);
       toast.error("Failed to update access: " + error.message);
@@ -232,10 +250,24 @@ export default function AdminSubscriptionsPage() {
                         </div>
                       </td>
                       <td className="px-6 py-4">
-                        {user.subscription_tier === "free" && <span className="bg-elevated text-neutral-300 px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-widest">Free</span>}
-                        {user.subscription_tier === "starter" && <span className="bg-blue-500/10 text-blue-400 border border-blue-500/20 px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-widest">Starter</span>}
-                        {user.subscription_tier === "pro" && <span className="bg-teal-500/10 text-teal-400 border border-teal-500/20 px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-widest">Pro</span>}
-                        {user.subscription_tier === "elite" && <span className="bg-amber-500/10 text-amber-400 border border-amber-500/20 px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-widest shadow-sm">Elite</span>}
+                        {(() => {
+                          const tierKey = (user.subscription_tier || "free").toLowerCase();
+                          const matchedPlan = plans.find((p) => p.id.toLowerCase() === tierKey);
+                          const label = matchedPlan?.name || tierKey.toUpperCase();
+                          if (tierKey === "free") {
+                            return <span className="bg-elevated text-secondary border border-default px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-widest">{label}</span>;
+                          }
+                          if (tierKey === "starter") {
+                            return <span className="bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-widest">{label}</span>;
+                          }
+                          if (tierKey === "pro") {
+                            return <span className="bg-teal-500/10 text-teal-600 dark:text-teal-400 border border-teal-500/20 px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-widest">{label}</span>;
+                          }
+                          if (tierKey === "elite") {
+                            return <span className="bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-widest shadow-sm">{label}</span>;
+                          }
+                          return <span className="bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20 px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-widest">{label}</span>;
+                        })()}
                       </td>
                       <td className="px-6 py-4">
                         {status === "FREE" && <span className="text-muted font-bold text-xs">—</span>}
@@ -291,23 +323,25 @@ export default function AdminSubscriptionsPage() {
               {/* Step 1: Tier Selection */}
               <div>
                 <label className="text-[10px] font-bold text-muted uppercase tracking-widest block mb-3">Step 1: Select Tier</label>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                  {(["FREE", "STARTER", "PRO", "ELITE"] as const).map(tier => (
-                    <button
-                      key={tier}
-                      onClick={() => setSelectedTier(tier)}
-                      className={`py-2 px-1 text-center rounded-xl text-xs font-bold uppercase tracking-widest transition-all border ${
-                        selectedTier === tier 
-                          ? tier === "FREE" ? "bg-elevated text-primary border-strong" 
-                          : tier === "STARTER" ? "bg-blue-500/20 text-blue-600 dark:text-blue-400 border-blue-500" 
-                          : tier === "PRO" ? "bg-teal-500/20 text-teal-600 dark:text-teal-400 border-teal-500" 
-                          : "bg-amber-500/20 text-amber-600 dark:text-amber-400 border-amber-500 shadow-sm"
-                          : "bg-elevated text-muted border-default hover:border-strong"
-                      }`}
-                    >
-                      {tier}
-                    </button>
-                  ))}
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  {plans.map((p) => {
+                    const tierUpper = p.id.toUpperCase();
+                    const isSel = selectedTier === tierUpper;
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => setSelectedTier(tierUpper)}
+                        className={`py-2 px-2 text-center rounded-xl text-xs font-bold uppercase tracking-wider transition-all border cursor-pointer truncate ${
+                          isSel
+                            ? "bg-blue-600 text-white border-blue-600 shadow-sm"
+                            : "bg-elevated text-secondary border-default hover:border-strong hover:text-primary"
+                        }`}
+                      >
+                        {p.name}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
