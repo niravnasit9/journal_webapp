@@ -58,6 +58,7 @@ function CheckoutContent() {
   const [upiNote, setUpiNote] = useState("");
   const [upiSubmitted, setUpiSubmitted] = useState<{ transactionId: string; utr: string } | null>(null);
   const [upiRejected, setUpiRejected] = useState(false);
+  const [upiWaitSeconds, setUpiWaitSeconds] = useState(300); // 5-minute verification countdown
   const [cryptoOptions, setCryptoOptions] = useState<PaymentMethod[]>([]);
   const [selectedCryptoId, setSelectedCryptoId] = useState<string>("");
   const [cryptoInvoiceActive, setCryptoInvoiceActive] = useState(false);
@@ -179,21 +180,45 @@ function CheckoutContent() {
 
   useEffect(() => {
     if (!upiSubmitted?.transactionId) return;
+    setUpiWaitSeconds(300);
+
+    const countdown = setInterval(() => {
+      setUpiWaitSeconds((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+
     const txRef = doc(db, "transactions", upiSubmitted.transactionId);
-    const unsub = onSnapshot(txRef, (snap) => {
-      if (!snap.exists()) return;
-      const status = String(snap.data()?.status || "").toLowerCase();
+
+    const handleSnapData = (data: any) => {
+      const status = String(data?.status || "").toLowerCase();
       if (status === "success" || status === "verified" || status === "completed") {
         setTxid(upiSubmitted.utr);
         setIsSuccess(true);
-        toast.success("UPI payment verified! Your plan is now active.");
-      } else if (status === "failed") {
+        toast.success(`Congratulations! Your ${plan?.name || "selected"} plan is now active.`);
+      } else if (status === "failed" || status === "rejected") {
         setUpiRejected(true);
-        toast.error("UPI payment was marked failed. Please check your UTR or contact support.");
+        toast.error("UPI payment could not be verified. Please check your UTR or contact support.");
       }
+    };
+
+    const unsub = onSnapshot(txRef, (snap) => {
+      if (snap.exists()) handleSnapData(snap.data());
     });
-    return () => unsub();
-  }, [upiSubmitted]);
+
+    // Fallback poll every 5s in case WebChannel/long-polling misses a push
+    const poll = setInterval(() => {
+      getDoc(txRef)
+        .then((snap) => {
+          if (snap.exists()) handleSnapData(snap.data());
+        })
+        .catch(() => {});
+    }, 5000);
+
+    return () => {
+      clearInterval(countdown);
+      clearInterval(poll);
+      unsub();
+    };
+  }, [upiSubmitted, plan?.name]);
 
   if (loading || loadingPlans) {
     return (
@@ -500,16 +525,39 @@ function CheckoutContent() {
 
           <div>
             <h1 className="text-2xl font-extrabold text-primary tracking-tight mb-2">
-              {upiRejected ? "UPI Payment Rejected" : "Waiting for UPI Verification"}
+              {upiRejected ? "UPI Payment Rejected" : "Verifying Your UPI Payment"}
             </h1>
+            {!upiRejected && (
+              <div className="my-4 space-y-2">
+                <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-blue-500/10 border border-blue-500/25 text-blue-600 dark:text-blue-400 font-mono text-sm font-extrabold">
+                  <i className="las la-hourglass-half animate-spin text-base"></i>
+                  <span>
+                    {Math.floor(upiWaitSeconds / 60)
+                      .toString()
+                      .padStart(2, "0")}
+                    :{(upiWaitSeconds % 60).toString().padStart(2, "0")}
+                  </span>
+                </div>
+                <div className="w-full h-1.5 bg-elevated rounded-full overflow-hidden">
+                  <div
+                    className="h-full bg-blue-600 transition-all duration-1000"
+                    style={{ width: `${Math.max(4, (upiWaitSeconds / 300) * 100)}%` }}
+                  />
+                </div>
+              </div>
+            )}
             <p className="text-sm text-secondary leading-relaxed">
               {upiRejected ? (
                 <>
                   UTR <strong className="font-mono text-primary">{upiSubmitted.utr}</strong> could not be verified. Please double-check your UTR or retry below.
                 </>
+              ) : upiWaitSeconds > 0 ? (
+                <>
+                  Checking your payment of <strong className="text-primary">₹{inrAmount.toLocaleString("en-IN")}</strong> automatically (usually confirms within 1–5 minutes). Keep this screen open — you will see a confirmation as soon as it&apos;s approved.
+                </>
               ) : (
                 <>
-                  Your payment of <strong className="text-primary">₹{inrAmount.toLocaleString("en-IN")}</strong> is being verified. Keep this page open — it will automatically advance to <strong className="text-primary">Payment Successful</strong> once confirmed.
+                  Still waiting for confirmation on <strong className="text-primary">₹{inrAmount.toLocaleString("en-IN")}</strong>. We&apos;re still checking automatically — you can keep this page open or check <strong className="text-primary">View Ledger</strong>.
                 </>
               )}
             </p>
@@ -575,9 +623,11 @@ function CheckoutContent() {
               <i className="las la-check text-4xl font-bold"></i>
             </div>
 
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-primary tracking-tight mb-2">Payment Successful</h1>
-            <p className="text-slate-500 dark:text-slate-400 mb-8 text-sm sm:text-base">
-              Your account has been upgraded and your features are now active.
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-primary tracking-tight mb-2">
+              Congratulations! 🎉
+            </h1>
+            <p className="text-slate-600 dark:text-slate-300 mb-8 text-sm sm:text-base">
+              Your <strong className="text-slate-900 dark:text-white">{plan.name}</strong> plan is now active and ready in your dashboard.
             </p>
 
             {/* Receipt Card */}
