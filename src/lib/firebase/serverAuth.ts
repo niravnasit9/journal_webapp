@@ -1,6 +1,5 @@
 import { NextRequest } from "next/server";
 import { initializeApp, getApps, cert, App } from "firebase-admin/app";
-import { getAuth } from "firebase-admin/auth";
 import { getFirestore, Firestore } from "firebase-admin/firestore";
 import { doc, getDoc } from "firebase/firestore";
 import { db as clientDb } from "@/lib/firebase/config";
@@ -136,6 +135,7 @@ export async function verifyRequestAuth(
   const adminApp = getAdminApp();
   if (adminApp) {
     try {
+      const { getAuth } = await import("firebase-admin/auth");
       const decoded = await getAuth(adminApp).verifyIdToken(idToken, true);
       const isAdmin = await checkIsAdmin(decoded.uid, decoded.admin === true);
       return {
@@ -143,8 +143,11 @@ export async function verifyRequestAuth(
         email: decoded.email,
         isAdmin,
       };
-    } catch {
-      return null;
+    } catch (err: any) {
+      // If firebase-admin/auth fails due to ERR_REQUIRE_ESM, fall through to Identity Toolkit lookup
+      if (!String(err?.message || "").includes("ERR_REQUIRE_ESM") && !String(err?.code || "").includes("ERR_REQUIRE_ESM")) {
+        return null;
+      }
     }
   }
 
