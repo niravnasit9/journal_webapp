@@ -12,6 +12,18 @@ export interface VerifiedUser {
 }
 
 let adminAppInstance: App | null = null;
+export let lastAdminInitError: string | null = null;
+
+function normalizePemKey(rawKey: string): string {
+  let k = rawKey.replace(/\\r\\n/g, "\n").replace(/\\n/g, "\n").replace(/\r\n/g, "\n").trim();
+  if (!k.includes("\n") && k.includes("-----BEGIN PRIVATE KEY-----")) {
+    k = k
+      .replace("-----BEGIN PRIVATE KEY-----", "-----BEGIN PRIVATE KEY-----\n")
+      .replace("-----END PRIVATE KEY-----", "\n-----END PRIVATE KEY-----")
+      .replace(/ +/g, "\n");
+  }
+  return k;
+}
 
 function getAdminApp(): App | null {
   if (adminAppInstance) return adminAppInstance;
@@ -35,7 +47,7 @@ function getAdminApp(): App | null {
       let parsed: any = null;
       try {
         parsed = JSON.parse(jsonStr);
-      } catch {
+      } catch (parseErr: any) {
         // Fallback when pasted into Vercel with literal newlines inside private_key
         const emailMatch = jsonStr.match(/"client_email"\s*:\s*"([^"]+)"/);
         const keyMatch = jsonStr.match(/"private_key"\s*:\s*"([\s\S]*?-----END PRIVATE KEY-----[\\rn\s]*)"/);
@@ -46,23 +58,26 @@ function getAdminApp(): App | null {
             client_email: emailMatch[1],
             private_key: keyMatch[1],
           };
+        } else {
+          lastAdminInitError = `json_parse_failed (startsWithBrace=${cleaned.startsWith("{")}, len=${cleaned.length}): ${parseErr?.message || "invalid"}`;
         }
       }
 
       if (parsed && typeof parsed.private_key === "string") {
-        parsed.private_key = parsed.private_key.replace(/\\r\\n/g, "\n").replace(/\\n/g, "\n").replace(/\r\n/g, "\n");
+        parsed.private_key = normalizePemKey(parsed.private_key);
       }
       if (parsed) {
         adminAppInstance = initializeApp(
           { credential: cert(parsed) },
           "server-admin"
         );
+        lastAdminInitError = null;
         return adminAppInstance;
       }
     }
 
     const clientEmail = process.env.FIREBASE_CLIENT_EMAIL;
-    const privateKey = process.env.FIREBASE_PRIVATE_KEY?.replace(/\\n/g, "\n");
+    const privateKey = process.env.FIREBASE_PRIVATE_KEY ? normalizePemKey(process.env.FIREBASE_PRIVATE_KEY) : undefined;
     const projectId = process.env.FIREBASE_PROJECT_ID || "journalreview";
 
     if (clientEmail && privateKey) {
@@ -70,9 +85,11 @@ function getAdminApp(): App | null {
         { credential: cert({ projectId, clientEmail, privateKey }) },
         "server-admin"
       );
+      lastAdminInitError = null;
       return adminAppInstance;
     }
-  } catch (err) {
+  } catch (err: any) {
+    lastAdminInitError = err?.message || "firebase_admin_init_failed";
     console.error("Failed to initialize firebase-admin:", err);
   }
 

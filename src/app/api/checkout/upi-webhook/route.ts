@@ -61,10 +61,13 @@ export async function POST(request: Request) {
     }
 
     let adminDb: any = null;
+    let initReason: string | null = null;
     try {
-      const { getAdminFirestore } = await import("@/lib/firebase/serverAuth");
-      adminDb = getAdminFirestore();
-    } catch (e) {
+      const mod = await import("@/lib/firebase/serverAuth");
+      adminDb = mod.getAdminFirestore();
+      initReason = mod.lastAdminInitError;
+    } catch (e: any) {
+      initReason = e?.message || "dynamic_import_failed";
       console.error("serverAuth dynamic import error:", e);
     }
 
@@ -76,9 +79,10 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           error: hasEnvKey
-            ? "Webhook secret verified, FIREBASE_SERVICE_ACCOUNT_KEY is present in Vercel but failed to parse. Use base64 or separate FIREBASE_CLIENT_EMAIL + FIREBASE_PRIVATE_KEY."
+            ? `Webhook secret verified, FIREBASE_SERVICE_ACCOUNT_KEY is present in Vercel but failed to parse/init (${initReason || "unknown"}).`
             : "Webhook secret verified, but FIREBASE_SERVICE_ACCOUNT_KEY is not configured (or not redeployed) in Vercel Environment Variables.",
           keyPresent: hasEnvKey,
+          initReason,
         },
         { status: 503 }
       );
