@@ -69,10 +69,16 @@ export async function POST(request: Request) {
     }
 
     if (!adminDb) {
+      const hasEnvKey = Boolean(
+        process.env.FIREBASE_SERVICE_ACCOUNT_KEY ||
+          (process.env.FIREBASE_CLIENT_EMAIL && process.env.FIREBASE_PRIVATE_KEY)
+      );
       return NextResponse.json(
         {
-          error:
-            "Webhook secret verified, but FIREBASE_SERVICE_ACCOUNT_KEY is not configured in Vercel Environment Variables. Add it in Vercel for server auto-approval, or approve manually in /admin/billing.",
+          error: hasEnvKey
+            ? "Webhook secret verified, FIREBASE_SERVICE_ACCOUNT_KEY is present in Vercel but failed to parse. Use base64 or separate FIREBASE_CLIENT_EMAIL + FIREBASE_PRIVATE_KEY."
+            : "Webhook secret verified, but FIREBASE_SERVICE_ACCOUNT_KEY is not configured (or not redeployed) in Vercel Environment Variables.",
+          keyPresent: hasEnvKey,
         },
         { status: 503 }
       );

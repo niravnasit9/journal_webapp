@@ -24,11 +24,17 @@ function getAdminApp(): App | null {
   try {
     const serviceAccountRaw = process.env.FIREBASE_SERVICE_ACCOUNT_KEY;
     if (serviceAccountRaw) {
-      const parsed = JSON.parse(
-        serviceAccountRaw.trim().startsWith("{")
-          ? serviceAccountRaw
-          : Buffer.from(serviceAccountRaw, "base64").toString("utf8")
-      );
+      let cleaned = serviceAccountRaw.trim();
+      if ((cleaned.startsWith("'") && cleaned.endsWith("'")) || (cleaned.startsWith('"') && cleaned.endsWith('"') && !cleaned.startsWith('{"'))) {
+        cleaned = cleaned.slice(1, -1).trim();
+      }
+      const jsonStr = cleaned.startsWith("{")
+        ? cleaned
+        : Buffer.from(cleaned, "base64").toString("utf8");
+      const parsed = JSON.parse(jsonStr);
+      if (parsed && typeof parsed.private_key === "string") {
+        parsed.private_key = parsed.private_key.replace(/\\n/g, "\n");
+      }
       adminAppInstance = initializeApp(
         { credential: cert(parsed) },
         "server-admin"

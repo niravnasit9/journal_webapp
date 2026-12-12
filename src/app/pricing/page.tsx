@@ -48,12 +48,6 @@ export default function PricingPage() {
   useEffect(() => {
     const fetchSettings = async () => {
       try {
-        const docRef = doc(db, "settings", "global");
-        const docSnap = await getDoc(docRef);
-        if (docSnap.exists()) {
-          setGlobalSettings(docSnap.data());
-        }
-
         const cfg = await fetchDynamicPricingConfig();
         const activeOnly = cfg.plans.filter((p) => p.isActive !== false);
         setPricingPlans(activeOnly);
@@ -61,12 +55,18 @@ export default function PricingPage() {
         if (cfg.settings.enabledIntervals.length > 0 && !cfg.settings.enabledIntervals.includes(billingCycle)) {
           setBillingCycle(cfg.settings.enabledIntervals[0]);
         }
-        
+
+        const docRef = doc(db, "settings", "global");
+        const docSnap = await getDoc(docRef);
+        if (docSnap.exists()) {
+          setGlobalSettings(docSnap.data());
+        }
+
         const autoSnap = await getDocs(collection(db, "auto_discounts"));
         const autos = autoSnap.docs.map(d => ({ id: d.id, ...d.data() } as AutoDiscount)).filter(a => a.is_active);
         setAutoDiscounts(autos);
       } catch (e) {
-        console.error("Failed to load settings", e);
+        console.warn("Failed to load settings (using defaults):", e);
       }
     };
     fetchSettings();
