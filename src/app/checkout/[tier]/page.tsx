@@ -704,8 +704,16 @@ function CheckoutContent() {
               <div className="text-right font-mono tabular-nums">
                 {appliedCoupon || autoDiscount ? (
                   <>
-                    <div className="text-sm font-bold tracking-tight text-slate-400 line-through">${baseAmount.toFixed(2)}</div>
-                    <div className="text-3xl font-bold tracking-tight text-emerald-600 dark:text-emerald-400">${amount.toFixed(2)}</div>
+                    <div className="text-sm font-bold tracking-tight text-slate-400 line-through">
+                      {paymentMethod === "upi"
+                        ? `₹${Math.max(1, Math.round((hasCustomInr ? customInrBase! : baseAmount * inrRate))).toLocaleString("en-IN")}`
+                        : `$${baseAmount.toFixed(2)}`}
+                    </div>
+                    <div className="text-3xl font-bold tracking-tight text-emerald-600 dark:text-emerald-400">
+                      {paymentMethod === "upi"
+                        ? `₹${inrAmount.toLocaleString("en-IN")}`
+                        : `$${amount.toFixed(2)}`}
+                    </div>
                     <div className="text-xs font-sans font-bold text-emerald-500 mt-1 uppercase">
                       {appliedCoupon ? `${appliedCoupon.discount_pct}% OFF COUPON APPLIED` : `${autoDiscount!.discount_pct}% OFF AUTO-DISCOUNT APPLIED`}
                     </div>
@@ -714,10 +722,16 @@ function CheckoutContent() {
                   <>
                     {activeInterval === "yearly" && fullYearUndiscounted > baseAmount && (
                       <div className="text-sm font-bold tracking-tight text-slate-400 line-through">
-                        ${fullYearUndiscounted.toFixed(2)}
+                        {paymentMethod === "upi"
+                          ? `₹${Math.round(fullYearUndiscounted * inrRate).toLocaleString("en-IN")}`
+                          : `$${fullYearUndiscounted.toFixed(2)}`}
                       </div>
                     )}
-                    <div className="text-3xl font-bold tracking-tight">${amount.toFixed(2)}</div>
+                    <div className="text-3xl font-bold tracking-tight">
+                      {paymentMethod === "upi"
+                        ? `₹${inrAmount.toLocaleString("en-IN")}`
+                        : `$${amount.toFixed(2)}`}
+                    </div>
                     <div className="text-xs font-sans text-slate-500 mt-0.5">
                       {activeInterval === "lifetime"
                         ? "One-time payment"
@@ -727,11 +741,11 @@ function CheckoutContent() {
                     </div>
                   </>
                 )}
-                {displayCurrency === "INR" && (
-                  <div className="text-xs text-slate-500 mt-1">
-                    ≈ ₹{Math.round(amount * inrRate).toLocaleString("en-IN")} INR
-                  </div>
-                )}
+                <div className="text-xs text-slate-500 mt-1">
+                  {paymentMethod === "upi"
+                    ? `≈ $${amount.toFixed(2)} USD`
+                    : `≈ ₹${inrAmount.toLocaleString("en-IN")} INR`}
+                </div>
               </div>
             </div>
 

@@ -15,7 +15,7 @@ import {
   getDefaultDynamicPlans,
 } from "@/lib/pricingConfig";
 import { db } from "@/lib/firebase/config";
-import { doc, getDoc, collection, getDocs, query, where } from "firebase/firestore";
+import { doc, getDoc, collection, getDocs, query, where, onSnapshot } from "firebase/firestore";
 import { AutoDiscount, CouponCode } from "@/lib/firebase/schema";
 import Logo from "@/components/ui/Logo";
 
@@ -70,6 +70,22 @@ export default function PricingPage() {
       }
     };
     fetchSettings();
+
+    // Live listener so admin plan/price updates reflect immediately without refresh
+    const unsubPlans = onSnapshot(
+      doc(db, "settings", "pricing_plans"),
+      () => {
+        fetchDynamicPricingConfig()
+          .then((cfg) => {
+            setPricingPlans(cfg.plans.filter((p) => p.isActive !== false));
+            setPricingSettings(cfg.settings);
+          })
+          .catch(() => {});
+      },
+      () => {}
+    );
+
+    return () => unsubPlans();
   }, []);
 
   if (loading) {

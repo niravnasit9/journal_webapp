@@ -4,9 +4,9 @@ import { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import { useAuth } from "@/lib/firebase/authContext";
 import { useTierAccess } from "@/hooks/useTierAccess";
-import { getPricingPlanList } from "@/lib/pricingConfig";
+import { fetchDynamicPricingConfig, getDefaultDynamicPlans, PricingPlan } from "@/lib/pricingConfig";
 import { db } from "@/lib/firebase/config";
-import { collection, query, where, getDocs } from "firebase/firestore";
+import { collection, query, where, getDocs, onSnapshot } from "firebase/firestore";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
@@ -19,6 +19,11 @@ interface Transaction {
   txid: string;
   tier: string;
   amount: number;
+  amountInr?: number;
+  currency?: "USD" | "INR";
+  paymentMethod?: string;
+  upiId?: string;
+  billingCycle?: string;
   status: "success" | "completed" | "pending" | "failed";
   network?: string;
   tokenSymbol?: string;
@@ -26,11 +31,12 @@ interface Transaction {
 }
 
 export default function TransactionsPage() {
-  const { user, role } = useAuth();
+  const { user, role, tier: authTier, userDoc } = useAuth();
   const { isDemoMode } = useDemo();
   const { activeTierKey } = useTierAccess();
-  const plans = getPricingPlanList();
-  const currentPlan = plans.find((p) => p.id === activeTierKey) || plans[0];
+  const [plans, setPlans] = useState<PricingPlan[]>(() => getDefaultDynamicPlans());
+  const rawTier = (userDoc?.subscription_tier || authTier || activeTierKey || "free").toLowerCase();
+  const currentPlan = plans.find((p) => p.id.toLowerCase() === rawTier);
 
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [loading, setLoading] = useState(true);
@@ -41,66 +47,105 @@ export default function TransactionsPage() {
   const [selectedTx, setSelectedTx] = useState<Transaction | null>(null);
 
   useEffect(() => {
-    if (user) {
-      fetchTransactions();
-    }
-  }, [user, role, isDemoMode]);
+    fetchDynamicPricingConfig().then((cfg) => setPlans(cfg.plans)).catch(() => {});
+  }, []);
 
-  const fetchTransactions = async () => {
+  useEffect(() => {
     if (!user) return;
-    try {
-      setLoading(true);
-      if (role === "admin") {
-        setTransactions(DEMO_TRANSACTIONS as Transaction[]);
-        setLoading(false);
-        return;
-      }
+    if (role === "admin") {
+      setTransactions(DEMO_TRANSACTIONS as Transaction[]);
+      setLoading(false);
+      return;
+    }
 
-      const [txUidSnap, txUserIdSnap, processedSnap] = await Promise.all([
-        getDocs(query(collection(db, "transactions"), where("uid", "==", user.uid))).catch(() => null),
-        getDocs(query(collection(db, "transactions"), where("user_id", "==", user.uid))).catch(() => null),
-        getDocs(query(collection(db, "processed_txids"), where("uid", "==", user.uid))).catch(() => null),
-      ]);
+    setLoading(true);
+    const uidMap = new Map<string, Transaction>();
+    const userIdMap = new Map<string, Transaction>();
+    const processedMap = new Map<string, Transaction>();
 
-      const merged = new Map<string, Transaction>();
+    const normalizeTx = (id: string, data: any, defaultStatus: Transaction["status"]): Transaction => {
+      const txid = String(data.utr || data.txid || id);
+      const rawStatus = String(data.status || defaultStatus).toLowerCase();
+      const normalizedStatus: Transaction["status"] =
+        rawStatus === "success" || rawStatus === "completed" || rawStatus === "verified"
+          ? "success"
+          : rawStatus === "failed" || rawStatus === "rejected"
+          ? "failed"
+          : "pending";
+      const isUpi =
+        String(data.payment_method || data.method || "").toUpperCase() === "UPI" ||
+        String(data.currency || "").toUpperCase() === "INR";
 
-      const addDoc = (id: string, data: any, defaultStatus: Transaction["status"]) => {
-        const txid = String(data.txid || id);
-        const key = txid || id;
-        const rawStatus = String(data.status || defaultStatus).toLowerCase();
-        const normalizedStatus: Transaction["status"] =
-          rawStatus === "success" || rawStatus === "completed"
-            ? "success"
-            : rawStatus === "failed" || rawStatus === "rejected"
-            ? "failed"
-            : "pending";
-
-        merged.set(key, {
-          id,
-          txid,
-          tier: String(data.tier || "starter").toLowerCase(),
-          amount: Number(data.amountUsd ?? data.expectedUsd ?? data.amount ?? 0),
-          status: normalizedStatus,
-          network: data.network,
-          tokenSymbol: data.tokenSymbol,
-          created_at: data.processedAt || data.created_at || data.timestamp || new Date().toISOString(),
-        });
+      return {
+        id,
+        txid,
+        tier: String(data.tier || "starter").toLowerCase(),
+        amount: Number(data.amount_usd ?? data.amountUsd ?? data.expectedUsd ?? data.amount ?? 0),
+        amountInr: typeof data.amount_inr === "number" ? data.amount_inr : undefined,
+        currency: isUpi ? "INR" : "USD",
+        paymentMethod: data.payment_method || data.method || (isUpi ? "UPI" : "Crypto"),
+        upiId: data.upi_id,
+        billingCycle: data.billing_cycle,
+        status: normalizedStatus,
+        network: data.network,
+        tokenSymbol: data.tokenSymbol,
+        created_at: data.processedAt || data.created_at || data.timestamp || new Date().toISOString(),
       };
+    };
 
-      txUidSnap?.docs.forEach((d) => addDoc(d.id, d.data(), "pending"));
-      txUserIdSnap?.docs.forEach((d) => addDoc(d.id, d.data(), "pending"));
-      processedSnap?.docs.forEach((d) => addDoc(d.id, d.data(), "success"));
-
+    const syncMerged = () => {
+      const merged = new Map<string, Transaction>();
+      uidMap.forEach((v, k) => merged.set(k, v));
+      userIdMap.forEach((v, k) => merged.set(k, v));
+      processedMap.forEach((v, k) => merged.set(k, v));
       const list = Array.from(merged.values()).sort(
         (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
       );
       setTransactions(list);
-    } catch (error) {
-      console.error("Failed to fetch transactions:", error);
-    } finally {
       setLoading(false);
-    }
-  };
+    };
+
+    const unsubUid = onSnapshot(
+      query(collection(db, "transactions"), where("uid", "==", user.uid)),
+      (snap) => {
+        uidMap.clear();
+        snap.docs.forEach((d) => {
+          const item = normalizeTx(d.id, d.data(), "pending");
+          uidMap.set(item.txid || d.id, item);
+        });
+        syncMerged();
+      },
+      () => setLoading(false)
+    );
+
+    const unsubUserId = onSnapshot(
+      query(collection(db, "transactions"), where("user_id", "==", user.uid)),
+      (snap) => {
+        userIdMap.clear();
+        snap.docs.forEach((d) => {
+          const item = normalizeTx(d.id, d.data(), "pending");
+          userIdMap.set(item.txid || d.id, item);
+        });
+        syncMerged();
+      },
+      () => setLoading(false)
+    );
+
+    getDocs(query(collection(db, "processed_txids"), where("uid", "==", user.uid)))
+      .then((snap) => {
+        snap.docs.forEach((d) => {
+          const item = normalizeTx(d.id, d.data(), "success");
+          processedMap.set(item.txid || d.id, item);
+        });
+        syncMerged();
+      })
+      .catch(() => {});
+
+    return () => {
+      unsubUid();
+      unsubUserId();
+    };
+  }, [user, role, isDemoMode]);
 
   const getStatusBadge = (status: string) => {
     switch (status.toLowerCase()) {
@@ -146,19 +191,31 @@ export default function TransactionsPage() {
   }, [transactions, statusFilter, tierFilter, searchTx]);
 
   const summary = useMemo(() => {
-    let totalPaid = 0;
+    let totalPaidUsd = 0;
+    let totalPaidInr = 0;
     let paidCount = 0;
     let pendingCount = 0;
     transactions.forEach((tx) => {
       if (tx.status === "success" || tx.status === "completed") {
-        totalPaid += tx.amount || 0;
+        if (tx.currency === "INR" && typeof tx.amountInr === "number") {
+          totalPaidInr += tx.amountInr;
+        } else {
+          totalPaidUsd += tx.amount || 0;
+        }
         paidCount++;
       } else if (tx.status === "pending") {
         pendingCount++;
       }
     });
-    return { totalPaid, paidCount, pendingCount };
+    return { totalPaidUsd, totalPaidInr, paidCount, pendingCount };
   }, [transactions]);
+
+  const formatTxAmount = (tx: Transaction) => {
+    if (tx.currency === "INR" && typeof tx.amountInr === "number") {
+      return `₹${tx.amountInr.toLocaleString("en-IN")}`;
+    }
+    return `$${tx.amount.toFixed(2)}`;
+  };
 
   if (loading) {
     return (
@@ -207,7 +264,7 @@ export default function TransactionsPage() {
               Current Plan
             </span>
             <span className="text-xl font-extrabold text-primary capitalize mt-1 block">
-              {currentPlan.name}
+              {currentPlan?.name || rawTier.toUpperCase()}
             </span>
           </div>
           <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
@@ -220,7 +277,11 @@ export default function TransactionsPage() {
             Total Paid
           </span>
           <span className="text-xl font-mono tabular-nums font-extrabold text-emerald-600 dark:text-emerald-400 mt-1 block">
-            ${summary.totalPaid.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            {summary.totalPaidInr > 0 && summary.totalPaidUsd > 0
+              ? `₹${summary.totalPaidInr.toLocaleString("en-IN")} + $${summary.totalPaidUsd.toFixed(2)}`
+              : summary.totalPaidInr > 0
+              ? `₹${summary.totalPaidInr.toLocaleString("en-IN")}`
+              : `$${summary.totalPaidUsd.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
           </span>
         </div>
 
@@ -345,14 +406,14 @@ export default function TransactionsPage() {
                       </td>
                       <td className="py-3.5 px-5 text-xs font-bold text-primary capitalize">
                         <span>{tx.tier}</span>
-                        {tx.network && (
+                        {(tx.network || tx.paymentMethod) && (
                           <span className="ml-2 text-[10px] font-mono px-1.5 py-0.5 rounded bg-base border border-default text-muted">
-                            {tx.network}
+                            {tx.network || tx.paymentMethod}
                           </span>
                         )}
                       </td>
                       <td className="py-3.5 px-5 text-sm font-mono tabular-nums font-bold text-primary text-right">
-                        ${tx.amount.toFixed(2)}
+                        {formatTxAmount(tx)}
                       </td>
                       <td className="py-3.5 px-5 text-right">{getStatusBadge(tx.status)}</td>
                       <td className="py-3.5 px-5 text-right">
@@ -395,7 +456,7 @@ export default function TransactionsPage() {
                   <div className="flex justify-between items-center">
                     <h4 className="font-bold text-primary capitalize text-sm">{tx.tier} Plan</h4>
                     <span className="font-mono tabular-nums font-extrabold text-primary text-base">
-                      ${tx.amount.toFixed(2)}
+                      {formatTxAmount(tx)}
                     </span>
                   </div>
 
@@ -462,7 +523,7 @@ export default function TransactionsPage() {
                   <div>
                     <p className="text-[10px] font-bold text-muted uppercase tracking-wider mb-1">Amount Paid</p>
                     <p className="text-xl font-mono tabular-nums font-extrabold text-primary">
-                      ${selectedTx.amount.toFixed(2)}
+                      {formatTxAmount(selectedTx)}
                     </p>
                   </div>
                   <div>

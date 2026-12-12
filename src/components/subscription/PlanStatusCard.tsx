@@ -1,20 +1,25 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@/lib/firebase/authContext";
 import { useSubscriptionExpiry } from "@/hooks/useSubscriptionExpiry";
-import { PRICING_PLANS, Tier } from "@/lib/pricingConfig";
+import { PRICING_PLANS, PricingPlan, fetchDynamicPricingConfig, getDefaultDynamicPlans } from "@/lib/pricingConfig";
 import { Button } from "@/components/ui/Button";
 
 export const PlanStatusCard = () => {
   const { userDoc, tier: authTier } = useAuth();
   const { daysRemaining, isExpired, isLifetime } = useSubscriptionExpiry(userDoc);
+  const [plans, setPlans] = useState<PricingPlan[]>(() => getDefaultDynamicPlans());
+
+  useEffect(() => {
+    fetchDynamicPricingConfig().then((cfg) => setPlans(cfg.plans)).catch(() => {});
+  }, []);
 
   const rawTier = (userDoc?.subscription_tier || authTier || "free").toLowerCase();
-  const activeTier: Tier =
-    rawTier === "starter" || rawTier === "pro" || rawTier === "elite" ? rawTier : "free";
-
-  const plan = PRICING_PLANS[activeTier] || PRICING_PLANS.free;
+  const matchedPlan = plans.find((p) => p.id.toLowerCase() === rawTier);
+  const planName = matchedPlan?.name || PRICING_PLANS[rawTier]?.name || rawTier.toUpperCase();
+  const activeTier = rawTier || "free";
 
   const statusText =
     activeTier === "free"
@@ -44,7 +49,7 @@ export const PlanStatusCard = () => {
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2 text-sm">
-          <span className="font-bold text-primary">{plan.name} Plan</span>
+          <span className="font-bold text-primary">{planName} Plan</span>
           <span className="text-xs text-muted">·</span>
           <span
             className={`text-xs font-medium ${
