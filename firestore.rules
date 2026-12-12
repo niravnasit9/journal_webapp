@@ -186,6 +186,10 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    match /upi_webhook_logs/{logId} {
+      allow read, write: if isAdmin();
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }

@@ -7,6 +7,7 @@ function parseUtrAndAmountFromText(rawText: string): { utr: string | null; amoun
     rawText.match(/(?:UTR|RRN|Ref(?:erence)?(?:\s*No\.?)?|UPI\s*Ref(?:\s*No\.?)?)[:\s#-]*([A-Z0-9]{10,22})/i) ||
     rawText.match(/\b(\d{12})\b/);
 
+  // Match INR amount (Rs. 1,299.00 | INR 1299 | ₹1299 | Rs1)
   const amtMatch = rawText.match(/(?:Rs\.?|INR|₹)\s*([0-9,]+(?:\.[0-9]{1,2})?)/i);
 
   const utr = utrMatch ? utrMatch[1].trim().toUpperCase() : null;
@@ -27,6 +28,18 @@ async function fetchWebhookSecretFromFirestoreRest(): Promise<string> {
     return typeof val === "string" ? val.trim() : "";
   } catch {
     return "";
+  }
+}
+
+async function logWebhookAttempt(adminDb: any, entry: Record<string, any>) {
+  if (!adminDb) return;
+  try {
+    await adminDb.collection("upi_webhook_logs").add({
+      ...entry,
+      created_at: new Date().toISOString(),
+    });
+  } catch {
+    // non-fatal
   }
 }
 
@@ -56,10 +69,6 @@ export async function POST(request: Request) {
     const receivedInr =
       typeof body?.amountInr === "number" ? body.amountInr : parsed.amountInr;
 
-    if (!cleanUtr || !/^[A-Z0-9]{10,24}$/.test(cleanUtr)) {
-      return NextResponse.json({ error: "No valid UTR found in payload" }, { status: 400 });
-    }
-
     let adminDb: any = null;
     let initReason: string | null = null;
     try {
@@ -88,18 +97,73 @@ export async function POST(request: Request) {
       );
     }
 
-    const txSnap = await adminDb
-      .collection("transactions")
-      .where("utr", "==", cleanUtr)
-      .where("status", "==", "pending")
-      .limit(1)
-      .get();
+    const hasValidUtr = Boolean(cleanUtr && /^[A-Z0-9]{10,24}$/.test(cleanUtr));
 
-    if (txSnap.empty) {
-      return NextResponse.json({ error: "No matching pending UPI transaction" }, { status: 404 });
+    let txDoc: any = null;
+    let matchMode: "utr" | "amount_recent" = "utr";
+
+    if (hasValidUtr) {
+      const txSnap = await adminDb
+        .collection("transactions")
+        .where("utr", "==", cleanUtr)
+        .where("status", "==", "pending")
+        .limit(1)
+        .get();
+
+      if (!txSnap.empty) {
+        txDoc = txSnap.docs[0];
+        matchMode = "utr";
+      }
     }
 
-    const txDoc = txSnap.docs[0];
+    // Fallback for UPI app notifications (e.g. GPay/PhonePe) that contain ₹ amount without a 12-digit UTR
+    if (!txDoc && !hasValidUtr && typeof receivedInr === "number" && receivedInr > 0) {
+      const roundedInr = Math.round(receivedInr);
+      const pendingSnap = await adminDb
+        .collection("transactions")
+        .where("payment_method", "==", "UPI")
+        .where("status", "==", "pending")
+        .get();
+
+      const tenMinsAgo = Date.now() - 10 * 60 * 1000;
+      const recentMatches = pendingSnap.docs.filter((d: any) => {
+        const data = d.data();
+        const createdMs = new Date(data.created_at || data.timestamp || 0).getTime();
+        return createdMs >= tenMinsAgo && Number(data.amount_inr) === roundedInr;
+      });
+
+      if (recentMatches.length === 1) {
+        txDoc = recentMatches[0];
+        matchMode = "amount_recent";
+      } else if (recentMatches.length > 1) {
+        await logWebhookAttempt(adminDb, {
+          status: "ambiguous",
+          rawText: rawText.slice(0, 200),
+          parsedUtr: cleanUtr || null,
+          receivedInr,
+          note: `Multiple (${recentMatches.length}) pending ₹${roundedInr} UPI transactions in last 10 mins`,
+        });
+        return NextResponse.json(
+          { error: "Multiple pending UPI transactions for this amount; please verify by UTR." },
+          { status: 409 }
+        );
+      }
+    }
+
+    if (!txDoc) {
+      await logWebhookAttempt(adminDb, {
+        status: "no_match",
+        rawText: rawText.slice(0, 200),
+        parsedUtr: cleanUtr || null,
+        receivedInr: receivedInr ?? null,
+        note: hasValidUtr ? "No pending transaction with this UTR" : "No valid UTR or recent matching INR pending transaction",
+      });
+      return NextResponse.json(
+        { error: "No matching pending UPI transaction" },
+        { status: 404 }
+      );
+    }
+
     const tx = txDoc.data();
 
     if (
@@ -107,6 +171,13 @@ export async function POST(request: Request) {
       typeof tx.amount_inr === "number" &&
       receivedInr < tx.amount_inr - 1
     ) {
+      await logWebhookAttempt(adminDb, {
+        status: "amount_mismatch",
+        rawText: rawText.slice(0, 200),
+        parsedUtr: cleanUtr || tx.utr,
+        receivedInr,
+        expectedInr: tx.amount_inr,
+      });
       return NextResponse.json(
         { error: `Received amount ₹${receivedInr} is less than expected ₹${tx.amount_inr}` },
         { status: 400 }
@@ -129,13 +200,15 @@ export async function POST(request: Request) {
       expiresAt.setMonth(expiresAt.getMonth() + 1);
     }
 
+    const finalUtr = cleanUtr || tx.utr || txDoc.id;
+
     if (targetUid) {
       await adminDb.collection("users").doc(targetUid).update({
         subscription_tier: String(tx.tier || "starter").toLowerCase(),
         subscription_status: "active",
         subscription_billing: cycle,
         plan_expires_at: expiresAt.toISOString(),
-        last_payment_txid: cleanUtr,
+        last_payment_txid: finalUtr,
         last_payment_date: now.toISOString(),
       });
     }
@@ -143,13 +216,24 @@ export async function POST(request: Request) {
     await txDoc.ref.update({
       status: "success",
       verified_at: now.toISOString(),
-      verified_via: "upi-webhook",
+      verified_via: `upi-webhook:${matchMode}`,
+    });
+
+    await logWebhookAttempt(adminDb, {
+      status: "approved",
+      matchMode,
+      rawText: rawText.slice(0, 200),
+      parsedUtr: finalUtr,
+      receivedInr: receivedInr ?? tx.amount_inr,
+      transactionId: txDoc.id,
+      tier: tx.tier,
     });
 
     return NextResponse.json({
       success: true,
+      matchMode,
       transactionId: txDoc.id,
-      utr: cleanUtr,
+      utr: finalUtr,
       tier: tx.tier,
     });
   } catch (err: any) {
