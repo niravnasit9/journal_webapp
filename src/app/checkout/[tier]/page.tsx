@@ -193,10 +193,9 @@ function CheckoutContent() {
       if (status === "success" || status === "verified" || status === "completed") {
         setTxid(upiSubmitted.utr);
         setIsSuccess(true);
-        toast.success(`Congratulations! Your ${plan?.name || "selected"} plan is now active.`);
+        setUpiSubmitted(null);
       } else if (status === "failed" || status === "rejected") {
         setUpiRejected(true);
-        toast.error("UPI payment could not be verified. Please check your UTR or contact support.");
       }
     };
 
@@ -210,7 +209,7 @@ function CheckoutContent() {
         .then((snap) => {
           if (snap.exists()) handleSnapData(snap.data());
         })
-        .catch(() => {});
+        .catch(() => { });
     }, 5000);
 
     return () => {
@@ -472,7 +471,6 @@ function CheckoutContent() {
       if (res.ok) {
         const data = await res.json();
         setUpiSubmitted({ transactionId: data.transactionId, utr: data.utr });
-        toast.success("UPI payment submitted for verification!");
       } else if (res.status >= 500) {
         // Fallback to direct Firestore pending transaction if server Admin SDK isn't configured
         const nowIso = new Date().toISOString();
@@ -499,7 +497,6 @@ function CheckoutContent() {
           timestamp: nowIso,
         });
         setUpiSubmitted({ transactionId: txRef.id, utr: cleanUtr });
-        toast.success("UPI payment submitted for verification!");
       } else {
         const data = await res.json().catch(() => ({}));
         throw new Error(data.error || "Failed to submit UPI payment");
@@ -512,7 +509,7 @@ function CheckoutContent() {
     }
   };
 
-  if (upiSubmitted) {
+  if (upiSubmitted && !isSuccess) {
     return (
       <div className="min-h-screen bg-base flex flex-col items-center justify-center p-6 font-sans">
         <div className="max-w-md w-full bg-surface rounded-3xl p-8 sm:p-10 border border-default shadow-xl text-center space-y-6">
