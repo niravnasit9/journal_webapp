@@ -31,15 +31,34 @@ function getAdminApp(): App | null {
       const jsonStr = cleaned.startsWith("{")
         ? cleaned
         : Buffer.from(cleaned, "base64").toString("utf8");
-      const parsed = JSON.parse(jsonStr);
-      if (parsed && typeof parsed.private_key === "string") {
-        parsed.private_key = parsed.private_key.replace(/\\n/g, "\n");
+
+      let parsed: any = null;
+      try {
+        parsed = JSON.parse(jsonStr);
+      } catch {
+        // Fallback when pasted into Vercel with literal newlines inside private_key
+        const emailMatch = jsonStr.match(/"client_email"\s*:\s*"([^"]+)"/);
+        const keyMatch = jsonStr.match(/"private_key"\s*:\s*"([\s\S]*?-----END PRIVATE KEY-----[\\rn\s]*)"/);
+        const projMatch = jsonStr.match(/"project_id"\s*:\s*"([^"]+)"/);
+        if (emailMatch && keyMatch) {
+          parsed = {
+            project_id: projMatch ? projMatch[1] : "journalreview",
+            client_email: emailMatch[1],
+            private_key: keyMatch[1],
+          };
+        }
       }
-      adminAppInstance = initializeApp(
-        { credential: cert(parsed) },
-        "server-admin"
-      );
-      return adminAppInstance;
+
+      if (parsed && typeof parsed.private_key === "string") {
+        parsed.private_key = parsed.private_key.replace(/\\r\\n/g, "\n").replace(/\\n/g, "\n").replace(/\r\n/g, "\n");
+      }
+      if (parsed) {
+        adminAppInstance = initializeApp(
+          { credential: cert(parsed) },
+          "server-admin"
+        );
+        return adminAppInstance;
+      }
     }
 
     const clientEmail = process.env.FIREBASE_CLIENT_EMAIL;
