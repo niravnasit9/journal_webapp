@@ -49,7 +49,8 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
-    if (billingCycle !== "monthly" && billingCycle !== "yearly") {
+    const validBillingCycles = ["monthly", "quarterly", "halfYearly", "yearly", "lifetime"];
+    if (!validBillingCycles.includes(billingCycle)) {
       return NextResponse.json({ error: "Invalid billing cycle" }, { status: 400 });
     }
 
@@ -61,11 +62,37 @@ export async function POST(request: Request) {
       cleanTxid = cleanTxid.split('/transaction/')[1].split('/')[0].split('?')[0];
     }
 
-    const plan = PLAN_PRICES[tier];
-    const crypto = CRYPTO_CONFIG[cryptoId];
+    let plan: Record<string, number> | undefined = PLAN_PRICES[tier];
+    try {
+      const adminDb = getAdminFirestore();
+      const plansSnap = adminDb
+        ? await adminDb.collection("settings").doc("pricing_plans").get()
+        : await getDoc(doc(db, "settings", "pricing_plans"));
+      const exists = typeof (plansSnap as any).exists === "function"
+        ? (plansSnap as any).exists()
+        : Boolean((plansSnap as any).exists);
+      if (exists) {
+        const data = (plansSnap as any).data();
+        const remoteList = Array.isArray(data?.plansList) ? data.plansList : null;
+        const remoteFromList = remoteList?.find((p: any) => p?.id === tier);
+        const remotePlan = remoteFromList || (data?.plans || data)?.[tier];
+        if (remotePlan && remotePlan.isActive !== false) {
+          plan = {
+            ...(remotePlan.prices || {}),
+            ...(typeof remotePlan.priceMonthly === "number" ? { monthly: remotePlan.priceMonthly } : {}),
+            ...(typeof remotePlan.priceYearly === "number" ? { yearly: remotePlan.priceYearly } : {}),
+          };
+        }
+      }
+    } catch {
+      // Fall back to default PLAN_PRICES
+    }
 
-    if (!plan || !crypto) {
-      return NextResponse.json({ error: "Invalid plan or cryptocurrency selected" }, { status: 400 });
+    const crypto = CRYPTO_CONFIG[cryptoId];
+    const expectedUsd = plan?.[billingCycle];
+
+    if (!plan || typeof expectedUsd !== "number" || !crypto) {
+      return NextResponse.json({ error: "Invalid plan, billing cycle, or cryptocurrency selected" }, { status: 400 });
     }
 
     if (crypto.network === "TRC20" && !/^[a-fA-F0-9]{64}$/.test(cleanTxid)) {
@@ -75,7 +102,6 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Invalid BSC transaction hash format." }, { status: 400 });
     }
 
-    const expectedUsd = billingCycle === "yearly" ? plan.yearly : plan.monthly;
     const expectedCrypto = expectedUsd * crypto.rate;
 
     // Security Check 1: Ensure this TxID hasn't been used before (idempotency)

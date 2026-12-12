@@ -8,7 +8,15 @@ import toast from "react-hot-toast";
 import LoadingSpinner from "@/components/ui/LoadingSpinner";
 import CustomSelect from "@/components/ui/CustomSelect";
 import { QRCodeSVG } from 'qrcode.react';
-import { getPricingPlanList } from "@/lib/pricingConfig";
+import {
+  BILLING_INTERVALS,
+  BillingInterval,
+  DEFAULT_PRICING_SETTINGS,
+  PricingConfigSettings,
+  PricingPlan,
+  fetchDynamicPricingConfig,
+  getDefaultDynamicPlans,
+} from "@/lib/pricingConfig";
 import { db } from "@/lib/firebase/config";
 import { doc, getDoc, collection, query, where, getDocs } from "firebase/firestore";
 import { PaymentMethod, AutoDiscount, CouponCode, GlobalSettings } from "@/lib/firebase/schema";
@@ -18,16 +26,22 @@ function CheckoutContent() {
   const searchParams = useSearchParams();
   const normalizedTier = (Array.isArray(tier) ? tier[0] : String(tier || "")).toLowerCase();
   const rawBilling = (searchParams.get("billing") || searchParams.get("cycle") || "monthly").toLowerCase();
-  const initialBilling: "monthly" | "yearly" =
-    rawBilling === "yearly" || rawBilling === "annual" ? "yearly" : "monthly";
+  const validIntervals: BillingInterval[] = ["monthly", "quarterly", "halfYearly", "yearly", "lifetime"];
+  const initialBilling: BillingInterval =
+    rawBilling === "annual"
+      ? "yearly"
+      : validIntervals.includes(rawBilling as BillingInterval)
+      ? (rawBilling as BillingInterval)
+      : "monthly";
   const displayCurrency = searchParams.get("currency")?.toUpperCase() === "INR" ? "INR" : "USD";
   const { user, loading } = useAuth();
   const router = useRouter();
 
-  const pricingPlans = getPricingPlanList();
+  const [pricingPlans, setPricingPlans] = useState<PricingPlan[]>(() => getDefaultDynamicPlans());
+  const [pricingSettings, setPricingSettings] = useState<PricingConfigSettings>(DEFAULT_PRICING_SETTINGS);
   const plan = pricingPlans.find(p => p.id.toLowerCase() === normalizedTier);
 
-  const [billingCycle, setBillingCycle] = useState<"monthly" | "yearly">(initialBilling);
+  const [billingCycle, setBillingCycle] = useState<BillingInterval>(initialBilling);
   const [cryptoOptions, setCryptoOptions] = useState<PaymentMethod[]>([]);
   const [selectedCryptoId, setSelectedCryptoId] = useState<string>("");
   const [cryptoInvoiceActive, setCryptoInvoiceActive] = useState(false);
@@ -57,6 +71,10 @@ function CheckoutContent() {
         if (docSnap.exists()) {
           setGlobalSettings(docSnap.data() as GlobalSettings);
         }
+
+        const cfg = await fetchDynamicPricingConfig();
+        setPricingPlans(cfg.plans);
+        setPricingSettings(cfg.settings);
 
         const gatewaysSnap = await getDocs(collection(db, "payment_methods"));
         const gateways = gatewaysSnap.docs.map(d => ({ id: d.id, ...d.data() } as PaymentMethod)).filter(g => g.isActive);
@@ -138,7 +156,7 @@ function CheckoutContent() {
     );
   }
 
-  if (!plan || plan.id === "free") {
+  if (!plan || plan.id === "free" || plan.isFree || plan.isActive === false) {
     return (
       <div className="min-h-screen bg-base flex items-center justify-center p-6">
         <div className="max-w-md w-full rounded-2xl bg-surface border border-default p-8 text-center space-y-4">
@@ -184,32 +202,21 @@ function CheckoutContent() {
     );
   }
 
-  let monthlyRate = plan.priceMonthly!;
-  let baseAmount = billingCycle === "yearly" ? plan.priceYearly! : plan.priceMonthly!;
-  const annualRatio = plan.priceYearly! / (plan.priceMonthly! * 12);
+  const availableIntervals: BillingInterval[] = (
+    Object.keys(BILLING_INTERVALS) as BillingInterval[]
+  ).filter((k) => typeof plan.prices?.[k] === "number");
 
-  if (globalSettings) {
-    if (plan.id === 'starter' && globalSettings.crypto_price_starter) {
-      monthlyRate = globalSettings.crypto_price_starter;
-      baseAmount = billingCycle === 'yearly'
-        ? Math.round(globalSettings.crypto_price_starter * 12 * annualRatio)
-        : globalSettings.crypto_price_starter;
-    } else if (plan.id === 'pro' && globalSettings.crypto_price_pro) {
-      monthlyRate = globalSettings.crypto_price_pro;
-      baseAmount = billingCycle === 'yearly'
-        ? Math.round(globalSettings.crypto_price_pro * 12 * annualRatio)
-        : globalSettings.crypto_price_pro;
-    } else if (plan.id === 'elite' && globalSettings.crypto_price_elite) {
-      monthlyRate = globalSettings.crypto_price_elite;
-      baseAmount = billingCycle === 'yearly'
-        ? Math.round(globalSettings.crypto_price_elite * 12 * annualRatio)
-        : globalSettings.crypto_price_elite;
-    }
-  }
+  const activeInterval: BillingInterval = availableIntervals.includes(billingCycle)
+    ? billingCycle
+    : availableIntervals[0] || "monthly";
+
+  const activeMeta = BILLING_INTERVALS[activeInterval];
+  const monthlyRate = plan.prices?.monthly ?? plan.priceMonthly ?? 0;
+  const baseAmount =
+    plan.prices?.[activeInterval] ??
+    (activeInterval === "yearly" ? plan.priceYearly ?? 0 : plan.priceMonthly ?? 0);
   const fullYearUndiscounted = monthlyRate * 12;
-  const annualSavingsPct = fullYearUndiscounted > 0
-    ? Math.round(((fullYearUndiscounted - (billingCycle === 'yearly' ? baseAmount : Math.round(fullYearUndiscounted * annualRatio))) / fullYearUndiscounted) * 100)
-    : 0;
+  const inrRate = pricingSettings.inrRate || 85;
 
   // Calculate Best Discount
   let discountToApply = 0;
@@ -403,7 +410,7 @@ function CheckoutContent() {
               </div>
             </div>
 
-            <Link href="/dashboard" className="w-full flex items-center justify-center py-4 bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-100 dark:text-slate-900 text-primary font-bold rounded-xl transition-colors shadow-lg shadow-slate-900/20 dark:shadow-white/10 group">
+            <Link href="/dashboard" className="w-full flex items-center justify-center py-4 bg-blue-600 hover:bg-blue-500 text-white font-bold rounded-xl transition-colors shadow-lg shadow-blue-600/20 group">
               Go to Dashboard
               <i className="las la-arrow-right ml-2 group-hover:translate-x-1 transition-transform"></i>
             </Link>
@@ -443,41 +450,30 @@ function CheckoutContent() {
                     {plan.name} Plan
                   </span>
                   <p className="text-slate-500 text-sm">
-                    {billingCycle === "yearly"
-                      ? `Billed annually · $${(amount / 12).toFixed(0)}/mo`
+                    {activeInterval === "lifetime"
+                      ? "One-time lifetime access"
+                      : activeMeta.months > 1
+                      ? `Billed ${activeMeta.label.toLowerCase()} · $${(amount / activeMeta.months).toFixed(0)}/mo`
                       : "Billed monthly"}
                   </p>
                 </div>
 
                 {/* Billing Cycle Switcher */}
-                <div className="inline-flex items-center bg-slate-100 dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold">
-                  <button
-                    type="button"
-                    onClick={() => setBillingCycle("monthly")}
-                    className={`px-3 py-1 rounded-lg transition-colors cursor-pointer ${
-                      billingCycle === "monthly"
-                        ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm"
-                        : "text-slate-500 hover:text-slate-900 dark:hover:text-white"
-                    }`}
-                  >
-                    Monthly
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setBillingCycle("yearly")}
-                    className={`px-3 py-1 rounded-lg transition-colors cursor-pointer flex items-center gap-1.5 ${
-                      billingCycle === "yearly"
-                        ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm"
-                        : "text-slate-500 hover:text-slate-900 dark:hover:text-white"
-                    }`}
-                  >
-                    <span>Annual</span>
-                    {annualSavingsPct > 0 && (
-                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
-                        -{annualSavingsPct}%
-                      </span>
-                    )}
-                  </button>
+                <div className="inline-flex flex-wrap items-center bg-slate-100 dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold gap-1">
+                  {availableIntervals.map((intervalKey) => (
+                    <button
+                      key={intervalKey}
+                      type="button"
+                      onClick={() => setBillingCycle(intervalKey)}
+                      className={`px-3 py-1 rounded-lg transition-colors cursor-pointer ${
+                        activeInterval === intervalKey
+                          ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm"
+                          : "text-slate-500 hover:text-slate-900 dark:hover:text-white"
+                      }`}
+                    >
+                      {BILLING_INTERVALS[intervalKey].label}
+                    </button>
+                  ))}
                 </div>
               </div>
 
@@ -492,20 +488,24 @@ function CheckoutContent() {
                   </>
                 ) : (
                   <>
-                    {billingCycle === "yearly" && fullYearUndiscounted > baseAmount && (
+                    {activeInterval === "yearly" && fullYearUndiscounted > baseAmount && (
                       <div className="text-sm font-bold tracking-tight text-slate-400 line-through">
                         ${fullYearUndiscounted.toFixed(2)}
                       </div>
                     )}
                     <div className="text-3xl font-bold tracking-tight">${amount.toFixed(2)}</div>
                     <div className="text-xs font-sans text-slate-500 mt-0.5">
-                      {billingCycle === "yearly" ? "Total for 12 months" : "Total per month"}
+                      {activeInterval === "lifetime"
+                        ? "One-time payment"
+                        : activeMeta.months > 1
+                        ? `Total for ${activeMeta.months} months`
+                        : "Total per month"}
                     </div>
                   </>
                 )}
                 {displayCurrency === "INR" && (
                   <div className="text-xs text-slate-500 mt-1">
-                    ≈ ₹{Math.round(amount * 85).toLocaleString("en-IN")} INR
+                    ≈ ₹{Math.round(amount * inrRate).toLocaleString("en-IN")} INR
                   </div>
                 )}
               </div>

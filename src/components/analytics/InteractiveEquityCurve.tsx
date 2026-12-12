@@ -202,7 +202,7 @@ export const InteractiveEquityCurve: React.FC<{ trades: TradeDoc[], currency: "U
           </button>
 
           <select 
-            className="bg-elevated border border-default text-neutral-300 text-xs rounded-lg px-3 py-2 outline-none focus:border-[#a855f7]"
+            className="bg-elevated border border-default text-primary text-xs rounded-lg px-3 py-2 outline-none focus:border-[#a855f7]"
             value={timeFilter}
             onChange={(e) => setTimeFilter(e.target.value as any)}
           >
@@ -213,7 +213,7 @@ export const InteractiveEquityCurve: React.FC<{ trades: TradeDoc[], currency: "U
           </select>
 
           <select 
-            className="bg-elevated border border-default text-neutral-300 text-xs rounded-lg px-3 py-2 outline-none focus:border-[#a855f7]"
+            className="bg-elevated border border-default text-primary text-xs rounded-lg px-3 py-2 outline-none focus:border-[#a855f7]"
             value={aggregation}
             onChange={(e) => setAggregation(e.target.value as any)}
           >

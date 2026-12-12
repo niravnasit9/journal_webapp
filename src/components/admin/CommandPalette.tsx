@@ -126,7 +126,7 @@ export default function CommandPalette() {
             placeholder="Type a command or search users..."
             className="w-full bg-transparent border-none text-primary text-lg py-5 px-4 focus:outline-none focus:ring-0 placeholder-neutral-600 font-sans"
           />
-          <div className="flex gap-1 text-[10px] font-bold text-muted uppercase tracking-widest bg-neutral-900 px-2 py-1 rounded">
+          <div className="flex gap-1 text-[10px] font-bold text-muted uppercase tracking-widest bg-elevated border border-default px-2 py-1 rounded">
             <span>ESC</span>
           </div>
         </div>
@@ -147,16 +147,16 @@ export default function CommandPalette() {
                   onMouseEnter={() => setSelectedIndex(index)}
                   className={`w-full text-left px-4 py-3 rounded-xl flex items-center justify-between transition-colors ${
                     isSelected 
-                      ? "bg-blue-600/10 text-blue-400" 
-                      : "text-neutral-300 hover:bg-elevated"
+                      ? "bg-blue-600/10 text-blue-600 dark:text-blue-400" 
+                      : "text-secondary hover:bg-elevated hover:text-primary"
                   }`}
                 >
                   <div className="flex items-center gap-3">
-                    <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${isSelected ? 'bg-blue-500/20 text-blue-400' : 'bg-neutral-800 text-muted'}`}>
+                    <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${isSelected ? 'bg-blue-500/20 text-blue-600 dark:text-blue-400' : 'bg-elevated text-muted'}`}>
                       <i className={`las ${item.type === 'page' ? 'la-file-alt' : 'la-user'} text-lg`}></i>
                     </div>
                     <div className="flex flex-col">
-                      <span className={`font-bold font-sans ${isSelected ? 'text-blue-400' : 'text-white'}`}>{item.title}</span>
+                      <span className={`font-bold font-sans ${isSelected ? 'text-blue-600 dark:text-blue-400' : 'text-primary'}`}>{item.title}</span>
                       {item.subtitle && <span className="text-xs text-muted">{item.subtitle}</span>}
                     </div>
                   </div>
@@ -170,8 +170,8 @@ export default function CommandPalette() {
         {/* Footer */}
         <div className="bg-elevated px-4 py-2 border-t border-default flex items-center justify-between text-[10px] font-bold text-muted uppercase tracking-widest font-sans">
           <div className="flex gap-4">
-            <span className="flex items-center gap-1"><kbd className="bg-neutral-800 px-1.5 py-0.5 rounded">↑↓</kbd> to navigate</span>
-            <span className="flex items-center gap-1"><kbd className="bg-neutral-800 px-1.5 py-0.5 rounded">↵</kbd> to select</span>
+            <span className="flex items-center gap-1"><kbd className="bg-surface border border-default px-1.5 py-0.5 rounded text-primary">↑↓</kbd> to navigate</span>
+            <span className="flex items-center gap-1"><kbd className="bg-surface border border-default px-1.5 py-0.5 rounded text-primary">↵</kbd> to select</span>
           </div>
           <div>ProfitPulse Command Palette</div>
         </div>

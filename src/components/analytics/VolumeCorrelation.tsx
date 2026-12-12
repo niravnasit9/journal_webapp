@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import React, { useMemo } from 'react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell } from 'recharts';
@@ -81,7 +81,7 @@ export const VolumeCorrelation: React.FC<{ trades: TradeDoc[], isDomestic?: bool
            <div className="flex justify-between items-center mb-6">
             <h2 className="text-xl font-bold text-primary">Volume Correlation</h2>
           </div>
-          <div className="h-[250px] bg-neutral-900 rounded-lg"></div>
+          <div className="h-[250px] bg-elevated rounded-lg"></div>
         </div>
       </div>
     );
@@ -90,7 +90,7 @@ export const VolumeCorrelation: React.FC<{ trades: TradeDoc[], isDomestic?: bool
   if (trades.length < 5) {
     return (
       <div className="bg-surface border border-default rounded-2xl p-6 shadow-xl w-full h-[400px] flex flex-col items-center justify-center text-center">
-        <i className="las la-weight-hanging text-6xl text-neutral-800 mb-4"></i>
+        <i className="las la-weight-hanging text-6xl text-muted/40 mb-4"></i>
         <h2 className="text-xl font-bold text-primary tracking-tight">Volume Correlation</h2>
         <p className="text-sm text-muted mt-2">Log at least 5 trades to correlate lot sizes against performance.</p>
       </div>

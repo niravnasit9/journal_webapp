@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import React, { useMemo } from 'react';
 import { TradeDoc } from '@/lib/firebase/schema';
@@ -92,7 +92,7 @@ export const SessionHeatmap: React.FC<{ trades: TradeDoc[], isDomestic?: boolean
           <div className="flex justify-between items-center mb-6">
             <h2 className="text-xl font-bold text-primary">Session Heatmap</h2>
           </div>
-          <div className="h-[250px] bg-neutral-900 rounded-lg grid grid-cols-5 gap-1 p-2">
+          <div className="h-[250px] bg-elevated rounded-lg grid grid-cols-5 gap-1 p-2">
              {Array.from({length: 20}).map((_, i) => <div key={i} className="bg-[#a855f7]/30 rounded"></div>)}
           </div>
         </div>
@@ -103,7 +103,7 @@ export const SessionHeatmap: React.FC<{ trades: TradeDoc[], isDomestic?: boolean
   if (trades.length < 10) {
     return (
       <div className="bg-surface border border-default rounded-2xl p-6 shadow-xl w-full h-[400px] flex flex-col items-center justify-center text-center">
-        <i className="las la-th text-6xl text-neutral-800 mb-4"></i>
+        <i className="las la-th text-6xl text-muted/40 mb-4"></i>
         <h2 className="text-xl font-bold text-primary tracking-tight">Session Heatmap</h2>
         <p className="text-sm text-muted mt-2">Log at least 10 trades to map your most profitable time windows.</p>
       </div>

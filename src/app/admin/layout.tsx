@@ -116,8 +116,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     {
       title: "FINANCIALS",
       items: [
+        { name: "Plans & Pricing", href: "/admin/plans", icon: "las la-layer-group", badge: "NEW", tag: "info" },
         { name: "Subscriptions", href: "/admin/subscriptions", icon: "las la-star" },
-        { name: "Billing & Payments", href: "/admin/billing", icon: "las la-file-invoice-dollar", badge: "NEW", tag: "success" }
+        { name: "Billing & Payments", href: "/admin/billing", icon: "las la-file-invoice-dollar" }
       ]
     },
     {

@@ -5,20 +5,28 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/firebase/authContext";
 import LoadingSpinner from "@/components/ui/LoadingSpinner";
-import { getPricingPlanList } from "@/lib/pricingConfig";
+import {
+  BILLING_INTERVALS,
+  BillingInterval,
+  DEFAULT_PRICING_SETTINGS,
+  PricingConfigSettings,
+  PricingPlan,
+  fetchDynamicPricingConfig,
+  getDefaultDynamicPlans,
+} from "@/lib/pricingConfig";
 import { db } from "@/lib/firebase/config";
 import { doc, getDoc, collection, getDocs, query, where } from "firebase/firestore";
 import { AutoDiscount, CouponCode } from "@/lib/firebase/schema";
 import Logo from "@/components/ui/Logo";
 
-const allPlans = getPricingPlanList();
-// Render all 4 plans (Free, Starter, Pro, Elite)
-const pricingPlans = allPlans;
+const defaultPlans = getDefaultDynamicPlans();
 
 export default function PricingPage() {
   const { user, tier, loading } = useAuth();
   const router = useRouter();
-  const [billingCycle, setBillingCycle] = useState<"monthly" | "yearly">("yearly");
+  const [pricingPlans, setPricingPlans] = useState<PricingPlan[]>(defaultPlans);
+  const [pricingSettings, setPricingSettings] = useState<PricingConfigSettings>(DEFAULT_PRICING_SETTINGS);
+  const [billingCycle, setBillingCycle] = useState<BillingInterval>("yearly");
   const [currency, setCurrency] = useState<"USD" | "INR">("USD");
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [currentTier, setCurrentTier] = useState<string>("free");
@@ -44,6 +52,14 @@ export default function PricingPage() {
         const docSnap = await getDoc(docRef);
         if (docSnap.exists()) {
           setGlobalSettings(docSnap.data());
+        }
+
+        const cfg = await fetchDynamicPricingConfig();
+        const activeOnly = cfg.plans.filter((p) => p.isActive !== false);
+        setPricingPlans(activeOnly);
+        setPricingSettings(cfg.settings);
+        if (cfg.settings.enabledIntervals.length > 0 && !cfg.settings.enabledIntervals.includes(billingCycle)) {
+          setBillingCycle(cfg.settings.enabledIntervals[0]);
         }
         
         const autoSnap = await getDocs(collection(db, "auto_discounts"));
@@ -147,19 +163,37 @@ export default function PricingPage() {
           </p>
 
           {/* Billing & Currency Toggles */}
-          <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
-            <div className="flex items-center gap-3 bg-elevated border border-default rounded-2xl px-4 py-2">
-              <span className={`text-xs sm:text-sm font-semibold ${billingCycle === 'monthly' ? 'text-primary' : 'text-muted'}`}>Monthly</span>
-              <button 
-                type="button"
-                onClick={() => setBillingCycle(billingCycle === 'monthly' ? 'yearly' : 'monthly')}
-                className="w-12 h-6 rounded-full bg-surface border border-default relative flex items-center p-1 transition-colors focus:outline-none cursor-pointer"
-              >
-                <div className={`w-4 h-4 rounded-full bg-blue-600 shadow-sm transform transition-transform duration-300 ${billingCycle === 'yearly' ? 'translate-x-6' : 'translate-x-0'}`}></div>
-              </button>
-              <span className={`text-xs sm:text-sm font-semibold flex items-center gap-2 ${billingCycle === 'yearly' ? 'text-primary' : 'text-muted'}`}>
-                Annual <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-blue-500/15 text-blue-600 dark:text-blue-400 border border-blue-500/30">Save 25%</span>
-              </span>
+          <div className="mt-8 flex flex-wrap items-center justify-center gap-3 sm:gap-4">
+            <div className="inline-flex flex-wrap items-center justify-center bg-elevated border border-default rounded-2xl p-1 text-xs font-semibold gap-1">
+              {pricingSettings.enabledIntervals.map((intervalKey) => {
+                const meta = BILLING_INTERVALS[intervalKey];
+                const isSelected = billingCycle === intervalKey;
+                return (
+                  <button
+                    key={intervalKey}
+                    type="button"
+                    onClick={() => setBillingCycle(intervalKey)}
+                    className={`px-3 py-1.5 rounded-xl transition-colors cursor-pointer flex items-center gap-1.5 ${
+                      isSelected
+                        ? "bg-blue-600 text-white shadow-xs"
+                        : "text-secondary hover:text-primary"
+                    }`}
+                  >
+                    <span>{meta.label}</span>
+                    {intervalKey === "yearly" && (
+                      <span
+                        className={`px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider ${
+                          isSelected
+                            ? "bg-white/20 text-white"
+                            : "bg-blue-500/15 text-blue-600 dark:text-blue-400"
+                        }`}
+                      >
+                        Save
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
             </div>
 
             <div className="inline-flex bg-elevated border border-default rounded-2xl p-1 text-xs font-mono font-bold">
@@ -182,29 +216,27 @@ export default function PricingPage() {
         </div>
 
         {/* Pricing Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 max-w-sm md:max-w-7xl mx-auto mb-16">
+        <div
+          className={`grid grid-cols-1 md:grid-cols-2 ${
+            pricingPlans.length <= 3 ? "lg:grid-cols-3" : "lg:grid-cols-4"
+          } gap-6 max-w-sm md:max-w-7xl mx-auto mb-16`}
+        >
           {pricingPlans.map((plan) => {
             const isCurrent = currentTier === plan.id;
             const buttonClass = getButtonAccent(plan.id, isCurrent);
-            
-            let displayPriceMonthly = plan.priceMonthly;
-            let displayPriceYearly = plan.priceYearly;
+            const inrRate = pricingSettings.inrRate || 85;
+            const isFreePlan = Boolean(plan.isFree || plan.id === "free");
 
-            if (globalSettings) {
-              const ratio = plan.priceYearly! / (plan.priceMonthly! * 12);
-              if (plan.id === 'starter' && globalSettings.crypto_price_starter) {
-                displayPriceMonthly = globalSettings.crypto_price_starter;
-                displayPriceYearly = Math.round(globalSettings.crypto_price_starter * 12 * ratio);
-              }
-              if (plan.id === 'pro' && globalSettings.crypto_price_pro) {
-                displayPriceMonthly = globalSettings.crypto_price_pro;
-                displayPriceYearly = Math.round(globalSettings.crypto_price_pro * 12 * ratio);
-              }
-              if (plan.id === 'elite' && globalSettings.crypto_price_elite) {
-                displayPriceMonthly = globalSettings.crypto_price_elite;
-                displayPriceYearly = Math.round(globalSettings.crypto_price_elite * 12 * ratio);
-              }
-            }
+            // Resolve active interval for this plan (use selected if configured, else fallback to first configured interval)
+            const configuredIntervals = (Object.keys(BILLING_INTERVALS) as BillingInterval[]).filter(
+              (k) => typeof plan.prices?.[k] === "number"
+            );
+            const effectiveInterval: BillingInterval =
+              typeof plan.prices?.[billingCycle] === "number"
+                ? billingCycle
+                : configuredIntervals[0] || "monthly";
+
+            const basePrice = isFreePlan ? 0 : plan.prices?.[effectiveInterval] ?? 0;
 
             // Find best auto discount
             let bestAuto: AutoDiscount | null = null;
@@ -235,15 +267,14 @@ export default function PricingPage() {
             }
 
             const activeDiscountPct = Math.max(bestAuto?.discount_pct || 0, manualDiscountPct);
-            const hasDiscount = activeDiscountPct > 0;
-            
-            let originalPriceMonthly = displayPriceMonthly;
-            let originalPriceYearly = displayPriceYearly;
-            
-            if (hasDiscount) {
-              displayPriceMonthly = Math.max(0, displayPriceMonthly! * (1 - (activeDiscountPct / 100)));
-              displayPriceYearly = Math.max(0, displayPriceYearly! * (1 - (activeDiscountPct / 100)));
-            }
+            const hasDiscount = !isFreePlan && activeDiscountPct > 0;
+            const finalPrice = hasDiscount ? Math.max(0, basePrice * (1 - activeDiscountPct / 100)) : basePrice;
+
+            const intervalMeta = BILLING_INTERVALS[effectiveInterval];
+            const perMonthOriginal =
+              intervalMeta.months > 1 ? basePrice / intervalMeta.months : basePrice;
+            const perMonthFinal =
+              intervalMeta.months > 1 ? finalPrice / intervalMeta.months : finalPrice;
 
             // Calculate expiration days/hours if applicable (for auto discount only)
             let expiresText = "";
@@ -266,19 +297,19 @@ export default function PricingPage() {
                     : 'border-default'
                 }`}
               >
-                {plan.isPopular && (
-                  <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-4 py-1 bg-blue-600 text-white text-[10px] font-bold uppercase tracking-widest rounded-full shadow-md">
-                    Most Popular
+                {(plan.isPopular || plan.badgeText) && (
+                  <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-4 py-1 bg-blue-600 text-white text-[10px] font-bold uppercase tracking-widest rounded-full shadow-md whitespace-nowrap">
+                    {plan.badgeText || "Most Popular"}
                   </div>
                 )}
 
                 <div className="mb-6">
                   <h3 className="text-xl font-bold text-primary mb-2">{plan.name}</h3>
-                  <p className="text-sm text-secondary h-10">{plan.description}</p>
+                  <p className="text-sm text-secondary min-h-[2.5rem]">{plan.description}</p>
                 </div>
 
                 <div className="mb-8 font-mono tabular-nums">
-                  {plan.id === "free" ? (
+                  {isFreePlan ? (
                     <div className="flex items-end gap-1">
                       <span className="text-4xl font-bold tracking-tight text-primary">
                         {currency === "INR" ? "₹0" : "$0"}
@@ -298,62 +329,51 @@ export default function PricingPage() {
                         {hasDiscount && (
                           <span className="text-2xl font-bold tracking-tight text-secondary line-through mb-1">
                             {currency === "INR"
-                              ? `₹${Math.round((billingCycle === 'yearly' ? (originalPriceYearly! / 12) : originalPriceMonthly!) * 85).toLocaleString("en-IN")}`
-                              : `$${billingCycle === 'yearly' ? (originalPriceYearly! / 12).toFixed(0) : originalPriceMonthly}`}
+                              ? `₹${Math.round(perMonthOriginal * inrRate).toLocaleString("en-IN")}`
+                              : `$${perMonthOriginal.toFixed(0)}`}
                           </span>
                         )}
                         <span className={`text-4xl font-bold tracking-tight ${hasDiscount ? 'text-emerald-600 dark:text-emerald-400' : 'text-primary'}`}>
                           {currency === "INR"
-                            ? `₹${Math.round((billingCycle === 'yearly' ? (displayPriceYearly! / 12) : displayPriceMonthly!) * 85).toLocaleString("en-IN")}`
-                            : `$${billingCycle === 'yearly' ? (displayPriceYearly! / 12).toFixed(0) : displayPriceMonthly}`}
+                            ? `₹${Math.round(perMonthFinal * inrRate).toLocaleString("en-IN")}`
+                            : `$${Number.isInteger(perMonthFinal) ? perMonthFinal : perMonthFinal.toFixed(2)}`}
                         </span>
-                        <span className="text-muted text-sm font-sans mb-1">/month</span>
+                        <span className="text-muted text-sm font-sans mb-1">
+                          {effectiveInterval === "lifetime" ? "one-time" : "/month"}
+                        </span>
                       </div>
                       <span className="text-xs font-sans text-muted mt-1">
-                        {currency === "INR"
-                          ? `Billed ${billingCycle === 'yearly' ? 'annually' : 'monthly'} at ₹${Math.round((billingCycle === 'yearly' ? displayPriceYearly! : displayPriceMonthly!) * 85).toLocaleString("en-IN")}`
-                          : `Billed ${billingCycle === 'yearly' ? 'annually' : 'monthly'} at $${billingCycle === 'yearly' ? displayPriceYearly : displayPriceMonthly}`}
+                        {effectiveInterval === "lifetime"
+                          ? "Lifetime access — pay once"
+                          : currency === "INR"
+                          ? `Billed ${intervalMeta.label.toLowerCase()} at ₹${Math.round(finalPrice * inrRate).toLocaleString("en-IN")}`
+                          : `Billed ${intervalMeta.label.toLowerCase()} at $${Number.isInteger(finalPrice) ? finalPrice : finalPrice.toFixed(2)}`}
                       </span>
                     </div>
-                  )}
-                  {plan.id === "free" && (
-                     <p className="text-xs text-transparent mt-1">Spacer</p>
                   )}
                 </div>
 
                 {/* Dynamic Features List */}
                 <div className="mb-8 flex-1">
                   <ul className="space-y-3.5">
-                    {plan.id === "free" && (
-                      <>
-                        <li className="flex items-start gap-3"><i className="las la-check text-blue-500 mt-0.5"></i><span className="text-sm text-secondary">1 Trading Account (Global or Domestic)</span></li>
-                        <li className="flex items-start gap-3"><i className="las la-check text-blue-500 mt-0.5"></i><span className="text-sm text-secondary">Manual &amp; CSV Trade Logging</span></li>
-                        <li className="flex items-start gap-3"><i className="las la-check text-blue-500 mt-0.5"></i><span className="text-sm text-secondary">Basic P&amp;L Calendar &amp; KPIs</span></li>
-                      </>
-                    )}
-                    {plan.id === "starter" && (
-                      <>
-                        <li className="flex items-start gap-3"><i className="las la-check text-blue-500 mt-0.5"></i><span className="text-sm text-secondary">Up to 3 Trading Accounts</span></li>
-                        <li className="flex items-start gap-3"><i className="las la-check text-blue-500 mt-0.5"></i><span className="text-sm text-secondary">Unlimited Strategies &amp; Playbooks</span></li>
-                        <li className="flex items-start gap-3"><i className="las la-check text-blue-500 mt-0.5"></i><span className="text-sm text-secondary">MFE/MAE &amp; Pre-Trade Checklist</span></li>
-                      </>
-                    )}
-                    {plan.id === "pro" && (
-                      <>
-                        <li className="flex items-start gap-3"><i className="las la-check text-blue-500 mt-0.5"></i><span className="text-sm text-secondary">Unlimited Global &amp; Domestic Accounts</span></li>
-                        <li className="flex items-start gap-3"><i className="las la-check text-blue-500 mt-0.5"></i><span className="text-sm text-secondary">Pyramided Tranches &amp; C2C Breakeven</span></li>
-                        <li className="flex items-start gap-3"><i className="las la-check text-blue-500 mt-0.5"></i><span className="text-sm text-secondary">Interactive Trade Replay (/trade/[id])</span></li>
-                        <li className="flex items-start gap-3"><i className="las la-check text-blue-500 mt-0.5"></i><span className="text-sm text-secondary">Verified Profile &amp; Prop Drawdown Guide</span></li>
-                      </>
-                    )}
-                    {plan.id === "elite" && (
-                      <>
-                        <li className="flex items-start gap-3"><i className="las la-check text-blue-500 mt-0.5"></i><span className="text-sm text-secondary">Everything in Pro</span></li>
-                        <li className="flex items-start gap-3"><i className="las la-check text-blue-500 mt-0.5"></i><span className="text-sm text-secondary">Unlimited AI Trading Mentor (ask-ai)</span></li>
-                        <li className="flex items-start gap-3"><i className="las la-check text-blue-500 mt-0.5"></i><span className="text-sm text-secondary">Multi-PAN IPO &amp; Strategy Publishing</span></li>
-                        <li className="flex items-start gap-3"><i className="las la-check text-blue-500 mt-0.5"></i><span className="text-sm text-secondary">Priority Support &amp; Diagnostics</span></li>
-                      </>
-                    )}
+                    {plan.features.map((feat, fIdx) => (
+                      <li key={fIdx} className="flex items-start gap-3">
+                        <i
+                          className={`las ${
+                            feat.included
+                              ? "la-check text-blue-500"
+                              : "la-times text-muted/60"
+                          } mt-0.5`}
+                        />
+                        <span
+                          className={`text-sm ${
+                            feat.included ? "text-secondary" : "text-muted line-through"
+                          }`}
+                        >
+                          {feat.name}
+                        </span>
+                      </li>
+                    ))}
                   </ul>
                 </div>
 
@@ -364,7 +384,7 @@ export default function PricingPage() {
                     </div>
                   ) : (
                     <Link 
-                      href={`${plan.buttonAction}${plan.id !== 'free' ? `?billing=${billingCycle}&currency=${currency}` : ''}`}
+                      href={`${plan.buttonAction}${!isFreePlan ? `?billing=${effectiveInterval}&currency=${currency}` : ''}`}
                       className={`w-full flex items-center justify-center py-3 rounded-xl font-bold text-sm transition-all ${buttonClass}`}
                     >
                       {plan.buttonText}

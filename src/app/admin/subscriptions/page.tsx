@@ -298,10 +298,10 @@ export default function AdminSubscriptionsPage() {
                       onClick={() => setSelectedTier(tier)}
                       className={`py-2 px-1 text-center rounded-xl text-xs font-bold uppercase tracking-widest transition-all border ${
                         selectedTier === tier 
-                          ? tier === "FREE" ? "bg-elevated text-white border-neutral-600" 
-                          : tier === "STARTER" ? "bg-blue-500/20 text-blue-400 border-blue-500" 
-                          : tier === "PRO" ? "bg-teal-500/20 text-teal-400 border-teal-500" 
-                          : "bg-amber-500/20 text-amber-400 border-amber-500 shadow-sm"
+                          ? tier === "FREE" ? "bg-elevated text-primary border-strong" 
+                          : tier === "STARTER" ? "bg-blue-500/20 text-blue-600 dark:text-blue-400 border-blue-500" 
+                          : tier === "PRO" ? "bg-teal-500/20 text-teal-600 dark:text-teal-400 border-teal-500" 
+                          : "bg-amber-500/20 text-amber-600 dark:text-amber-400 border-amber-500 shadow-sm"
                           : "bg-elevated text-muted border-default hover:border-strong"
                       }`}
                     >

@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import React, { useMemo } from 'react';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
@@ -108,7 +108,7 @@ export const MonteCarloSimulator: React.FC<{ trades: TradeDoc[], account?: Accou
             <h2 className="text-xl font-bold text-primary">Risk of Ruin</h2>
             <div className="text-3xl font-black text-primary">X%</div>
           </div>
-          <div className="h-[300px] bg-neutral-900 rounded-lg"></div>
+          <div className="h-[300px] bg-elevated rounded-lg"></div>
         </div>
       </div>
     );
@@ -117,7 +117,7 @@ export const MonteCarloSimulator: React.FC<{ trades: TradeDoc[], account?: Accou
   if (trades.length < 5) {
     return (
       <div className="bg-surface border border-default rounded-2xl p-6 shadow-xl w-full h-[400px] flex flex-col items-center justify-center text-center">
-        <i className="las la-dice text-6xl text-neutral-800 mb-4"></i>
+        <i className="las la-dice text-6xl text-muted/40 mb-4"></i>
         <h2 className="text-xl font-bold text-primary tracking-tight">Monte Carlo Simulator</h2>
         <p className="text-sm text-muted mt-2">Log at least 5 trades to calculate your edge and run projections.</p>
       </div>

@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import React, { useMemo } from 'react';
 import { useTierAccess } from '@/hooks/useTierAccess';
@@ -79,7 +79,7 @@ export const EdgeDecayChart: React.FC<EdgeDecayChartProps> = ({ trades }) => {
   if (!isUnlocked) {
     return (
       <div className="relative w-full bg-surface border border-default rounded-2xl p-6 overflow-hidden flex flex-col items-center justify-center text-center min-h-[300px]">
-        <div className="absolute inset-0 bg-neutral-900/80 backdrop-blur-md flex items-center justify-center z-10 transition-all duration-300">
+        <div className="absolute inset-0 bg-surface/85 backdrop-blur-md flex items-center justify-center z-10 transition-all duration-300">
           <div className="flex flex-col items-center gap-3">
             <div className="h-14 w-14 rounded-full bg-surface/50 border border-[var(--plan-elite)]/30 flex items-center justify-center shadow-sm">
               <i className="las la-hourglass-end text-3xl text-[var(--plan-elite)]"></i>

@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { collection, getDocs, query, doc, addDoc, updateDoc, deleteDoc, orderBy } from "firebase/firestore";
 import { db } from "@/lib/firebase/config";
 import { PaymentMethod, Transaction, CouponCode, UserDoc } from "@/lib/firebase/schema";
+import Link from "next/link";
 import LoadingSpinner from "@/components/ui/LoadingSpinner";
 import toast from "react-hot-toast";
 
@@ -178,12 +179,23 @@ export default function AdminBillingPage() {
       
       {/* Header & Tabs */}
       <div className="mb-8">
-        <h1 className="heading-page text-primary">Billing & Payments</h1>
-        <p className="text-sm text-secondary mt-1 mb-6">
-          Manage crypto receiving wallets, verify transactions, and configure promotion engines.
-        </p>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+          <div>
+            <h1 className="heading-page text-primary mb-1">Billing & Payments</h1>
+            <p className="text-sm text-secondary">
+              Manage crypto receiving wallets, verify transactions, and configure promotion engines.
+            </p>
+          </div>
+          <Link
+            href="/admin/plans"
+            className="btn-ghost text-xs py-2 px-3.5 rounded-xl inline-flex items-center gap-1.5 self-start sm:self-auto"
+          >
+            <i className="las la-layer-group text-base text-blue-500"></i>
+            <span>Manage Plans &amp; Pricing →</span>
+          </Link>
+        </div>
         
-        <div className="flex border-b border-default gap-6">
+        <div className="flex border-b border-default gap-6 overflow-x-auto no-scrollbar">
           {[
             { id: "gateways", label: "Crypto Gateways", icon: "la-wallet" },
             { id: "ledger", label: "Transaction Ledger", icon: "la-file-invoice-dollar" },
@@ -192,10 +204,10 @@ export default function AdminBillingPage() {
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id as any)}
-              className={`pb-3 text-sm font-bold uppercase tracking-widest transition-colors flex items-center gap-2 border-b-2 ${
+              className={`pb-3 text-sm font-bold uppercase tracking-widest transition-colors flex items-center gap-2 border-b-2 whitespace-nowrap shrink-0 ${
                 activeTab === tab.id 
-                  ? "text-blue-400 border-blue-500" 
-                  : "text-muted border-transparent hover:text-neutral-300"
+                  ? "text-blue-600 dark:text-blue-400 border-blue-500" 
+                  : "text-muted border-transparent hover:text-primary"
               }`}
             >
               <i className={`las ${tab.icon} text-lg`}></i> {tab.label}
@@ -255,7 +267,7 @@ export default function AdminBillingPage() {
                       <div className="premium-inner-box p-3 mb-4">
                         <div className="text-[10px] font-bold text-muted uppercase tracking-widest mb-1">Deposit Address</div>
                         <div className="flex items-center gap-2 justify-between">
-                          <div className="font-mono text-xs text-neutral-300 break-all">{gw.depositAddress}</div>
+                          <div className="font-mono text-xs text-primary break-all">{gw.depositAddress}</div>
                           <button 
                             onClick={() => {
                               navigator.clipboard.writeText(gw.depositAddress);

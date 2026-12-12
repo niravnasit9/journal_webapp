@@ -94,9 +94,9 @@ export const StatsGrid: React.FC<StatsGridProps> = ({ trades, currency = "USD" }
     if (isLocked) {
       return (
         <div className="relative overflow-hidden bg-surface border border-default rounded-2xl p-5 flex flex-col justify-between group">
-          <div className="absolute inset-0 bg-neutral-900/60 backdrop-blur-[3px] flex items-center justify-center z-10 transition-all duration-300">
+          <div className="absolute inset-0 bg-surface/75 backdrop-blur-[3px] flex items-center justify-center z-10 transition-all duration-300">
             <div className="flex flex-col items-center gap-2 group-hover:scale-110 transition-transform">
-              <div className="h-10 w-10 rounded-full bg-surface/50 border border-white/10 flex items-center justify-center shadow-xl">
+              <div className="h-10 w-10 rounded-full bg-elevated/80 border border-default flex items-center justify-center shadow-xl">
                 <i className="las la-lock text-xl text-primary/70"></i>
               </div>
               <span className="text-[10px] font-bold text-primary/70 uppercase tracking-widest">Pro Tier</span>
