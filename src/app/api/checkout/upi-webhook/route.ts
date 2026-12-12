@@ -1,15 +1,12 @@
 import { NextResponse } from "next/server";
-import { doc, getDoc } from "firebase/firestore";
-import { db } from "@/lib/firebase/config";
-import { getAdminFirestore } from "@/lib/firebase/serverAuth";
+
+const FIRESTORE_PROJECT_ID = "journalreview";
 
 function parseUtrAndAmountFromText(rawText: string): { utr: string | null; amountInr: number | null } {
-  // Match 12-digit UPI UTR / RRN (common in HDFC/ICICI/SBI/Axis/Kotak/PhonePe/GPay alerts)
   const utrMatch =
     rawText.match(/(?:UTR|RRN|Ref(?:erence)?(?:\s*No\.?)?|UPI\s*Ref(?:\s*No\.?)?)[:\s#-]*([A-Z0-9]{10,22})/i) ||
     rawText.match(/\b(\d{12})\b/);
 
-  // Match INR amount (Rs. 1,299.00 | INR 1299 | ₹1299)
   const amtMatch = rawText.match(/(?:Rs\.?|INR|₹)\s*([0-9,]+(?:\.[0-9]{1,2})?)/i);
 
   const utr = utrMatch ? utrMatch[1].trim().toUpperCase() : null;
@@ -20,42 +17,34 @@ function parseUtrAndAmountFromText(rawText: string): { utr: string | null; amoun
   };
 }
 
+async function fetchWebhookSecretFromFirestoreRest(): Promise<string> {
+  try {
+    const url = `https://firestore.googleapis.com/v1/projects/${FIRESTORE_PROJECT_ID}/databases/(default)/documents/settings/upi_payment`;
+    const res = await fetch(url, { cache: "no-store" });
+    if (!res.ok) return "";
+    const json = await res.json();
+    const val = json?.fields?.webhookSecret?.stringValue;
+    return typeof val === "string" ? val.trim() : "";
+  } catch {
+    return "";
+  }
+}
+
+export async function GET() {
+  return NextResponse.json({ ok: true, endpoint: "upi-webhook" });
+}
+
 export async function POST(request: Request) {
   try {
-    const adminDb = getAdminFirestore();
     const body = await request.json().catch(() => ({}));
     const headerSecret = request.headers.get("x-upi-webhook-secret") || body?.secret || "";
 
-    // Load configured secret from settings/upi_payment (Admin SDK or Client SDK fallback)
-    let expectedSecret = process.env.UPI_WEBHOOK_SECRET || "";
-    try {
-      if (adminDb) {
-        const upiSnap = await adminDb.collection("settings").doc("upi_payment").get();
-        if (upiSnap.exists && typeof upiSnap.data()?.webhookSecret === "string") {
-          expectedSecret = upiSnap.data()!.webhookSecret.trim() || expectedSecret;
-        }
-      } else {
-        const upiSnap = await getDoc(doc(db, "settings", "upi_payment"));
-        if (upiSnap.exists() && typeof upiSnap.data()?.webhookSecret === "string") {
-          expectedSecret = upiSnap.data()!.webhookSecret.trim() || expectedSecret;
-        }
-      }
-    } catch {
-      // ignore
-    }
+    const envSecret = process.env.UPI_WEBHOOK_SECRET || "";
+    const firestoreSecret = await fetchWebhookSecretFromFirestoreRest();
+    const expectedSecret = firestoreSecret || envSecret;
 
     if (!expectedSecret || headerSecret !== expectedSecret) {
       return NextResponse.json({ error: "Invalid webhook secret" }, { status: 401 });
-    }
-
-    if (!adminDb) {
-      return NextResponse.json(
-        {
-          error:
-            "Webhook secret verified, but FIREBASE_SERVICE_ACCOUNT_KEY is not configured in Vercel environment variables. Add it in Vercel Settings -> Environment Variables for server auto-approval, or approve manually in /admin/billing.",
-        },
-        { status: 503 }
-      );
     }
 
     const rawText = String(body?.text || body?.message || "");
@@ -69,6 +58,24 @@ export async function POST(request: Request) {
 
     if (!cleanUtr || !/^[A-Z0-9]{10,24}$/.test(cleanUtr)) {
       return NextResponse.json({ error: "No valid UTR found in payload" }, { status: 400 });
+    }
+
+    let adminDb: any = null;
+    try {
+      const { getAdminFirestore } = await import("@/lib/firebase/serverAuth");
+      adminDb = getAdminFirestore();
+    } catch (e) {
+      console.error("serverAuth dynamic import error:", e);
+    }
+
+    if (!adminDb) {
+      return NextResponse.json(
+        {
+          error:
+            "Webhook secret verified, but FIREBASE_SERVICE_ACCOUNT_KEY is not configured in Vercel Environment Variables. Add it in Vercel for server auto-approval, or approve manually in /admin/billing.",
+        },
+        { status: 503 }
+      );
     }
 
     const txSnap = await adminDb
