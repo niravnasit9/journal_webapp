@@ -45,6 +45,7 @@ function CheckoutContent() {
 
   const [pricingPlans, setPricingPlans] = useState<PricingPlan[]>(() => getDefaultDynamicPlans());
   const [pricingSettings, setPricingSettings] = useState<PricingConfigSettings>(DEFAULT_PRICING_SETTINGS);
+  const [loadingPlans, setLoadingPlans] = useState<boolean>(true);
   const plan = pricingPlans.find(p => p.id.toLowerCase() === normalizedTier);
 
   const [billingCycle, setBillingCycle] = useState<BillingInterval>(initialBilling);
@@ -90,6 +91,7 @@ function CheckoutContent() {
         const cfg = await fetchDynamicPricingConfig();
         setPricingPlans(cfg.plans);
         setPricingSettings(cfg.settings);
+        const loadedPlan = cfg.plans.find((p) => p.id.toLowerCase() === normalizedTier);
 
         const upiCfg = await fetchUpiConfig();
         setUpiConfig(upiCfg);
@@ -108,13 +110,13 @@ function CheckoutContent() {
           setSelectedCryptoId(gateways[0].id!);
         }
 
-        if (user && plan) {
+        if (user && loadedPlan) {
           const autoSnap = await getDocs(collection(db, "auto_discounts"));
           const autos = autoSnap.docs.map(d => ({ id: d.id, ...d.data() } as AutoDiscount)).filter(a => a.is_active);
 
           let bestAuto: AutoDiscount | null = null;
           for (const a of autos) {
-            const planValid = a.target_plans.includes("ALL") || a.target_plans.includes(plan.id.toUpperCase() as any);
+            const planValid = a.target_plans.includes("ALL") || a.target_plans.includes(loadedPlan.id.toUpperCase() as any);
             const userValid = a.target_users === "ALL" || (Array.isArray(a.target_users) && a.target_users.some(u => u.uid === user.uid));
             const timeValid = !a.expires_at || new Date(a.expires_at).getTime() > Date.now();
 
@@ -128,11 +130,13 @@ function CheckoutContent() {
         }
 
       } catch (e) {
-        console.error("Failed to load settings", e);
+        console.warn("Failed to load checkout settings:", e);
+      } finally {
+        setLoadingPlans(false);
       }
     };
     fetchSettings();
-  }, [user, plan]);
+  }, [user, normalizedTier]);
 
   useEffect(() => {
     const fetchLivePrice = async () => {
@@ -191,7 +195,7 @@ function CheckoutContent() {
     return () => unsub();
   }, [upiSubmitted]);
 
-  if (loading) {
+  if (loading || loadingPlans) {
     return (
       <div className="min-h-screen bg-base flex items-center justify-center">
         <LoadingSpinner className="w-12 h-12 border-[4px]" />
