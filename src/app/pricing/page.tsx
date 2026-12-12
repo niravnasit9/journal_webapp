@@ -119,10 +119,10 @@ export default function PricingPage() {
   const getButtonAccent = (id: string, isCurrent: boolean) => {
     if (isCurrent) return 'bg-elevated border border-default text-muted cursor-not-allowed';
     switch(id) {
-      case 'free': return 'bg-transparent border border-strong text-primary hover:bg-surface';
+      case 'free': return 'bg-surface border border-strong text-primary hover:bg-base shadow-xs dark:bg-transparent dark:hover:bg-surface';
       case 'pro': return 'bg-blue-600 text-white hover:bg-blue-500 shadow-sm border border-blue-500';
-      case 'elite': return 'bg-transparent border border-strong text-primary hover:bg-surface';
-      default: return 'bg-transparent border border-strong text-primary hover:bg-surface';
+      case 'elite': return 'bg-surface border border-strong text-primary hover:bg-base shadow-xs dark:bg-transparent dark:hover:bg-surface';
+      default: return 'bg-surface border border-strong text-primary hover:bg-base shadow-xs dark:bg-transparent dark:hover:bg-surface';
     }
   };
 
@@ -237,6 +237,8 @@ export default function PricingPage() {
                 : configuredIntervals[0] || "monthly";
 
             const basePrice = isFreePlan ? 0 : plan.prices?.[effectiveInterval] ?? 0;
+            const customInrBase = !isFreePlan ? plan.pricesInr?.[effectiveInterval] : undefined;
+            const hasCustomInr = typeof customInrBase === "number" && customInrBase > 0;
 
             // Find best auto discount
             let bestAuto: AutoDiscount | null = null;
@@ -270,11 +272,20 @@ export default function PricingPage() {
             const hasDiscount = !isFreePlan && activeDiscountPct > 0;
             const finalPrice = hasDiscount ? Math.max(0, basePrice * (1 - activeDiscountPct / 100)) : basePrice;
 
+            const baseInrPrice = hasCustomInr ? customInrBase! : Math.round(basePrice * inrRate);
+            const finalInrPrice = hasDiscount
+              ? Math.round(baseInrPrice * (1 - activeDiscountPct / 100))
+              : baseInrPrice;
+
             const intervalMeta = BILLING_INTERVALS[effectiveInterval];
             const perMonthOriginal =
               intervalMeta.months > 1 ? basePrice / intervalMeta.months : basePrice;
             const perMonthFinal =
               intervalMeta.months > 1 ? finalPrice / intervalMeta.months : finalPrice;
+            const perMonthInrOriginal =
+              intervalMeta.months > 1 ? Math.round(baseInrPrice / intervalMeta.months) : baseInrPrice;
+            const perMonthInrFinal =
+              intervalMeta.months > 1 ? Math.round(finalInrPrice / intervalMeta.months) : finalInrPrice;
 
             // Calculate expiration days/hours if applicable (for auto discount only)
             let expiresText = "";
@@ -329,13 +340,13 @@ export default function PricingPage() {
                         {hasDiscount && (
                           <span className="text-2xl font-bold tracking-tight text-secondary line-through mb-1">
                             {currency === "INR"
-                              ? `₹${Math.round(perMonthOriginal * inrRate).toLocaleString("en-IN")}`
+                              ? `₹${perMonthInrOriginal.toLocaleString("en-IN")}`
                               : `$${perMonthOriginal.toFixed(0)}`}
                           </span>
                         )}
                         <span className={`text-4xl font-bold tracking-tight ${hasDiscount ? 'text-emerald-600 dark:text-emerald-400' : 'text-primary'}`}>
                           {currency === "INR"
-                            ? `₹${Math.round(perMonthFinal * inrRate).toLocaleString("en-IN")}`
+                            ? `₹${perMonthInrFinal.toLocaleString("en-IN")}`
                             : `$${Number.isInteger(perMonthFinal) ? perMonthFinal : perMonthFinal.toFixed(2)}`}
                         </span>
                         <span className="text-muted text-sm font-sans mb-1">
@@ -346,7 +357,7 @@ export default function PricingPage() {
                         {effectiveInterval === "lifetime"
                           ? "Lifetime access — pay once"
                           : currency === "INR"
-                          ? `Billed ${intervalMeta.label.toLowerCase()} at ₹${Math.round(finalPrice * inrRate).toLocaleString("en-IN")}`
+                          ? `Billed ${intervalMeta.label.toLowerCase()} at ₹${finalInrPrice.toLocaleString("en-IN")}`
                           : `Billed ${intervalMeta.label.toLowerCase()} at $${Number.isInteger(finalPrice) ? finalPrice : finalPrice.toFixed(2)}`}
                       </span>
                     </div>

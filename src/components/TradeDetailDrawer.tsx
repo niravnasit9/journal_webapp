@@ -74,7 +74,7 @@ export const TradeDetailDrawer: React.FC<TradeDetailDrawerProps> = ({ isOpen, on
                 <>
                   <Link
                     href={`/dashboard/charts?symbol=${encodeURIComponent(trade.symbol)}`}
-                    className="text-[10px] font-bold text-blue-400 hover:text-blue-300 flex items-center gap-1 bg-blue-500/10 hover:bg-blue-500/20 px-2 py-0.5 rounded border border-blue-500/20 transition-colors"
+                    className="text-[10px] font-bold text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 flex items-center gap-1 bg-blue-500/10 hover:bg-blue-500/20 px-2 py-0.5 rounded border border-blue-500/20 transition-colors"
                     title="Open full TradingView chart"
                   >
                     <i className="las la-chart-line"></i> Full Chart
@@ -82,7 +82,7 @@ export const TradeDetailDrawer: React.FC<TradeDetailDrawerProps> = ({ isOpen, on
                   <button
                     type="button"
                     onClick={() => setIsFloatingChart(true)}
-                    className="text-[10px] font-bold text-slate-300 hover:text-white flex items-center gap-1 bg-slate-800 hover:bg-slate-700 px-2 py-0.5 rounded border border-slate-700 transition-colors"
+                    className="text-[10px] font-bold text-secondary hover:text-primary flex items-center gap-1 bg-elevated hover:bg-base px-2 py-0.5 rounded border border-default transition-colors"
                     title="Open in movable floating window"
                   >
                     <i className="las la-external-link-square-alt"></i> Float
@@ -92,7 +92,7 @@ export const TradeDetailDrawer: React.FC<TradeDetailDrawerProps> = ({ isOpen, on
             </div>
             <p className="text-xs text-secondary font-mono">{new Date(trade.open_time).toLocaleString()}</p>
           </div>
-          <button onClick={onClose} className="p-2 text-muted hover:text-primary bg-neutral-900 rounded-full hover:bg-neutral-800 transition-colors">
+          <button onClick={onClose} className="p-2 text-secondary hover:text-primary bg-elevated border border-default rounded-full hover:bg-base transition-colors">
             <i className="las la-times text-xl"></i>
           </button>
         </div>

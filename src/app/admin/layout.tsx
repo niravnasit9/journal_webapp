@@ -279,16 +279,17 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
               <span className={isDrawerCollapsed ? "md:hidden" : ""}>User Dashboard</span>
             </Link>
             {(!isDrawerCollapsed || isMobileMenuOpen) && <ThemeToggle />}
-            <Button 
-              variant="danger"
-              size="sm"
+            <button
+              type="button"
               title="Sign Out"
-              className={`w-full text-xs transition-colors ${isDrawerCollapsed ? "md:justify-center md:px-0" : "justify-start"}`}
               onClick={handleLogout}
-              leftIcon={<i className="las la-sign-out-alt text-base"></i>}
+              className={`w-full flex items-center gap-2 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 dark:bg-rose-500/10 dark:hover:bg-rose-500/20 dark:border-rose-500/25 dark:text-rose-400 text-xs font-semibold py-2 transition-colors cursor-pointer ${
+                isDrawerCollapsed ? "md:justify-center px-2" : "px-3"
+              }`}
             >
+              <i className="las la-sign-out-alt text-base text-rose-700 dark:text-rose-400" />
               <span className={isDrawerCollapsed ? "md:hidden" : ""}>Sign Out</span>
-            </Button>
+            </button>
           </div>
         </div>
       </aside>
@@ -316,9 +317,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
               onClick={handleLogout}
               title="Sign Out"
               aria-label="Sign Out"
-              className="w-10 h-10 flex items-center justify-center rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400 hover:bg-rose-500/20 transition-colors cursor-pointer"
+              className="w-10 h-10 flex items-center justify-center rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 dark:bg-rose-500/10 dark:border-rose-500/20 dark:text-rose-400 dark:hover:bg-rose-500/20 transition-colors cursor-pointer"
             >
-              <i className="las la-sign-out-alt text-lg"></i>
+              <i className="las la-sign-out-alt text-lg text-rose-700 dark:text-rose-400"></i>
             </button>
             <button 
               className="w-10 h-10 flex items-center justify-center rounded-xl bg-elevated text-secondary hover:text-primary border border-default"

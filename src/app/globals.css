@@ -237,7 +237,7 @@ a, button, input, select, textarea {
     @apply bg-blue-600 text-white hover:bg-blue-500 shadow-sm border border-blue-500 font-bold px-4 py-2 rounded-lg transition-colors;
   }
   .btn-ghost {
-    @apply bg-transparent border border-strong text-primary hover:bg-elevated font-bold px-4 py-2 rounded-lg transition-colors;
+    @apply bg-surface/80 dark:bg-transparent border border-strong text-primary hover:bg-elevated font-bold px-4 py-2 rounded-lg transition-colors shadow-2xs dark:shadow-none;
   }
   .btn-danger {
     @apply bg-red-600 text-white hover:bg-red-500 border border-red-500 font-bold px-4 py-2 rounded-lg transition-colors;

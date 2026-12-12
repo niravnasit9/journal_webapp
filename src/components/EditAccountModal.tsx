@@ -260,7 +260,7 @@ export default function EditAccountModal({ isOpen, onClose, account, onUpdated }
                 <select
                   value={selectedProgramId}
                   onChange={e => setSelectedProgramId(e.target.value)}
-                  className="w-full bg-black/20 border border-white/5 rounded-xl px-4 py-3 text-primary outline-none focus:border-blue-500/50 focus:bg-black/40 transition-all font-semibold appearance-none"
+                  className="w-full bg-elevated border border-default rounded-xl px-4 py-3 text-primary outline-none focus:border-blue-500 focus:bg-surface transition-all font-semibold appearance-none"
                 >
                   <option value="none">Select a Program...</option>
                   {uniquePrograms.map(p => (
@@ -275,7 +275,7 @@ export default function EditAccountModal({ isOpen, onClose, account, onUpdated }
                 <select
                   value={selectedSize}
                   onChange={e => setSelectedSize(e.target.value)}
-                  className="w-full bg-black/20 border border-white/5 rounded-xl px-4 py-3 text-primary outline-none focus:border-blue-500/50 focus:bg-black/40 transition-all font-semibold appearance-none"
+                  className="w-full bg-elevated border border-default rounded-xl px-4 py-3 text-primary outline-none focus:border-blue-500 focus:bg-surface transition-all font-semibold appearance-none"
                 >
                   <option value="none">Select Account Size...</option>
                   {uniqueSizes.map(s => (
@@ -290,7 +290,7 @@ export default function EditAccountModal({ isOpen, onClose, account, onUpdated }
                 <select
                   value={selectedPhaseId}
                   onChange={e => setSelectedPhaseId(e.target.value)}
-                  className="w-full bg-black/20 border border-white/5 rounded-xl px-4 py-3 text-primary outline-none focus:border-blue-500/50 focus:bg-black/40 transition-all font-semibold appearance-none"
+                  className="w-full bg-elevated border border-default rounded-xl px-4 py-3 text-primary outline-none focus:border-blue-500 focus:bg-surface transition-all font-semibold appearance-none"
                 >
                   <option value="none">Select Phase (if applicable)...</option>
                   {uniquePhases.map(p => (

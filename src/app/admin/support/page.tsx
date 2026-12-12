@@ -216,8 +216,8 @@ export default function AdminSupportPage() {
                   <div key={m.id} className={`flex ${m.sender_role === 'admin' ? 'justify-end' : 'justify-start'}`}>
                     <div className={`max-w-[80%] p-4 rounded-2xl ${
                       m.sender_role === 'admin' 
-                        ? 'bg-blue-600/20 border border-blue-500/30 text-white rounded-tr-sm' 
-                        : 'bg-[#1a1a1a] border border-default text-neutral-200 rounded-tl-sm'
+                        ? 'bg-blue-600 text-white rounded-tr-sm shadow-sm' 
+                        : 'bg-surface border border-default text-primary rounded-tl-sm'
                     }`}>
                       <div className="text-[10px] font-bold uppercase tracking-widest text-muted mb-2">
                         {m.sender_role === 'admin' ? 'Support Agent' : 'User'}
@@ -239,7 +239,7 @@ export default function AdminSupportPage() {
                     className="input-premium w-full bg-base border-default h-24 resize-none"
                   ></textarea>
                   <div className="flex justify-between items-center">
-                    <button onClick={handleCloseTicket} className="btn-ghost text-rose-400 hover:text-rose-300 hover:bg-rose-500/10" disabled={isSubmitting}>
+                    <button onClick={handleCloseTicket} className="btn-ghost text-rose-600 dark:text-rose-400 hover:text-rose-700 dark:hover:text-rose-300 hover:bg-rose-500/10" disabled={isSubmitting}>
                       <i className="las la-times-circle"></i> Close Ticket
                     </button>
                     <button className="btn-primary" disabled={isSubmitting}>

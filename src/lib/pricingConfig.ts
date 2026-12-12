@@ -44,6 +44,7 @@ export interface PricingPlan {
   priceMonthly?: number;
   priceYearly?: number;
   prices?: Partial<Record<BillingInterval, number>>;
+  pricesInr?: Partial<Record<BillingInterval, number>>;
   isPopular?: boolean;
   features: PlanFeature[];
   buttonText: string;
@@ -181,6 +182,7 @@ export function normalizePlan(raw: Partial<PricingPlan>, fallbackIndex = 0): Pri
   const isFree = Boolean(raw.isFree ?? id === "free");
 
   const prices: Partial<Record<BillingInterval, number>> = {};
+  const pricesInr: Partial<Record<BillingInterval, number>> = {};
   if (!isFree) {
     const monthly = raw.prices?.monthly ?? raw.priceMonthly;
     const quarterly = raw.prices?.quarterly;
@@ -193,20 +195,25 @@ export function normalizePlan(raw: Partial<PricingPlan>, fallbackIndex = 0): Pri
     if (typeof halfYearly === "number" && !Number.isNaN(halfYearly)) prices.halfYearly = Math.max(0, halfYearly);
     if (typeof yearly === "number" && !Number.isNaN(yearly)) prices.yearly = Math.max(0, yearly);
     if (typeof lifetime === "number" && !Number.isNaN(lifetime)) prices.lifetime = Math.max(0, lifetime);
+
+    (["monthly", "quarterly", "halfYearly", "yearly", "lifetime"] as BillingInterval[]).forEach((k) => {
+      const inrVal = raw.pricesInr?.[k];
+      if (typeof inrVal === "number" && !Number.isNaN(inrVal) && inrVal > 0) {
+        pricesInr[k] = Math.round(inrVal);
+      }
+    });
   }
 
-  return {
+  const normalized: PricingPlan = {
     id,
     name: typeof raw.name === "string" && raw.name.trim() ? raw.name.trim() : id.toUpperCase(),
     description: typeof raw.description === "string" ? raw.description.trim() : "",
     isActive: raw.isActive !== false,
     isFree,
     sortOrder: typeof raw.sortOrder === "number" ? raw.sortOrder : fallbackIndex,
-    badgeText: typeof raw.badgeText === "string" ? raw.badgeText.trim() : undefined,
     isPopular: Boolean(raw.isPopular),
-    priceMonthly: prices.monthly,
-    priceYearly: prices.yearly,
     prices,
+    pricesInr,
     buttonText:
       typeof raw.buttonText === "string" && raw.buttonText.trim()
         ? raw.buttonText.trim()
@@ -225,6 +232,34 @@ export function normalizePlan(raw: Partial<PricingPlan>, fallbackIndex = 0): Pri
           .map((f) => ({ name: f.name.trim(), included: Boolean(f.included) }))
       : [],
   };
+
+  if (typeof raw.badgeText === "string" && raw.badgeText.trim()) {
+    normalized.badgeText = raw.badgeText.trim();
+  }
+  if (typeof prices.monthly === "number") {
+    normalized.priceMonthly = prices.monthly;
+  }
+  if (typeof prices.yearly === "number") {
+    normalized.priceYearly = prices.yearly;
+  }
+
+  return normalized;
+}
+
+export function stripUndefinedDeep<T>(value: T): T {
+  if (Array.isArray(value)) {
+    return value.map((item) => stripUndefinedDeep(item)) as unknown as T;
+  }
+  if (value && typeof value === "object") {
+    const out: Record<string, any> = {};
+    Object.entries(value as Record<string, any>).forEach(([k, v]) => {
+      if (v !== undefined) {
+        out[k] = stripUndefinedDeep(v);
+      }
+    });
+    return out as T;
+  }
+  return value;
 }
 
 export function getDefaultDynamicPlans(): PricingPlan[] {

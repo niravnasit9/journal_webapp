@@ -473,23 +473,24 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 setIsMobileMenuOpen(false);
                 window.dispatchEvent(new Event("open-pwa-install"));
               }}
-              className={`w-full flex items-center gap-2 rounded-lg bg-blue-600/10 hover:bg-blue-600/20 border border-blue-500/25 text-blue-600 dark:text-blue-400 text-xs font-semibold py-2 transition-colors cursor-pointer ${
+              className={`w-full flex items-center gap-2 rounded-lg bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-700 dark:bg-blue-600/10 dark:hover:bg-blue-600/20 dark:border-blue-500/25 dark:text-blue-400 text-xs font-semibold py-2 transition-colors cursor-pointer ${
                 isDrawerCollapsed ? "md:justify-center px-2" : "px-3"
               }`}
             >
-              <i className="las la-mobile-alt text-base" />
+              <i className="las la-mobile-alt text-base text-blue-700 dark:text-blue-400" />
               <span className={isDrawerCollapsed ? "md:hidden" : ""}>Install App</span>
             </button>
-            <Button 
-              variant="danger" 
-              size="sm"
+            <button
+              type="button"
               title="Sign Out"
               onClick={handleLogout}
-              className={`w-full text-xs bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 text-red-500 transition-colors ${isDrawerCollapsed ? "md:justify-center md:px-0" : "justify-start"}`}
-              leftIcon={<i className="las la-sign-out-alt text-base"></i>}
+              className={`w-full flex items-center gap-2 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 dark:bg-rose-500/10 dark:hover:bg-rose-500/20 dark:border-rose-500/25 dark:text-rose-400 text-xs font-semibold py-2 transition-colors cursor-pointer ${
+                isDrawerCollapsed ? "md:justify-center px-2" : "px-3"
+              }`}
             >
+              <i className="las la-sign-out-alt text-base text-rose-700 dark:text-rose-400" />
               <span className={isDrawerCollapsed ? "md:hidden" : ""}>Sign Out</span>
-            </Button>
+            </button>
           </div>
         </div>
       </aside>
@@ -520,18 +521,18 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               onClick={() => window.dispatchEvent(new Event("open-pwa-install"))}
               title="Install App"
               aria-label="Install App"
-              className="w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center rounded-xl bg-blue-600/10 border border-blue-500/25 text-blue-600 dark:text-blue-400 hover:bg-blue-600/20 transition-colors cursor-pointer"
+              className="w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-700 dark:bg-blue-600/10 dark:border-blue-500/25 dark:text-blue-400 dark:hover:bg-blue-600/20 transition-colors cursor-pointer"
             >
-              <i className="las la-download text-base" />
+              <i className="las la-download text-base text-blue-700 dark:text-blue-400" />
             </button>
             <button
               type="button"
               onClick={() => window.dispatchEvent(new Event("open-command-palette"))}
               title="Quick Search (Ctrl+K)"
               aria-label="Quick Search"
-              className="w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center rounded-xl bg-elevated border border-default text-secondary hover:text-primary transition-colors cursor-pointer"
+              className="w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-700 dark:bg-elevated dark:border-default dark:text-secondary dark:hover:text-primary transition-colors cursor-pointer"
             >
-              <i className="las la-search text-base" />
+              <i className="las la-search text-base text-slate-700 dark:text-secondary" />
             </button>
             <ThemeToggle variant="icon" />
             <button
@@ -539,9 +540,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               onClick={handleLogout}
               title="Sign Out"
               aria-label="Sign Out"
-              className="w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400 hover:bg-rose-500/20 transition-colors cursor-pointer"
+              className="w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 dark:bg-rose-500/10 dark:border-rose-500/20 dark:text-rose-400 dark:hover:bg-rose-500/20 transition-colors cursor-pointer"
             >
-              <i className="las la-sign-out-alt text-base sm:text-lg"></i>
+              <i className="las la-sign-out-alt text-base sm:text-lg text-rose-700 dark:text-rose-400"></i>
             </button>
             <button 
               onClick={() => setIsMobileMenuOpen(true)}

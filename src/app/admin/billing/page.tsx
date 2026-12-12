@@ -1,9 +1,10 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { collection, getDocs, query, doc, addDoc, updateDoc, deleteDoc, orderBy } from "firebase/firestore";
+import { collection, getDocs, query, doc, addDoc, updateDoc, deleteDoc, setDoc, orderBy } from "firebase/firestore";
 import { db } from "@/lib/firebase/config";
 import { PaymentMethod, Transaction, CouponCode, UserDoc } from "@/lib/firebase/schema";
+import { DEFAULT_UPI_CONFIG, UpiOption, UpiPaymentConfig, fetchUpiConfig, normalizeUpiOptions } from "@/lib/upiConfig";
 import Link from "next/link";
 import LoadingSpinner from "@/components/ui/LoadingSpinner";
 import toast from "react-hot-toast";
@@ -14,6 +15,8 @@ export default function AdminBillingPage() {
 
   // Data States
   const [gateways, setGateways] = useState<PaymentMethod[]>([]);
+  const [upiConfig, setUpiConfig] = useState<UpiPaymentConfig>(DEFAULT_UPI_CONFIG);
+  const [savingUpi, setSavingUpi] = useState(false);
   const [transactions, setTransactions] = useState<any[]>([]);
   const [promotions, setPromotions] = useState<CouponCode[]>([]);
 
@@ -64,6 +67,8 @@ export default function AdminBillingPage() {
       if (activeTab === "gateways") {
         const snap = await getDocs(query(collection(db, "payment_methods")));
         setGateways(snap.docs.map(d => ({ ...d.data(), id: d.id } as PaymentMethod)));
+        const upi = await fetchUpiConfig();
+        setUpiConfig(upi);
       } 
       else if (activeTab === "ledger") {
         const tSnap = await getDocs(query(collection(db, "transactions")));
@@ -92,6 +97,133 @@ export default function AdminBillingPage() {
       toast.error("Failed to load data for " + activeTab);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleSaveUpiConfig = async () => {
+    const cleanedOptions = normalizeUpiOptions({ upiOptions: upiConfig.upiOptions });
+    if (cleanedOptions.length === 0) {
+      toast.error("Add at least one valid UPI option");
+      return;
+    }
+    const primary = cleanedOptions.find((o) => o.isActive) || cleanedOptions[0];
+    try {
+      setSavingUpi(true);
+      await setDoc(
+        doc(db, "settings", "upi_payment"),
+        {
+          enabled: upiConfig.enabled,
+          notePrefix: upiConfig.notePrefix?.trim() || "ProfitPulse",
+          webhookSecret: upiConfig.webhookSecret?.trim() || "",
+          upiOptions: cleanedOptions,
+          upiId: primary.upiId,
+          payeeName: primary.payeeName,
+          updated_at: new Date().toISOString(),
+        },
+        { merge: true }
+      );
+      setUpiConfig((prev) => ({
+        ...prev,
+        upiOptions: cleanedOptions,
+        upiId: primary.upiId,
+        payeeName: primary.payeeName,
+      }));
+      toast.success("UPI payment options saved!");
+    } catch (e: any) {
+      toast.error(e?.message || "Failed to save UPI settings");
+    } finally {
+      setSavingUpi(false);
+    }
+  };
+
+  const addUpiOption = () => {
+    const nextIdx = upiConfig.upiOptions.length + 1;
+    const newOpt: UpiOption = {
+      id: `upi-${Date.now()}`,
+      label: `UPI Option #${nextIdx}`,
+      upiId: "",
+      payeeName: "ProfitPulse",
+      isActive: true,
+    };
+    setUpiConfig((prev) => ({
+      ...prev,
+      upiOptions: [...prev.upiOptions, newOpt],
+    }));
+  };
+
+  const updateUpiOption = (id: string, field: keyof UpiOption, value: any) => {
+    setUpiConfig((prev) => ({
+      ...prev,
+      upiOptions: prev.upiOptions.map((o) => (o.id === id ? { ...o, [field]: value } : o)),
+    }));
+  };
+
+  const removeUpiOption = (id: string) => {
+    if (upiConfig.upiOptions.length <= 1) {
+      toast.error("Keep at least one UPI option (you can disable UPI above instead).");
+      return;
+    }
+    setUpiConfig((prev) => ({
+      ...prev,
+      upiOptions: prev.upiOptions.filter((o) => o.id !== id),
+    }));
+  };
+
+  const handleApproveUpiTx = async (tx: any) => {
+    const targetUid = tx.uid || tx.user_id;
+    if (!targetUid) {
+      toast.error("Missing user ID on transaction");
+      return;
+    }
+    try {
+      const cycle = (tx.billing_cycle || "monthly") as string;
+      const now = new Date();
+      let expiresAt = new Date(now);
+      if (cycle === "lifetime") {
+        expiresAt = new Date("2099-12-31T23:59:59.000Z");
+      } else if (cycle === "yearly") {
+        expiresAt.setFullYear(expiresAt.getFullYear() + 1);
+      } else if (cycle === "halfYearly") {
+        expiresAt.setMonth(expiresAt.getMonth() + 6);
+      } else if (cycle === "quarterly") {
+        expiresAt.setMonth(expiresAt.getMonth() + 3);
+      } else {
+        expiresAt.setMonth(expiresAt.getMonth() + 1);
+      }
+
+      await updateDoc(doc(db, "users", targetUid), {
+        subscription_tier: (tx.tier || "starter").toLowerCase(),
+        subscription_status: "active",
+        subscription_billing: cycle,
+        plan_expires_at: expiresAt.toISOString(),
+        last_payment_txid: tx.utr || tx.txid || tx.id,
+        last_payment_date: new Date().toISOString(),
+      });
+
+      await updateDoc(doc(db, "transactions", tx.id), {
+        status: "success",
+        verified_at: new Date().toISOString(),
+      });
+
+      toast.success(`Approved UPI (${tx.utr}) & activated ${tx.tier} plan!`);
+      fetchData();
+    } catch (e) {
+      console.error(e);
+      toast.error("Failed to approve UPI payment");
+    }
+  };
+
+  const handleRejectUpiTx = async (tx: any) => {
+    if (!confirm(`Reject transaction ${tx.utr || tx.id}?`)) return;
+    try {
+      await updateDoc(doc(db, "transactions", tx.id), {
+        status: "failed",
+        rejected_at: new Date().toISOString(),
+      });
+      toast.success("Transaction marked as failed");
+      fetchData();
+    } catch (e) {
+      toast.error("Failed to reject transaction");
     }
   };
 
@@ -222,9 +354,156 @@ export default function AdminBillingPage() {
         </div>
       ) : (
         <>
-          {/* TAB 1: CRYPTO GATEWAYS */}
+          {/* TAB 1: CRYPTO & UPI GATEWAYS */}
           {activeTab === "gateways" && (
             <div className="space-y-6">
+              {/* Direct UPI Configuration Card */}
+              <div className="premium-card p-5 sm:p-6 border border-default space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-subtle">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/25 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
+                      <i className="las la-qrcode text-xl"></i>
+                    </div>
+                    <div>
+                      <h2 className="text-base font-bold text-primary">Direct Own UPI (INR · 0% Fee)</h2>
+                      <p className="text-xs text-secondary">
+                        Users scan QR or pay via UPI app and submit their 12-digit UTR for 1-click approval.
+                      </p>
+                    </div>
+                  </div>
+                  <label className="flex items-center gap-2 text-xs font-bold text-primary cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={upiConfig.enabled}
+                      onChange={(e) => setUpiConfig({ ...upiConfig, enabled: e.target.checked })}
+                      className="rounded border-default text-blue-600"
+                    />
+                    <span>{upiConfig.enabled ? "UPI Enabled" : "UPI Disabled"}</span>
+                  </label>
+                </div>
+
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-secondary uppercase tracking-wider">
+                    UPI Options ({upiConfig.upiOptions.length})
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={addUpiOption}
+                      className="btn-ghost text-xs py-1.5 px-3 rounded-lg inline-flex items-center gap-1"
+                    >
+                      <i className="las la-plus"></i> Add UPI Option
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleSaveUpiConfig}
+                      disabled={savingUpi}
+                      className="btn-primary text-xs py-1.5 px-4 rounded-lg"
+                    >
+                      {savingUpi ? "Saving..." : "Save UPI Settings"}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="space-y-3">
+                  {upiConfig.upiOptions.map((opt) => (
+                    <div
+                      key={opt.id}
+                      className="rounded-xl bg-elevated/60 border border-subtle p-3.5 grid grid-cols-1 sm:grid-cols-12 gap-3 items-end"
+                    >
+                      <div className="sm:col-span-3">
+                        <label className="text-[10px] font-bold text-muted uppercase tracking-widest block mb-1">
+                          Option Label
+                        </label>
+                        <input
+                          type="text"
+                          value={opt.label}
+                          onChange={(e) => updateUpiOption(opt.id, "label", e.target.value)}
+                          className="input-premium text-xs py-2 font-sans"
+                          placeholder="e.g. GPay / PhonePe"
+                        />
+                      </div>
+                      <div className="sm:col-span-4">
+                        <label className="text-[10px] font-bold text-muted uppercase tracking-widest block mb-1">
+                          UPI ID (VPA)
+                        </label>
+                        <input
+                          type="text"
+                          value={opt.upiId}
+                          onChange={(e) => updateUpiOption(opt.id, "upiId", e.target.value)}
+                          className="input-premium text-xs py-2"
+                          placeholder="name@bank"
+                        />
+                      </div>
+                      <div className="sm:col-span-3">
+                        <label className="text-[10px] font-bold text-muted uppercase tracking-widest block mb-1">
+                          Payee Name
+                        </label>
+                        <input
+                          type="text"
+                          value={opt.payeeName}
+                          onChange={(e) => updateUpiOption(opt.id, "payeeName", e.target.value)}
+                          className="input-premium text-xs py-2 font-sans"
+                          placeholder="ProfitPulse"
+                        />
+                      </div>
+                      <div className="sm:col-span-2 flex items-center justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => updateUpiOption(opt.id, "isActive", !opt.isActive)}
+                          title={opt.isActive ? "Active (click to disable)" : "Disabled (click to enable)"}
+                          className={`px-2.5 py-2 rounded-lg text-[11px] font-bold border cursor-pointer ${
+                            opt.isActive
+                              ? "bg-emerald-500/15 border-emerald-500/30 text-emerald-600 dark:text-emerald-400"
+                              : "bg-surface border-default text-muted"
+                          }`}
+                        >
+                          {opt.isActive ? "On" : "Off"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => removeUpiOption(opt.id)}
+                          title="Delete UPI option"
+                          className="w-8 h-8 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 flex items-center justify-center cursor-pointer"
+                        >
+                          <i className="las la-trash text-sm"></i>
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Optional Bank SMS / Notification Auto-Approve Webhook */}
+                <div className="pt-3 border-t border-subtle flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex-1 min-w-0">
+                    <label className="text-[10px] font-bold text-muted uppercase tracking-widest block mb-1">
+                      Optional Auto-Approve Webhook Secret (for Bank SMS Forwarder → /api/checkout/upi-webhook)
+                    </label>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        value={upiConfig.webhookSecret || ""}
+                        onChange={(e) => setUpiConfig({ ...upiConfig, webhookSecret: e.target.value })}
+                        className="input-premium text-xs py-1.5 flex-1"
+                        placeholder="Generate or paste a secret key..."
+                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setUpiConfig({
+                            ...upiConfig,
+                            webhookSecret: `upi_${Math.random().toString(36).slice(2, 12)}${Date.now().toString(36)}`,
+                          })
+                        }
+                        className="btn-ghost text-xs py-1.5 px-3 rounded-lg shrink-0"
+                      >
+                        Generate
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
               <div className="flex justify-end">
                 <button 
                   onClick={() => setGatewayModal({ isOpen: true, mode: "add", data: { name: "", symbol: "", network: "", depositAddress: "" } })}
@@ -303,45 +582,91 @@ export default function AdminBillingPage() {
               <div className="overflow-x-auto pb-2">
                 <table className="w-full text-left text-sm whitespace-nowrap">
                   <thead>
-                    <tr className="bg-[#1a1a1a] text-muted text-[10px] font-bold uppercase tracking-widest border-b border-default">
+                    <tr className="bg-elevated/60 text-muted text-[10px] font-bold uppercase tracking-widest border-b border-default">
                       <th className="px-6 py-4">Date</th>
                       <th className="px-6 py-4">User</th>
                       <th className="px-6 py-4">Plan Tier</th>
                       <th className="px-6 py-4">Amount</th>
-                      <th className="px-6 py-4">TxHash / Network</th>
-                      <th className="px-6 py-4 text-right">Status</th>
+                      <th className="px-6 py-4">UTR / TxHash</th>
+                      <th className="px-6 py-4 text-right">Status / Action</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-neutral-800">
+                  <tbody className="divide-y divide-subtle">
                     {transactions.length === 0 ? (
                       <tr><td colSpan={6} className="px-6 py-12 text-center text-muted font-bold">No transactions found.</td></tr>
                     ) : (
                       transactions.map(tx => {
                         const txDate = tx.created_at?.toDate ? tx.created_at.toDate() : (tx.timestamp?.toDate ? tx.timestamp.toDate() : new Date(tx.created_at || tx.timestamp));
-                        const txId = tx.transaction_id || tx.txid || "";
+                        const txId = tx.utr || tx.transaction_id || tx.txid || "";
+                        const isUpi = (tx.payment_method || tx.method) === "UPI";
                         
                         return (
                           <tr key={tx.id} className="hover:bg-elevated/50 transition-colors">
                             <td className="px-6 py-4 text-secondary">
                               {txDate.toLocaleString()}
                             </td>
-                            <td className="px-6 py-4 font-bold text-primary">{(tx.user_id || tx.uid)?.substring(0,10)}...</td>
+                            <td className="px-6 py-4 font-bold text-primary">
+                              {tx.userEmail || (tx.user_id || tx.uid)?.substring(0,10) + "..."}
+                            </td>
                             <td className="px-6 py-4">
-                              <span className="bg-elevated text-neutral-300 px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-widest">
-                                {tx.tier}
+                              <span className="bg-elevated border border-default text-primary px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-widest">
+                                {tx.tier} {tx.billing_cycle ? `(${tx.billing_cycle})` : ""}
                               </span>
                             </td>
-                            <td className="px-6 py-4 font-mono text-emerald-400 font-bold">${tx.amount?.toFixed(2)}</td>
+                            <td className="px-6 py-4 font-mono text-emerald-600 dark:text-emerald-400 font-bold">
+                              {isUpi && tx.amount_inr
+                                ? `₹${Number(tx.amount_inr).toLocaleString("en-IN")}`
+                                : `$${(tx.amount || tx.amount_usd || 0).toFixed(2)}`}
+                            </td>
                             <td className="px-6 py-4">
-                              <a href={`https://tronscan.org/#/transaction/${txId}`} target="_blank" rel="noreferrer" className="text-blue-500 hover:text-blue-400 font-mono text-xs flex items-center gap-1">
-                                {txId.substring(0,12)}...<i className="las la-external-link-alt"></i>
-                              </a>
-                              <div className="text-[10px] text-muted uppercase font-bold mt-1">{tx.cryptoId || tx.payment_method || "Crypto"}</div>
+                              {isUpi ? (
+                                <div>
+                                  <span className="font-mono text-xs font-bold text-primary">{txId}</span>
+                                  <div className="text-[10px] text-muted uppercase font-bold mt-0.5">
+                                    UPI · {tx.upi_id || "niravnasit07@axl"}
+                                  </div>
+                                </div>
+                              ) : (
+                                <>
+                                  <a href={`https://tronscan.org/#/transaction/${txId}`} target="_blank" rel="noreferrer" className="text-blue-600 dark:text-blue-400 hover:underline font-mono text-xs flex items-center gap-1">
+                                    {txId.substring(0,12)}...<i className="las la-external-link-alt"></i>
+                                  </a>
+                                  <div className="text-[10px] text-muted uppercase font-bold mt-1">{tx.cryptoId || tx.payment_method || "Crypto"}</div>
+                                </>
+                              )}
                             </td>
                             <td className="px-6 py-4 text-right">
-                              {(tx.status === "verified" || tx.status === "completed") && <span className="text-emerald-400 font-bold text-xs uppercase tracking-widest flex items-center justify-end gap-1"><i className="las la-check-circle text-base"></i> Verified</span>}
-                              {tx.status === "pending" && <span className="text-amber-400 font-bold text-xs uppercase tracking-widest flex items-center justify-end gap-1"><i className="las la-clock text-base"></i> Pending</span>}
-                              {tx.status === "failed" && <span className="text-rose-400 font-bold text-xs uppercase tracking-widest flex items-center justify-end gap-1"><i className="las la-times-circle text-base"></i> Failed</span>}
+                              {(tx.status === "verified" || tx.status === "completed" || tx.status === "success") && (
+                                <span className="text-emerald-600 dark:text-emerald-400 font-bold text-xs uppercase tracking-widest inline-flex items-center justify-end gap-1">
+                                  <i className="las la-check-circle text-base"></i> Verified
+                                </span>
+                              )}
+                              {tx.status === "pending" && (
+                                <div className="inline-flex items-center justify-end gap-2">
+                                  <span className="text-amber-600 dark:text-amber-400 font-bold text-xs uppercase tracking-widest inline-flex items-center gap-1">
+                                    <i className="las la-clock text-base"></i> Pending
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleApproveUpiTx(tx)}
+                                    className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold cursor-pointer"
+                                  >
+                                    Approve
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleRejectUpiTx(tx)}
+                                    className="px-2.5 py-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/25 text-rose-600 dark:text-rose-400 text-[11px] font-bold cursor-pointer"
+                                  >
+                                    Reject
+                                  </button>
+                                </div>
+                              )}
+                              {tx.status === "failed" && (
+                                <span className="text-rose-600 dark:text-rose-400 font-bold text-xs uppercase tracking-widest inline-flex items-center justify-end gap-1">
+                                  <i className="las la-times-circle text-base"></i> Failed
+                                </span>
+                              )}
                             </td>
                           </tr>
                         );

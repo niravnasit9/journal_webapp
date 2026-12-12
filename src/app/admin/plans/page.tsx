@@ -15,6 +15,7 @@ import {
   fetchDynamicPricingConfig,
   getDefaultDynamicPlans,
   normalizePlan,
+  stripUndefinedDeep,
 } from "@/lib/pricingConfig";
 
 const ALL_INTERVAL_KEYS: BillingInterval[] = [
@@ -67,22 +68,24 @@ export default function AdminPlansPage() {
         .map((p, idx) => normalizePlan({ ...p, sortOrder: p.sortOrder ?? idx }, idx))
         .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
 
+      const payload = stripUndefinedDeep({
+        plansList: sorted,
+        plans: buildLegacyMap(sorted),
+        settings: nextSettings,
+        updated_at: new Date().toISOString(),
+      });
+
       await setDoc(
         doc(db, "settings", "pricing_plans"),
-        {
-          plansList: sorted,
-          plans: buildLegacyMap(sorted),
-          settings: nextSettings,
-          updated_at: new Date().toISOString(),
-        },
+        payload,
         { merge: true }
       );
       setPlans(sorted);
       setSettings(nextSettings);
       toast.success("Plans & pricing published live!");
-    } catch (err) {
+    } catch (err: any) {
       console.error("Save error:", err);
-      toast.error("Failed to save plans configuration");
+      toast.error(err?.message || "Failed to save plans configuration");
     } finally {
       setSaving(false);
     }
@@ -135,6 +138,7 @@ export default function AdminPlansPage() {
         quarterly: 79,
         yearly: 290,
       },
+      pricesInr: {},
       features: [
         { name: "All Core Analytics", included: true },
         { name: "Priority Support", included: true },
@@ -149,6 +153,7 @@ export default function AdminPlansPage() {
     setEditingPlan({
       ...plan,
       prices: { ...(plan.prices || {}) },
+      pricesInr: { ...(plan.pricesInr || {}) },
       features: plan.features.map((f) => ({ ...f })),
     });
   };
@@ -404,6 +409,7 @@ export default function AdminPlansPage() {
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mb-4">
                     {ALL_INTERVAL_KEYS.map((intervalKey) => {
                       const val = plan.prices?.[intervalKey];
+                      const inrVal = plan.pricesInr?.[intervalKey];
                       const isConfigured = typeof val === "number";
                       return (
                         <div
@@ -417,9 +423,14 @@ export default function AdminPlansPage() {
                           <span className="text-[10px] text-muted uppercase font-bold block">
                             {BILLING_INTERVALS[intervalKey].label}
                           </span>
-                          <span className="font-mono font-bold text-primary">
+                          <span className="font-mono font-bold text-primary block">
                             {isConfigured ? `$${val}` : "Off"}
                           </span>
+                          {isConfigured && typeof inrVal === "number" && inrVal > 0 && (
+                            <span className="font-mono text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
+                              ₹{inrVal.toLocaleString("en-IN")}
+                            </span>
+                          )}
                         </div>
                       );
                     })}
@@ -639,6 +650,7 @@ export default function AdminPlansPage() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                     {ALL_INTERVAL_KEYS.map((intervalKey) => {
                       const currentVal = editingPlan.prices?.[intervalKey];
+                      const currentInrVal = editingPlan.pricesInr?.[intervalKey];
                       const enabled = typeof currentVal === "number";
                       return (
                         <div
@@ -654,30 +666,57 @@ export default function AdminPlansPage() {
                               checked={enabled}
                               onChange={(e) => {
                                 const nextPrices = { ...(editingPlan.prices || {}) };
+                                const nextInr = { ...(editingPlan.pricesInr || {}) };
                                 if (e.target.checked) {
                                   nextPrices[intervalKey] = 0;
                                 } else {
                                   delete nextPrices[intervalKey];
+                                  delete nextInr[intervalKey];
                                 }
-                                setEditingPlan({ ...editingPlan, prices: nextPrices });
+                                setEditingPlan({ ...editingPlan, prices: nextPrices, pricesInr: nextInr });
                               }}
                               className="rounded border-default text-blue-600 cursor-pointer"
                             />
                           </div>
-                          <input
-                            type="number"
-                            min={0}
-                            step="1"
-                            disabled={!enabled}
-                            value={enabled ? currentVal : ""}
-                            placeholder={enabled ? "0" : "Disabled"}
-                            onChange={(e) => {
-                              const nextPrices = { ...(editingPlan.prices || {}) };
-                              nextPrices[intervalKey] = Math.max(0, Number(e.target.value) || 0);
-                              setEditingPlan({ ...editingPlan, prices: nextPrices });
-                            }}
-                            className="w-full bg-elevated border border-default rounded-lg px-2.5 py-1.5 text-xs font-mono font-bold text-primary disabled:opacity-40 focus:outline-none focus:border-blue-500"
-                          />
+                          <div>
+                            <label className="text-[10px] text-muted uppercase font-bold block mb-1">USD ($)</label>
+                            <input
+                              type="number"
+                              min={0}
+                              step="1"
+                              disabled={!enabled}
+                              value={enabled ? currentVal : ""}
+                              placeholder={enabled ? "0" : "Disabled"}
+                              onChange={(e) => {
+                                const nextPrices = { ...(editingPlan.prices || {}) };
+                                nextPrices[intervalKey] = Math.max(0, Number(e.target.value) || 0);
+                                setEditingPlan({ ...editingPlan, prices: nextPrices });
+                              }}
+                              className="w-full bg-elevated border border-default rounded-lg px-2.5 py-1.5 text-xs font-mono font-bold text-primary disabled:opacity-40 focus:outline-none focus:border-blue-500"
+                            />
+                          </div>
+                          <div>
+                            <label className="text-[10px] text-muted uppercase font-bold block mb-1">INR (₹ Optional)</label>
+                            <input
+                              type="number"
+                              min={0}
+                              step="1"
+                              disabled={!enabled}
+                              value={enabled && typeof currentInrVal === "number" ? currentInrVal : ""}
+                              placeholder="Auto"
+                              onChange={(e) => {
+                                const nextInr = { ...(editingPlan.pricesInr || {}) };
+                                const raw = e.target.value;
+                                if (!raw || Number(raw) <= 0) {
+                                  delete nextInr[intervalKey];
+                                } else {
+                                  nextInr[intervalKey] = Math.round(Number(raw));
+                                }
+                                setEditingPlan({ ...editingPlan, pricesInr: nextInr });
+                              }}
+                              className="w-full bg-elevated border border-default rounded-lg px-2.5 py-1.5 text-xs font-mono font-bold text-primary disabled:opacity-40 focus:outline-none focus:border-blue-500"
+                            />
+                          </div>
                         </div>
                       );
                     })}
