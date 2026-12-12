@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { doc, getDoc } from "firebase/firestore";
+import { db } from "@/lib/firebase/config";
 import { getAdminFirestore } from "@/lib/firebase/serverAuth";
 
 function parseUtrAndAmountFromText(rawText: string): { utr: string | null; amountInr: number | null } {
@@ -21,19 +23,22 @@ function parseUtrAndAmountFromText(rawText: string): { utr: string | null; amoun
 export async function POST(request: Request) {
   try {
     const adminDb = getAdminFirestore();
-    if (!adminDb) {
-      return NextResponse.json({ error: "Server database unavailable" }, { status: 503 });
-    }
-
     const body = await request.json().catch(() => ({}));
     const headerSecret = request.headers.get("x-upi-webhook-secret") || body?.secret || "";
 
-    // Load configured secret from settings/upi_payment or env
+    // Load configured secret from settings/upi_payment (Admin SDK or Client SDK fallback)
     let expectedSecret = process.env.UPI_WEBHOOK_SECRET || "";
     try {
-      const upiSnap = await adminDb.collection("settings").doc("upi_payment").get();
-      if (upiSnap.exists && typeof upiSnap.data()?.webhookSecret === "string") {
-        expectedSecret = upiSnap.data()!.webhookSecret.trim() || expectedSecret;
+      if (adminDb) {
+        const upiSnap = await adminDb.collection("settings").doc("upi_payment").get();
+        if (upiSnap.exists && typeof upiSnap.data()?.webhookSecret === "string") {
+          expectedSecret = upiSnap.data()!.webhookSecret.trim() || expectedSecret;
+        }
+      } else {
+        const upiSnap = await getDoc(doc(db, "settings", "upi_payment"));
+        if (upiSnap.exists() && typeof upiSnap.data()?.webhookSecret === "string") {
+          expectedSecret = upiSnap.data()!.webhookSecret.trim() || expectedSecret;
+        }
       }
     } catch {
       // ignore
@@ -41,6 +46,16 @@ export async function POST(request: Request) {
 
     if (!expectedSecret || headerSecret !== expectedSecret) {
       return NextResponse.json({ error: "Invalid webhook secret" }, { status: 401 });
+    }
+
+    if (!adminDb) {
+      return NextResponse.json(
+        {
+          error:
+            "Webhook secret verified, but FIREBASE_SERVICE_ACCOUNT_KEY is not configured in Vercel environment variables. Add it in Vercel Settings -> Environment Variables for server auto-approval, or approve manually in /admin/billing.",
+        },
+        { status: 503 }
+      );
     }
 
     const rawText = String(body?.text || body?.message || "");

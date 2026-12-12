@@ -24,7 +24,7 @@ import {
   fetchUpiConfig,
 } from "@/lib/upiConfig";
 import { db } from "@/lib/firebase/config";
-import { doc, getDoc, collection, query, where, getDocs, onSnapshot } from "firebase/firestore";
+import { doc, getDoc, collection, query, where, getDocs, onSnapshot, addDoc } from "firebase/firestore";
 import { PaymentMethod, AutoDiscount, CouponCode, GlobalSettings } from "@/lib/firebase/schema";
 
 function CheckoutContent() {
@@ -439,12 +439,42 @@ function CheckoutContent() {
           couponCode: appliedCoupon?.code || null,
         }),
       });
-      const data = await res.json();
-      if (!res.ok) {
+
+      if (res.ok) {
+        const data = await res.json();
+        setUpiSubmitted({ transactionId: data.transactionId, utr: data.utr });
+        toast.success("UPI payment submitted for verification!");
+      } else if (res.status >= 500) {
+        // Fallback to direct Firestore pending transaction if server Admin SDK isn't configured
+        const nowIso = new Date().toISOString();
+        const txRef = await addDoc(collection(db, "transactions"), {
+          uid: user.uid,
+          user_id: user.uid,
+          user_email: user.email || "",
+          tier: plan.id.toLowerCase(),
+          plan_id: plan.id.toLowerCase(),
+          billing_cycle: activeInterval,
+          payment_method: "UPI",
+          method: "UPI",
+          upi_id: selectedUpiOption.upiId,
+          utr: cleanUtr,
+          txid: cleanUtr,
+          payer_note: upiNote.trim().slice(0, 120),
+          coupon_code: appliedCoupon?.code || null,
+          amount_inr: inrAmount,
+          amount_usd: Number(amount.toFixed(2)),
+          amount: Number(amount.toFixed(2)),
+          currency: "INR",
+          status: "pending",
+          created_at: nowIso,
+          timestamp: nowIso,
+        });
+        setUpiSubmitted({ transactionId: txRef.id, utr: cleanUtr });
+        toast.success("UPI payment submitted for verification!");
+      } else {
+        const data = await res.json().catch(() => ({}));
         throw new Error(data.error || "Failed to submit UPI payment");
       }
-      setUpiSubmitted({ transactionId: data.transactionId, utr: data.utr });
-      toast.success("UPI payment submitted for verification!");
     } catch (err: any) {
       setVerificationError(err.message || "Failed to submit UPI payment.");
       toast.error(err.message || "Submission failed");

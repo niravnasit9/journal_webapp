@@ -15,6 +15,7 @@ const cspHeader = [
 ].join("; ");
 
 const nextConfig: NextConfig = {
+  serverExternalPackages: ["firebase-admin"],
   async headers() {
     return [
       {
