@@ -758,21 +758,21 @@ export default function MultiPanAllotmentModal({
         <div className="w-12 h-1 bg-default rounded-full mx-auto sm:hidden mt-2 mb-1 shrink-0"></div>
 
         {/* Header */}
-        <div className="px-4 py-3 sm:px-6 sm:py-4 border-b border-default flex items-center justify-between bg-elevated shrink-0">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-600 dark:text-blue-400 text-lg shadow-xs">
+        <div className="px-4 py-3 sm:px-6 sm:py-4 border-b border-default flex flex-wrap items-center justify-between gap-2.5 bg-elevated shrink-0">
+          <div className="flex items-center gap-2.5 min-w-0 flex-1">
+            <div className="w-9 h-9 rounded-xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-600 dark:text-blue-400 text-lg shadow-xs shrink-0">
               <i className="las la-poll-h"></i>
             </div>
-            <div>
+            <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">
-                <h2 className="text-base sm:text-lg font-bold tracking-tight text-primary">
+                <h2 className="text-sm sm:text-lg font-bold tracking-tight text-primary truncate">
                   Multi-PAN Allotment Checker
                 </h2>
-                <span className="hidden xs:inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                <span className="hidden xs:inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 shrink-0">
                   Live
                 </span>
               </div>
-              <p className="text-[11px] sm:text-xs text-secondary">
+              <p className="text-[11px] sm:text-xs text-secondary truncate">
                 {profiles.length > 0
                   ? `Checking ${profiles.length} saved account${profiles.length > 1 ? "s" : ""} synced with Firebase`
                   : "Save your PANs in Firebase to check all accounts in 1 tap"}
@@ -780,7 +780,7 @@ export default function MultiPanAllotmentModal({
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 shrink-0">
             {/* View Switcher Tabs */}
             <div className="flex bg-elevated p-0.5 rounded-lg border border-default text-xs font-semibold">
               <button
@@ -903,9 +903,9 @@ export default function MultiPanAllotmentModal({
                     />
                   </div>
 
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex items-center gap-1.5 min-w-0">
                     <select
-                      className="flex-1 bg-surface border border-default rounded-xl px-3 py-2 text-xs font-semibold text-primary focus:outline-none focus:border-blue-500 cursor-pointer transition-colors truncate"
+                      className="flex-1 min-w-0 bg-surface border border-default rounded-xl px-3 py-2 text-xs font-semibold text-primary focus:outline-none focus:border-blue-500 cursor-pointer transition-colors truncate"
                       value={selectedIpoKey}
                       onChange={(e) => {
                         setSelectedIpoKey(e.target.value);
@@ -956,7 +956,7 @@ export default function MultiPanAllotmentModal({
                 </div>
 
                 {selectedIpo && (
-                  <div className="flex items-center justify-between text-[11px] text-secondary pt-1 border-t border-subtle">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-secondary pt-1 border-t border-subtle">
                     <span>
                       Registrar:{" "}
                       <strong className="text-primary font-bold">
@@ -1222,17 +1222,17 @@ export default function MultiPanAllotmentModal({
                         >
                           <div>
                             <div className="flex items-start justify-between gap-2 mb-2">
-                              <div>
+                              <div className="min-w-0 flex-1">
                                 <div className="flex items-center gap-1.5 flex-wrap">
-                                  <span className="font-bold text-primary">
+                                  <span className="font-bold text-primary truncate">
                                     {item.name || "Account"}
                                   </span>
-                                  <span className="font-mono text-[11px] text-muted font-semibold">
+                                  <span className="font-mono text-[11px] text-muted font-semibold shrink-0">
                                     ({item.pan})
                                   </span>
                                 </div>
                                 {item.holderName && (
-                                  <p className="text-[11px] text-secondary truncate max-w-[190px] font-medium mt-0.5">
+                                  <p className="text-[11px] text-secondary truncate font-medium mt-0.5">
                                     {item.holderName}
                                   </p>
                                 )}

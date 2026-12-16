@@ -90,7 +90,7 @@ export default function AdminAnalyticsPage() {
   const totalVolume = filteredTrades.reduce((sum, t) => sum + (t.lot_size || 0), 0);
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto font-sans">
+    <div className="w-full min-w-0 space-y-6 max-w-7xl mx-auto font-sans">
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
           <h1 className="text-2xl font-bold text-primary tracking-tight flex items-center gap-2">

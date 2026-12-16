@@ -231,7 +231,7 @@ export default function NotificationsPage() {
 
   if (loading || authLoading) {
     return (
-      <div className="space-y-5 max-w-5xl mx-auto animate-pulse">
+      <div className="w-full min-w-0 space-y-5 max-w-5xl mx-auto animate-pulse">
         <div className="h-20 rounded-2xl bg-surface border border-default" />
         <div className="h-10 w-full rounded-xl bg-surface border border-default" />
         <div className="space-y-3">
@@ -244,7 +244,7 @@ export default function NotificationsPage() {
   }
 
   return (
-    <div className="space-y-5 max-w-5xl mx-auto font-sans animate-in fade-in pb-14">
+    <div className="w-full min-w-0 space-y-5 max-w-5xl mx-auto font-sans animate-in fade-in pb-14">
       {/* Header Banner */}
       <div className="rounded-2xl bg-surface border border-default p-5 sm:p-6 shadow-sm flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div className="flex items-center gap-3.5">

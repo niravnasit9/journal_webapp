@@ -147,7 +147,7 @@ export default function PricingPage() {
       
       {/* Header */}
       <header className="sticky top-0 z-50 bg-surface/80 backdrop-blur-md border-b border-default">
-        <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2">
           <Link href={user ? "/dashboard" : "/"} className="flex items-center gap-3">
             <Logo />
           </Link>
@@ -166,7 +166,7 @@ export default function PricingPage() {
       </header>
 
       {/* Main Content */}
-      <main className="max-w-7xl mx-auto px-6 py-16 md:py-24">
+      <main className="w-full min-w-0 max-w-7xl mx-auto px-4 sm:px-6 py-10 sm:py-16 md:py-24">
         
         {/* Hero Section */}
         <div className="text-center max-w-3xl mx-auto mb-14">

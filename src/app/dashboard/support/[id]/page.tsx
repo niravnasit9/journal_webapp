@@ -106,7 +106,7 @@ export default function UserTicketDetailPage() {
 
   if (loading) {
     return (
-      <div className="space-y-5 max-w-4xl mx-auto animate-pulse">
+      <div className="w-full min-w-0 space-y-5 max-w-4xl mx-auto animate-pulse">
         <div className="h-24 rounded-2xl bg-surface border border-default" />
         <div className="h-[500px] rounded-2xl bg-surface border border-default" />
       </div>
@@ -116,7 +116,7 @@ export default function UserTicketDetailPage() {
   if (!ticket) return null;
 
   return (
-    <div className="space-y-5 animate-in fade-in font-sans max-w-4xl mx-auto pb-14">
+    <div className="w-full min-w-0 space-y-5 animate-in fade-in font-sans max-w-4xl mx-auto pb-14">
       {/* Header */}
       <div className="rounded-2xl bg-surface border border-default p-5 sm:p-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="min-w-0">

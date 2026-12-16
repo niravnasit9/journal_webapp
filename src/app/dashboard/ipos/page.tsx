@@ -585,18 +585,18 @@ export default function IpoDashboard() {
   }
 
   return (
-    <div className="p-3.5 sm:p-6 md:p-8 space-y-6 max-w-7xl mx-auto animate-fade-in text-primary pb-24 sm:pb-8">
+    <div className="w-full max-w-7xl mx-auto min-w-0 space-y-4 sm:space-y-6 animate-fade-in text-primary pb-24 sm:pb-8">
       {/* 1. COCKPIT HERO CARD */}
       <div className="rounded-2xl bg-surface border border-default overflow-hidden shadow-sm">
         <div className="h-1 w-full bg-emerald-600" />
-        <div className="p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="flex items-start gap-4">
-            <div className="w-12 h-12 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center shrink-0 text-emerald-600 dark:text-emerald-400">
-              <i className="las la-landmark text-2xl"></i>
+        <div className="p-4 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="flex items-start gap-3 sm:gap-4 min-w-0 flex-1">
+            <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center shrink-0 text-emerald-600 dark:text-emerald-400">
+              <i className="las la-landmark text-xl sm:text-2xl"></i>
             </div>
-            <div>
-              <div className="flex flex-wrap items-center gap-2.5">
-                <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-primary">
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="text-lg sm:text-2xl font-extrabold tracking-tight text-primary">
                   IPO &amp; Multi-PAN Tracker
                 </h1>
                 <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
@@ -610,14 +610,14 @@ export default function IpoDashboard() {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <div className="grid grid-cols-1 sm:flex sm:flex-wrap items-center gap-2.5 w-full lg:w-auto shrink-0">
             <Button
               onClick={() => {
                 setActiveAllotmentTarget(null);
                 setIsMultiAllotmentOpen(true);
               }}
               variant="primary"
-              className="flex-1 sm:flex-initial py-2.5 px-4 text-xs sm:text-sm font-bold flex items-center justify-center gap-2"
+              className="w-full sm:w-auto py-2.5 px-4 text-xs sm:text-sm font-bold flex items-center justify-center gap-2 whitespace-nowrap"
             >
               <i className="las la-poll-h text-base"></i>
               <span>Multi-PAN Checker</span>
@@ -626,7 +626,7 @@ export default function IpoDashboard() {
             <Button
               onClick={() => handleOpenAddModal()}
               variant="outline"
-              className="flex-1 sm:flex-initial py-2.5 px-4 text-xs sm:text-sm font-semibold flex items-center justify-center gap-2"
+              className="w-full sm:w-auto py-2.5 px-4 text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 whitespace-nowrap"
             >
               <i className="las la-plus text-base"></i>
               <span>Log Application</span>
@@ -636,9 +636,9 @@ export default function IpoDashboard() {
       </div>
 
       {/* 2. EXECUTIVE STATS STRIP */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4 min-w-0">
         <div
-          className={`p-4 sm:p-5 rounded-2xl bg-surface border border-default border-t-2 flex flex-col justify-between min-w-0 ${
+          className={`p-3.5 sm:p-5 rounded-2xl bg-surface border border-default border-t-2 flex flex-col justify-between min-w-0 ${
             stats.realizedPnL >= 0 ? "border-t-emerald-500" : "border-t-rose-500"
           }`}
         >
@@ -661,7 +661,7 @@ export default function IpoDashboard() {
           </div>
         </div>
 
-        <div className="p-4 sm:p-5 rounded-2xl bg-surface border border-default border-t-2 border-t-blue-500 flex flex-col justify-between min-w-0">
+        <div className="p-3.5 sm:p-5 rounded-2xl bg-surface border border-default border-t-2 border-t-blue-500 flex flex-col justify-between min-w-0">
           <div className="flex items-center justify-between text-muted text-[10px] sm:text-[11px] uppercase font-bold tracking-wider mb-1.5">
             <span className="truncate">Capital Applied</span>
             <i className="las la-coins text-base text-blue-600 dark:text-blue-400 shrink-0"></i>
@@ -676,7 +676,7 @@ export default function IpoDashboard() {
           </div>
         </div>
 
-        <div className="p-4 sm:p-5 rounded-2xl bg-surface border border-default border-t-2 border-t-emerald-500 flex flex-col justify-between min-w-0">
+        <div className="p-3.5 sm:p-5 rounded-2xl bg-surface border border-default border-t-2 border-t-emerald-500 flex flex-col justify-between min-w-0">
           <div className="flex items-center justify-between text-muted text-[10px] sm:text-[11px] uppercase font-bold tracking-wider mb-1.5">
             <span className="truncate">Allotment Rate</span>
             <i className="las la-bullseye text-base text-emerald-600 dark:text-emerald-400 shrink-0"></i>
@@ -694,7 +694,7 @@ export default function IpoDashboard() {
           </div>
         </div>
 
-        <div className="p-4 sm:p-5 rounded-2xl bg-surface border border-default border-t-2 border-t-amber-500 flex flex-col justify-between min-w-0">
+        <div className="p-3.5 sm:p-5 rounded-2xl bg-surface border border-default border-t-2 border-t-amber-500 flex flex-col justify-between min-w-0">
           <div className="flex items-center justify-between text-muted text-[10px] sm:text-[11px] uppercase font-bold tracking-wider mb-1.5">
             <span className="truncate">Saved PANs</span>
             <i className="las la-id-card text-base text-amber-600 dark:text-amber-400 shrink-0"></i>
@@ -713,8 +713,8 @@ export default function IpoDashboard() {
 
       {/* Saved PANs Quick Bar */}
       {savedPans.length > 0 && (
-        <div className="rounded-2xl bg-surface border border-default px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
+        <div className="rounded-2xl bg-surface border border-default px-3.5 sm:px-4 py-3 flex flex-wrap items-center justify-between gap-2.5 min-w-0">
+          <div className="flex flex-wrap items-center gap-2 min-w-0 flex-1">
             <span className="text-[11px] font-bold uppercase tracking-wider text-muted mr-1">
               Saved PANs:
             </span>
@@ -755,8 +755,8 @@ export default function IpoDashboard() {
       )}
 
       {/* 3. SEGMENTED PILL TABS & SEARCH BAR */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pt-1">
-        <div className="bg-surface border border-default rounded-2xl p-1.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pt-1 min-w-0 w-full">
+        <div className="w-full lg:w-auto max-w-full min-w-0 bg-surface border border-default rounded-2xl p-1.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
           <button
             type="button"
             onClick={() => setActiveTab("APPLICATIONS")}
@@ -820,20 +820,20 @@ export default function IpoDashboard() {
         </div>
 
         {/* Search Bar & Market Filter */}
-        <div className="flex items-center gap-2">
-          <div className="relative flex-1 md:w-64">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full lg:w-auto min-w-0">
+          <div className="relative flex-1 md:w-64 min-w-0">
             <i className="las la-search absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
             <input
               type="text"
               placeholder="Search company or PAN..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full bg-surface border border-default rounded-xl pl-9 pr-3 py-1.5 text-xs text-primary placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:outline-none focus:border-blue-500 transition-colors"
+              className="w-full bg-surface border border-default rounded-xl pl-9 pr-3 py-2 sm:py-1.5 text-xs text-primary placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:outline-none focus:border-blue-500 transition-colors"
             />
           </div>
 
           {(activeTab === "UPCOMING" || activeTab === "LISTED") && (
-            <div className="flex bg-elevated p-0.5 rounded-lg border border-default text-xs font-semibold shrink-0">
+            <div className="flex bg-elevated p-0.5 rounded-lg border border-default text-xs font-semibold shrink-0 self-start sm:self-auto">
               <button
                 type="button"
                 onClick={() => setIpoCategory("MAINBOARD")}
@@ -865,8 +865,8 @@ export default function IpoDashboard() {
       {activeTab === "APPLICATIONS" && (
         <div className="space-y-4">
           {/* Sub-filter pills */}
-          <div className="flex items-center justify-between flex-wrap gap-2">
-            <div className="flex items-center gap-1.5 text-xs">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 min-w-0">
+            <div className="flex flex-wrap items-center gap-1.5 text-xs w-full sm:w-auto min-w-0">
               {(
                 [
                   { key: "ALL", label: "All" },
@@ -878,7 +878,7 @@ export default function IpoDashboard() {
                 <button
                   key={f.key}
                   onClick={() => setAppFilter(f.key)}
-                  className={`px-3 py-1 rounded-lg font-semibold transition-all border ${appFilter === f.key
+                  className={`px-3 py-1.5 sm:py-1 rounded-lg font-semibold transition-all border whitespace-nowrap shrink-0 ${appFilter === f.key
                       ? "bg-blue-600 text-white border-blue-600 shadow-xs"
                       : "bg-surface text-secondary border-default hover:border-slate-300 dark:hover:border-zinc-700"
                     }`}
@@ -888,7 +888,7 @@ export default function IpoDashboard() {
               ))}
             </div>
 
-            <span className="text-xs text-secondary">
+            <span className="text-xs text-secondary shrink-0">
               Showing {filteredApplications.length} of {myApplications.length}
             </span>
           </div>
@@ -906,7 +906,7 @@ export default function IpoDashboard() {
                   ? "You haven't logged any IPO applications yet. Use the Live Allotment Checker to scan and sync your applications with 1 click."
                   : "No applications match your active filter."}
               </p>
-              <div className="flex items-center justify-center gap-2 pt-1">
+              <div className="flex flex-col xs:flex-row items-stretch xs:items-center justify-center gap-2 pt-1">
                 <Button
                   onClick={() => {
                     setActiveAllotmentTarget(null);
@@ -941,8 +941,8 @@ export default function IpoDashboard() {
                   >
                     <div>
                       {/* Card Header */}
-                      <div className="flex items-start justify-between gap-3 mb-3">
-                        <div className="flex items-center gap-2.5">
+                      <div className="flex items-start justify-between gap-2.5 mb-3">
+                        <div className="flex items-center gap-2.5 min-w-0 flex-1">
                           <div
                             className={`w-10 h-10 rounded-xl flex items-center justify-center font-bold text-sm shrink-0 border ${isAllotted
                                 ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-600 dark:text-emerald-400"
@@ -951,11 +951,11 @@ export default function IpoDashboard() {
                           >
                             {app.ipo_name.charAt(0).toUpperCase()}
                           </div>
-                          <div>
+                          <div className="min-w-0 flex-1">
                             {/* Company Name with 100% Guaranteed High-Contrast Colors */}
                             <Link
                               href={`/dashboard/ipos/${encodeURIComponent(app.symbol || app.ipo_name)}`}
-                              className="font-bold text-sm sm:text-base leading-tight text-primary hover:text-blue-600 dark:hover:text-blue-400 transition-colors line-clamp-1"
+                              className="font-bold text-sm sm:text-base leading-tight text-primary hover:text-blue-600 dark:hover:text-blue-400 transition-colors line-clamp-1 block"
                             >
                               {app.ipo_name}
                             </Link>
@@ -988,30 +988,30 @@ export default function IpoDashboard() {
 
                       {/* Application Metrics */}
                       <div className="grid grid-cols-3 gap-2 py-2.5 px-3 rounded-xl bg-elevated border border-default text-xs mb-3">
-                        <div>
-                          <span className="text-[10px] text-secondary uppercase font-bold block">
+                        <div className="min-w-0">
+                          <span className="text-[10px] text-secondary uppercase font-bold block truncate">
                             Applied Date
                           </span>
-                          <span className="font-semibold text-primary">
+                          <span className="font-semibold text-primary block truncate">
                             {new Date(app.application_date).toLocaleDateString(
                               "en-US",
                               { month: "short", day: "numeric" }
                             )}
                           </span>
                         </div>
-                        <div>
-                          <span className="text-[10px] text-secondary uppercase font-bold block">
+                        <div className="min-w-0">
+                          <span className="text-[10px] text-secondary uppercase font-bold block truncate">
                             Lots Applied
                           </span>
-                          <span className="font-semibold text-primary">
+                          <span className="font-semibold text-primary block truncate">
                             {app.lots_applied || 1} Lot
                           </span>
                         </div>
-                        <div>
-                          <span className="text-[10px] text-secondary uppercase font-bold block">
+                        <div className="min-w-0">
+                          <span className="text-[10px] text-secondary uppercase font-bold block truncate">
                             Investment
                           </span>
-                          <span className="font-mono font-bold text-primary">
+                          <span className="font-mono font-bold text-primary block truncate">
                             ₹{app.total_amount?.toLocaleString() || "--"}
                           </span>
                         </div>
@@ -1020,7 +1020,7 @@ export default function IpoDashboard() {
                       {/* Allotment & P&L Info (If Allotted) */}
                       {isAllotted && (
                         <div className="p-3 rounded-xl bg-emerald-500/5 dark:bg-emerald-950/20 border border-emerald-500/20 text-xs space-y-2 mb-3">
-                          <div className="flex justify-between items-center">
+                          <div className="flex justify-between items-center gap-2 flex-wrap">
                             <span className="text-slate-600 dark:text-zinc-300 font-medium">
                               Allotted Shares:
                             </span>
@@ -1140,18 +1140,18 @@ export default function IpoDashboard() {
                   <div>
                     {/* Header */}
                     <div className="flex items-start justify-between gap-2.5 mb-3">
-                      <div className="flex items-center gap-2.5">
+                      <div className="flex items-center gap-2.5 min-w-0 flex-1">
                         <div className="w-10 h-10 rounded-xl bg-elevated border border-default flex items-center justify-center font-bold text-sm text-blue-600 dark:text-blue-400 shrink-0">
                           {ipo.name.charAt(0).toUpperCase()}
                         </div>
-                        <div>
+                        <div className="min-w-0 flex-1">
                           <Link
                             href={`/dashboard/ipos/${encodeURIComponent(ipo.symbol || ipo.name)}`}
-                            className="font-bold text-sm sm:text-base leading-tight text-primary group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors line-clamp-1"
+                            className="font-bold text-sm sm:text-base leading-tight text-primary group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors line-clamp-1 block"
                           >
                             {ipo.name}
                           </Link>
-                          <p className="text-[11px] text-secondary mt-0.5 flex items-center gap-1.5">
+                          <p className="text-[11px] text-secondary mt-0.5 flex items-center gap-1.5 truncate">
                             <i className="las la-calendar text-xs"></i>
                             <span>
                               {ipo.date !== "TBA" ? ipo.date : "Dates TBA"}
@@ -1426,7 +1426,7 @@ export default function IpoDashboard() {
                 )}
 
                 {/* PAN Number & Holder / Broker Account */}
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300 uppercase tracking-wider mb-1">
                       PAN Number <span className="text-rose-500">*</span>
@@ -1466,7 +1466,7 @@ export default function IpoDashboard() {
                 </div>
 
                 {/* Application Date & Status */}
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300 uppercase tracking-wider mb-1">
                       Application Date
@@ -1503,7 +1503,7 @@ export default function IpoDashboard() {
                 </div>
 
                 {/* Lots Applied & Investment Amount */}
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300 uppercase tracking-wider mb-1">
                       Lots Applied
@@ -1529,7 +1529,7 @@ export default function IpoDashboard() {
                   </div>
                   <div>
                     <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300 uppercase tracking-wider mb-1">
-                      Total Investment (?)
+                      Total Investment (₹)
                     </label>
                     <input
                       type="number"
@@ -1554,7 +1554,7 @@ export default function IpoDashboard() {
                       <i className="las la-award"></i> Allotment & Share Receipt
                     </h4>
 
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
                         <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300 uppercase tracking-wider mb-1">
                           Lots Allotted
@@ -1574,7 +1574,7 @@ export default function IpoDashboard() {
                       </div>
                       <div>
                         <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300 uppercase tracking-wider mb-1">
-                          Issue / Offer Price (?)
+                          Issue / Offer Price (₹)
                         </label>
                         <input
                           type="number"
@@ -1611,10 +1611,10 @@ export default function IpoDashboard() {
 
                     {formData.is_sold && (
                       <div className="space-y-3 pt-2 border-t border-emerald-500/20">
-                        <div className="grid grid-cols-2 gap-3">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                           <div>
                             <label className="block text-[11px] font-bold text-secondary uppercase mb-1">
-                              Sell Price (?)
+                              Sell Price (₹)
                             </label>
                             <input
                               type="number"
@@ -1647,10 +1647,10 @@ export default function IpoDashboard() {
                           </div>
                         </div>
 
-                        <div className="grid grid-cols-2 gap-3">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                           <div>
                             <label className="block text-[11px] font-bold text-secondary uppercase mb-1">
-                              Taxes & Charges (?)
+                              Taxes & Charges (₹)
                             </label>
                             <input
                               type="number"
@@ -1791,10 +1791,10 @@ export default function IpoDashboard() {
                   );
                 })()}
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300 uppercase tracking-wider mb-1">
-                      Sell Price per Share (?)
+                      Sell Price per Share (₹)
                     </label>
                     <input
                       type="number"
@@ -1830,10 +1830,10 @@ export default function IpoDashboard() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300 uppercase tracking-wider mb-1">
-                      Brokerage & Taxes (?)
+                      Brokerage & Taxes (₹)
                     </label>
                     <input
                       type="number"

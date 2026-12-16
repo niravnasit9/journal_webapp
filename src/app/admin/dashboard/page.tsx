@@ -97,7 +97,7 @@ export default function AdminDashboardOverview() {
   }
 
   return (
-    <div className="space-y-6 animate-in fade-in max-w-7xl mx-auto font-sans">
+    <div className="w-full min-w-0 space-y-6 animate-in fade-in max-w-7xl mx-auto font-sans">
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 border-b border-subtle pb-6">
         <div>
           <h1 className="text-2xl font-bold text-primary tracking-tight flex items-center gap-3">

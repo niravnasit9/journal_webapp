@@ -209,7 +209,7 @@ export default function AdminUsersPage() {
   };
 
   return (
-    <div className="space-y-6 animate-in fade-in max-w-7xl mx-auto font-sans">
+    <div className="w-full min-w-0 space-y-6 animate-in fade-in max-w-7xl mx-auto font-sans">
       <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-6 bg-surface p-8 md:p-10 rounded-2xl border border-subtle relative overflow-hidden">
         <div className="relative z-10">
           <Badge variant="info" size="sm" className="mb-4">

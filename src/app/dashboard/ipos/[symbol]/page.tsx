@@ -211,29 +211,29 @@ export default function IpoDetailPage() {
   const computedAmount = selectedLots * minAmt;
 
   return (
-    <div className="max-w-7xl mx-auto space-y-6 sm:space-y-8 pb-24 p-3.5 sm:p-6 animate-fade-in text-primary">
+    <div className="w-full max-w-7xl mx-auto min-w-0 space-y-5 sm:space-y-8 pb-24 animate-fade-in text-primary">
       {/* 1. Header Navigation Bar */}
-      <div className="flex items-center justify-between sticky top-0 bg-base/85 backdrop-blur-xl z-40 py-3 border-b border-default">
-        <div className="flex items-center gap-3">
+      <div className="flex items-center justify-between gap-2 sticky top-0 bg-base/85 backdrop-blur-xl z-40 py-3 border-b border-default">
+        <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
           <button
             onClick={() => router.back()}
-            className="w-9 h-9 flex items-center justify-center rounded-xl bg-surface hover:bg-elevated text-secondary hover:text-primary transition-all border border-default shadow-xs"
+            className="w-9 h-9 shrink-0 flex items-center justify-center rounded-xl bg-surface hover:bg-elevated text-secondary hover:text-primary transition-all border border-default shadow-xs"
             aria-label="Back to IPOs"
           >
             <i className="las la-arrow-left text-lg"></i>
           </button>
-          <div>
-            <h1 className="text-lg sm:text-2xl font-extrabold text-primary tracking-tight leading-tight truncate max-w-[220px] sm:max-w-md">
+          <div className="min-w-0 flex-1">
+            <h1 className="text-base sm:text-2xl font-extrabold text-primary tracking-tight leading-tight truncate">
               {ipoData.name}
             </h1>
-            <p className="text-[11px] text-muted font-mono tracking-wider uppercase mt-0.5">
+            <p className="text-[10px] sm:text-[11px] text-muted font-mono tracking-wider uppercase mt-0.5 truncate">
               {ipoData.symbol || "MAINBOARD"} &bull; {ipoData.exchange || "NSE/BSE"} &bull;{" "}
               {deepData?.issueType || "Book Built Issue"}
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <Badge
             variant="neutral"
             className="bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/20 text-xs hidden sm:inline-flex"
@@ -292,41 +292,41 @@ export default function IpoDetailPage() {
                 </p>
               </div>
 
-              <div className="flex gap-2.5 sm:gap-3 flex-wrap">
-                <div className="bg-elevated px-3 py-2 rounded-xl border border-default">
-                  <p className="text-[10px] text-muted uppercase tracking-wider mb-0.5">
+              <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2.5 sm:gap-3">
+                <div className="bg-elevated px-3 py-2 rounded-xl border border-default min-w-0">
+                  <p className="text-[10px] text-muted uppercase tracking-wider mb-0.5 truncate">
                     Price Band
                   </p>
-                  <p className="text-sm sm:text-base font-bold font-mono text-primary">
+                  <p className="text-sm sm:text-base font-bold font-mono text-primary truncate">
                     {ipoData.priceRange || ipoData.issuePrice || "TBA"}
                   </p>
                 </div>
-                <div className="bg-elevated px-3 py-2 rounded-xl border border-default">
-                  <p className="text-[10px] text-muted uppercase tracking-wider mb-0.5">
+                <div className="bg-elevated px-3 py-2 rounded-xl border border-default min-w-0">
+                  <p className="text-[10px] text-muted uppercase tracking-wider mb-0.5 truncate">
                     Lot Size
                   </p>
-                  <p className="text-sm sm:text-base font-bold font-mono text-primary">
+                  <p className="text-sm sm:text-base font-bold font-mono text-primary truncate">
                     {minLt} Shares
                   </p>
                 </div>
-                <div className="bg-elevated px-3 py-2 rounded-xl border border-default">
-                  <p className="text-[10px] text-muted uppercase tracking-wider mb-0.5">
+                <div className="bg-elevated px-3 py-2 rounded-xl border border-default min-w-0">
+                  <p className="text-[10px] text-muted uppercase tracking-wider mb-0.5 truncate">
                     Min. Retail Bid
                   </p>
-                  <p className="text-sm sm:text-base font-bold font-mono text-primary">
+                  <p className="text-sm sm:text-base font-bold font-mono text-primary truncate">
                     ₹{minAmt.toLocaleString()}
                   </p>
                 </div>
-                <div className="bg-elevated px-3 py-2 rounded-xl border border-default">
-                  <p className="text-[10px] text-muted uppercase tracking-wider mb-0.5">
+                <div className="bg-elevated px-3 py-2 rounded-xl border border-default min-w-0">
+                  <p className="text-[10px] text-muted uppercase tracking-wider mb-0.5 truncate">
                     Total Issue Size
                   </p>
-                  <p className="text-sm sm:text-base font-bold font-mono text-primary">
+                  <p className="text-sm sm:text-base font-bold font-mono text-primary truncate">
                     {ipoData.issueSize || deepData?.issueSize || "TBA"}
                   </p>
                 </div>
                 {deepData?.employeeDiscount && (
-                  <div className="bg-purple-500/10 border border-purple-500/20 px-3 py-2 rounded-xl">
+                  <div className="col-span-2 sm:col-span-1 bg-purple-500/10 border border-purple-500/20 px-3 py-2 rounded-xl min-w-0">
                     <p className="text-[10px] text-purple-600 dark:text-purple-400 uppercase tracking-wider font-bold mb-0.5">
                       Employee Discount
                     </p>
@@ -375,7 +375,7 @@ export default function IpoDetailPage() {
                 <i className="las la-crown"></i>
               </div>
               <div>
-                <h3 className="text-sm sm:text-base font-extrabold text-amber-600 dark:text-amber-400 flex items-center gap-2">
+                <h3 className="text-sm sm:text-base font-extrabold text-amber-600 dark:text-amber-400 flex flex-wrap items-center gap-2">
                   <span>Shareholders Quota Available ({shareholderQuotaItem.percentage})</span>
                   <span className="text-[10px] font-bold bg-amber-500/20 text-amber-700 dark:text-amber-300 px-2 py-0.5 rounded-full uppercase">
                     Double Application Allowed
@@ -761,7 +761,47 @@ export default function IpoDetailPage() {
               <i className="las la-project-diagram text-purple-500 text-lg"></i> Complete IPO Schedule & Milestones
             </h3>
 
-            <div className="relative px-2 sm:px-4">
+            {/* Mobile Timeline Grid */}
+            <div className="grid grid-cols-2 gap-3 sm:hidden">
+              {timelineSteps.map((step, idx) => {
+                const isCompleted = currentStepIndex >= idx;
+                return (
+                  <div
+                    key={idx}
+                    className={`p-3 rounded-2xl border flex items-start gap-2.5 ${
+                      isCompleted
+                        ? "bg-purple-500/5 border-purple-500/30"
+                        : "bg-elevated border-default"
+                    }`}
+                  >
+                    <div
+                      className={`w-6 h-6 rounded-full flex items-center justify-center border text-[11px] shrink-0 mt-0.5 ${
+                        isCompleted
+                          ? "bg-purple-600 text-white border-purple-600"
+                          : "bg-surface text-muted border-default"
+                      }`}
+                    >
+                      <i className={`las ${isCompleted ? "la-check" : step.icon}`}></i>
+                    </div>
+                    <div className="min-w-0">
+                      <p
+                        className={`text-[11px] font-bold leading-tight ${
+                          isCompleted ? "text-primary" : "text-muted"
+                        }`}
+                      >
+                        {step.label}
+                      </p>
+                      <p className="text-[10px] text-muted mt-0.5 truncate">
+                        {step.date}
+                      </p>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Desktop Timeline */}
+            <div className="hidden sm:block relative px-4">
               <div className="absolute top-3 left-6 w-[calc(100%-3rem)] h-1 bg-elevated rounded-full overflow-hidden">
                 <div
                   className="h-full bg-purple-600 transition-all duration-700 ease-in-out"
@@ -769,12 +809,12 @@ export default function IpoDetailPage() {
                 ></div>
               </div>
 
-              <div className="flex justify-between relative z-10 overflow-x-auto no-scrollbar gap-2">
+              <div className="flex justify-between relative z-10 gap-2">
                 {timelineSteps.map((step, idx) => {
                   const isCompleted = currentStepIndex >= idx;
 
                   return (
-                    <div key={idx} className="flex flex-col items-center min-w-[70px] sm:min-w-[85px]">
+                    <div key={idx} className="flex flex-col items-center min-w-[85px]">
                       <div
                         className={`w-7 h-7 rounded-full flex items-center justify-center border-2 mb-2 text-xs shadow-xs transition-colors shrink-0 ${
                           isCompleted
@@ -785,7 +825,7 @@ export default function IpoDetailPage() {
                         <i className={`las ${isCompleted ? "la-check" : step.icon}`}></i>
                       </div>
                       <p
-                        className={`text-[11px] sm:text-xs font-bold text-center leading-tight ${
+                        className={`text-xs font-bold text-center leading-tight ${
                           isCompleted ? "text-primary" : "text-muted"
                         }`}
                       >
@@ -907,9 +947,9 @@ export default function IpoDetailPage() {
               </h4>
               <div className="divide-y divide-default text-xs">
                 {Object.entries(deepData.valuation).map(([metric, val]: [string, any], i) => (
-                  <div key={i} className="py-2.5 flex justify-between items-center">
-                    <span className="text-muted font-medium">{metric}</span>
-                    <div className="text-right">
+                  <div key={i} className="py-2.5 flex justify-between items-center gap-3">
+                    <span className="text-muted font-medium min-w-0 truncate">{metric}</span>
+                    <div className="text-right shrink-0">
                       <span className="font-mono font-bold text-primary">{val.post || val.pre}</span>
                       {val.pre && val.post && val.pre !== val.post && (
                         <span className="text-[10px] text-muted block">Pre: {val.pre}</span>

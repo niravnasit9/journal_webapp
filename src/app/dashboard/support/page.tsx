@@ -117,7 +117,7 @@ export default function UserSupportPage() {
   }, [tickets, statusFilter, searchQuery]);
 
   return (
-    <div className="space-y-5 max-w-6xl mx-auto animate-in fade-in font-sans pb-14">
+    <div className="w-full min-w-0 space-y-5 max-w-6xl mx-auto animate-in fade-in font-sans pb-14">
       {/* Header Banner */}
       <div className="rounded-2xl bg-surface border border-default p-5 sm:p-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-3.5">

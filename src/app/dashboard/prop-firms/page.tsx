@@ -115,7 +115,7 @@ export default function PropFirmsPage() {
 
   if (loading) {
     return (
-      <div className="space-y-5 max-w-7xl mx-auto animate-pulse">
+      <div className="w-full min-w-0 space-y-5 max-w-7xl mx-auto animate-pulse">
         <div className="h-20 rounded-2xl bg-surface border border-default" />
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {[1, 2, 3, 4].map((i) => (
@@ -163,7 +163,7 @@ export default function PropFirmsPage() {
   });
 
   return (
-    <div className="space-y-6 animate-in fade-in max-w-7xl mx-auto font-sans pb-14">
+    <div className="w-full min-w-0 space-y-6 animate-in fade-in max-w-7xl mx-auto font-sans pb-14">
       {!selectedFirm ? (
         <>
           {/* Header Banner */}
@@ -283,7 +283,7 @@ export default function PropFirmsPage() {
                 leftIcon={<i className="las la-search text-base" />}
               />
             </div>
-            <div className="w-full sm:w-auto grid grid-cols-4 sm:inline-flex items-center bg-base border border-default rounded-xl p-0.5 text-xs font-semibold">
+            <div className="w-full sm:w-auto grid grid-cols-2 sm:inline-flex items-center bg-base border border-default rounded-xl p-0.5 text-xs font-semibold gap-0.5 sm:gap-0">
               {(["all", "static", "trailing", "eod"] as const).map((dd) => (
                 <button
                   key={dd}

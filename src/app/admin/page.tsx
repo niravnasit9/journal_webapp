@@ -93,7 +93,7 @@ export default function AdminOverview() {
   }
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto animate-fade-in-up font-sans">
+    <div className="w-full min-w-0 space-y-6 max-w-7xl mx-auto animate-fade-in-up font-sans">
       {/* Cockpit Hero Card */}
       <div className="rounded-2xl bg-surface border border-default overflow-hidden shadow-sm">
         <div className="h-1 w-full bg-blue-600" />

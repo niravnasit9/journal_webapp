@@ -89,7 +89,7 @@ export default function UserAccountsPage() {
   });
 
   return (
-    <div className="space-y-6 animate-in fade-in font-sans max-w-7xl mx-auto">
+    <div className="w-full min-w-0 space-y-6 animate-in fade-in font-sans max-w-7xl mx-auto">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>

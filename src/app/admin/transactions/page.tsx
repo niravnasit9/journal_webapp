@@ -170,7 +170,7 @@ export default function TransactionsAdminPage() {
   }
 
   return (
-    <div className="max-w-7xl mx-auto space-y-6 animate-in fade-in pb-20 font-sans">
+    <div className="w-full min-w-0 max-w-7xl mx-auto space-y-6 animate-in fade-in pb-20 font-sans">
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-surface p-6 rounded-2xl border border-subtle relative overflow-hidden">
         <div className="relative z-10">
           <h1 className="text-3xl font-bold text-primary tracking-tight flex items-center gap-3">

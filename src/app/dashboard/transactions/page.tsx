@@ -219,7 +219,7 @@ export default function TransactionsPage() {
 
   if (loading) {
     return (
-      <div className="space-y-5 max-w-6xl mx-auto animate-pulse">
+      <div className="w-full min-w-0 space-y-5 max-w-6xl mx-auto animate-pulse">
         <div className="h-20 rounded-2xl bg-surface border border-default" />
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           {[1, 2, 3].map((i) => (
@@ -232,7 +232,7 @@ export default function TransactionsPage() {
   }
 
   return (
-    <div className="space-y-5 animate-in fade-in max-w-6xl mx-auto font-sans pb-14">
+    <div className="w-full min-w-0 space-y-5 animate-in fade-in max-w-6xl mx-auto font-sans pb-14">
       {/* Header Banner */}
       <div className="rounded-2xl bg-surface border border-default p-5 sm:p-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-3.5">

@@ -344,7 +344,7 @@ export default function TradesPage() {
   }, [filteredTrades, isDomestic]);
 
   return (
-    <div className="space-y-4 max-w-7xl mx-auto animate-in fade-in font-sans pb-10">
+    <div className="w-full min-w-0 space-y-4 max-w-7xl mx-auto animate-in fade-in font-sans pb-10">
       {/* Cockpit Hero Header */}
       <div className="rounded-2xl bg-surface border border-default overflow-hidden shadow-sm">
         <div className={`h-1 w-full ${isDomestic ? "bg-emerald-600" : "bg-blue-600"}`} />

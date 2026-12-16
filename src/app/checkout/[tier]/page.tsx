@@ -712,7 +712,7 @@ function CheckoutContent() {
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 max-w-5xl w-full mx-auto p-6 py-12 flex flex-col md:flex-row gap-8">
+      <main className="flex-1 max-w-5xl w-full min-w-0 mx-auto p-4 sm:p-6 py-8 sm:py-12 flex flex-col md:flex-row gap-6 sm:gap-8">
 
         {/* Left Column: Order Summary & Features */}
         <div className="flex-1">

@@ -144,7 +144,7 @@ export default function ReportsPage() {
 
   if (loading) {
     return (
-      <div className="space-y-5 max-w-7xl mx-auto animate-pulse">
+      <div className="w-full min-w-0 space-y-5 max-w-7xl mx-auto animate-pulse">
         <div className="h-14 w-80 rounded-xl bg-surface border border-default" />
         <div className="h-96 rounded-2xl bg-surface border border-default" />
       </div>
@@ -156,7 +156,7 @@ export default function ReportsPage() {
   const winRate = totalTrades > 0 ? (filteredTrades.filter(t => (t.profit_loss - (t.commission||0)) > 0).length / totalTrades) * 100 : 0;
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto font-sans">
+    <div className="w-full min-w-0 space-y-6 max-w-7xl mx-auto font-sans">
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
           <h1 className="text-2xl font-bold text-primary tracking-tight flex items-center gap-2">

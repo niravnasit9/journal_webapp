@@ -386,7 +386,7 @@ export default function AccountDetailView() {
   };
 
   return (
-    <div className="w-full max-w-7xl mx-auto space-y-4 sm:space-y-6 animate-in fade-in font-sans pb-8 overflow-x-hidden">
+    <div className="w-full min-w-0 max-w-7xl mx-auto space-y-4 sm:space-y-6 animate-in fade-in font-sans pb-8 overflow-x-hidden">
       {/* Top Breadcrumb + Action Bar */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div className="flex items-center gap-2 min-w-0">

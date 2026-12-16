@@ -67,7 +67,7 @@ export default function InsightsPage() {
 
   if (loading) {
     return (
-      <div className="space-y-6 max-w-7xl mx-auto animate-pulse">
+      <div className="w-full min-w-0 space-y-6 max-w-7xl mx-auto animate-pulse">
         <div className="h-14 w-72 rounded-xl bg-surface border border-default" />
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {[1, 2, 3].map((i) => (
@@ -81,7 +81,7 @@ export default function InsightsPage() {
 
   if (trades.length < 10) {
     return (
-      <div className="space-y-6 max-w-7xl mx-auto font-sans">
+      <div className="w-full min-w-0 space-y-6 max-w-7xl mx-auto font-sans">
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
           <div>
             <h1 className="text-2xl font-bold text-primary tracking-tight flex items-center gap-2">
