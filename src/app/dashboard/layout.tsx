@@ -511,17 +511,17 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
         `}} />
 
-        <div className="md:hidden h-16 border-b border-subtle bg-surface flex items-center justify-between px-3 sm:px-4 sticky top-0 z-30 shadow-sm gap-2">
+        <div className="md:hidden h-14 border-b border-subtle bg-surface/95 backdrop-blur-md flex items-center justify-between px-3 sm:px-4 sticky top-0 z-30 shadow-xs gap-2">
           <Link href="/dashboard" onClick={() => setIsMobileMenuOpen(false)} className="shrink-0">
             <Logo />
           </Link>
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
               onClick={() => window.dispatchEvent(new Event("open-pwa-install"))}
               title="Install App"
               aria-label="Install App"
-              className="w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-700 dark:bg-blue-600/10 dark:border-blue-500/25 dark:text-blue-400 dark:hover:bg-blue-600/20 transition-colors cursor-pointer"
+              className="w-9 h-9 flex items-center justify-center rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-700 dark:bg-blue-600/10 dark:border-blue-500/25 dark:text-blue-400 dark:hover:bg-blue-600/20 transition-colors cursor-pointer"
             >
               <i className="las la-download text-base text-blue-700 dark:text-blue-400" />
             </button>
@@ -530,7 +530,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               onClick={() => window.dispatchEvent(new Event("open-command-palette"))}
               title="Quick Search (Ctrl+K)"
               aria-label="Quick Search"
-              className="w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-700 dark:bg-elevated dark:border-default dark:text-secondary dark:hover:text-primary transition-colors cursor-pointer"
+              className="w-9 h-9 flex items-center justify-center rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-700 dark:bg-elevated dark:border-default dark:text-secondary dark:hover:text-primary transition-colors cursor-pointer"
             >
               <i className="las la-search text-base text-slate-700 dark:text-secondary" />
             </button>
@@ -540,16 +540,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               onClick={handleLogout}
               title="Sign Out"
               aria-label="Sign Out"
-              className="w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 dark:bg-rose-500/10 dark:border-rose-500/20 dark:text-rose-400 dark:hover:bg-rose-500/20 transition-colors cursor-pointer"
+              className="w-9 h-9 flex items-center justify-center rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 dark:bg-rose-500/10 dark:border-rose-500/20 dark:text-rose-400 dark:hover:bg-rose-500/20 transition-colors cursor-pointer"
             >
-              <i className="las la-sign-out-alt text-base sm:text-lg text-rose-700 dark:text-rose-400"></i>
-            </button>
-            <button 
-              onClick={() => setIsMobileMenuOpen(true)}
-              aria-label="Open menu"
-              className="text-secondary p-1.5 sm:p-2 -mr-1 hover:text-primary"
-            >
-              <i className="las la-bars text-2xl"></i>
+              <i className="las la-sign-out-alt text-base text-rose-700 dark:text-rose-400"></i>
             </button>
           </div>
         </div>
@@ -568,7 +561,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         )}
 
         {/* Page Content */}
-        <div className="flex-1 overflow-y-auto overflow-x-hidden min-w-0 p-3.5 sm:p-4 md:p-8 xl:p-10 animate-fade-in-up flex flex-col">
+        <div className="flex-1 overflow-y-auto overflow-x-hidden min-w-0 p-3.5 sm:p-4 md:p-8 xl:p-10 pb-24 md:pb-8 animate-fade-in-up flex flex-col">
           <PlanRenewalBanner />
           {isExpired ? (
             <div className="premium-card text-center py-20 my-auto shadow-2xl">
@@ -583,6 +576,60 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             children
           )}
         </div>
+
+        {/* Mobile-Only Bottom Navigation Bar */}
+        <nav
+          aria-label="Mobile navigation"
+          className="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-surface/95 backdrop-blur-md border-t border-default shadow-[0_-6px_24px_rgba(0,0,0,0.08)] dark:shadow-[0_-6px_24px_rgba(0,0,0,0.35)] pb-[env(safe-area-inset-bottom)]"
+        >
+          <div className="grid grid-cols-5 h-16 px-1">
+            {[
+              { name: "Home", href: "/dashboard", icon: "la-border-all", exact: true },
+              { name: "Trades", href: "/dashboard/trades", icon: "la-book-open", exact: false },
+              { name: "Accounts", href: "/dashboard/accounts", icon: "la-wallet", exact: false },
+              activeWorkspace === "DOMESTIC"
+                ? { name: "IPOs", href: "/dashboard/ipos", icon: "la-rocket", exact: false }
+                : { name: "Analytics", href: "/dashboard/analytics", icon: "la-chart-pie", exact: false },
+            ].map((item) => {
+              const active = item.exact
+                ? pathname === item.href
+                : pathname === item.href || pathname.startsWith(`${item.href}/`);
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  onClick={() => setIsMobileMenuOpen(false)}
+                  className={`relative flex flex-col items-center justify-center gap-0.5 rounded-xl mx-0.5 my-1 transition-colors ${
+                    active
+                      ? "text-blue-600 dark:text-blue-400 bg-blue-500/10"
+                      : "text-secondary hover:text-primary active:bg-elevated"
+                  }`}
+                >
+                  {active && (
+                    <span className="absolute top-0 left-1/2 -translate-x-1/2 w-6 h-0.5 rounded-full bg-blue-600 dark:bg-blue-400" />
+                  )}
+                  <i className={`las ${item.icon} text-[20px] leading-none`} />
+                  <span className="text-[10px] font-bold tracking-tight truncate max-w-full px-1">
+                    {item.name}
+                  </span>
+                </Link>
+              );
+            })}
+            <button
+              type="button"
+              onClick={() => setIsMobileMenuOpen(true)}
+              className={`relative flex flex-col items-center justify-center gap-0.5 rounded-xl mx-0.5 my-1 transition-colors cursor-pointer ${
+                isMobileMenuOpen
+                  ? "text-blue-600 dark:text-blue-400 bg-blue-500/10"
+                  : "text-secondary hover:text-primary active:bg-elevated"
+              }`}
+              aria-label="Open full menu"
+            >
+              <i className="las la-bars text-[20px] leading-none" />
+              <span className="text-[10px] font-bold tracking-tight">More</span>
+            </button>
+          </div>
+        </nav>
       </main>
       <DashboardCommandPalette />
     </div>

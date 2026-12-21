@@ -103,7 +103,7 @@ export default function PwaInstallPrompt() {
   return (
     <>
       {bannerVisible && (deferredPrompt || isIosSafari) && (
-        <div className="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-5 sm:max-w-sm z-40 rounded-2xl bg-surface border border-default shadow-2xl p-3.5 flex items-center justify-between gap-3 animate-in fade-in">
+        <div className="fixed bottom-20 md:bottom-4 left-3 right-3 sm:left-auto sm:right-5 sm:max-w-sm z-40 rounded-2xl bg-surface border border-default shadow-2xl p-3.5 flex items-center justify-between gap-3 animate-in fade-in">
           <div className="flex items-center gap-3 min-w-0">
             <img src="/icon-192.png" alt="ProfitPulse" className="w-9 h-9 rounded-xl shrink-0" />
             <div className="min-w-0">
