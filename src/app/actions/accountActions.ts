@@ -23,6 +23,12 @@ export async function createManualAccountAction(uid: string, data: {
   mt5_server?: string;
   investor_password?: string;
   metaapi_account_id?: string;
+  connection_type?: "metaapi" | "exness_api" | "manual";
+  exness_account_id?: string;
+  exness_api_key?: string;
+  exness_private_key_enc?: string;
+  exness_discovery_host?: string;
+  exness_api_host?: string;
 }) {
   try {
     const newAccountRef = doc(collection(db, "accounts"));
@@ -51,6 +57,12 @@ export async function createManualAccountAction(uid: string, data: {
       mt5_server: data.mt5_server || undefined,
       investor_password: data.investor_password || undefined,
       metaapi_account_id: data.metaapi_account_id || undefined,
+      connection_type: data.connection_type || undefined,
+      exness_account_id: data.exness_account_id || undefined,
+      exness_api_key: data.exness_api_key || undefined,
+      exness_private_key_enc: data.exness_private_key_enc || undefined,
+      exness_discovery_host: data.exness_discovery_host || undefined,
+      exness_api_host: data.exness_api_host || undefined,
     };
 
     const cleanAccountData = Object.fromEntries(

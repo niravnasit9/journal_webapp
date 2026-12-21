@@ -46,6 +46,14 @@ export interface AccountDoc {
   metaapi_account_id?: string;
   current_equity?: number;
   last_synced_at?: any;
+
+  // Direct Exness API fields (optional)
+  connection_type?: "metaapi" | "exness_api" | "manual";
+  exness_account_id?: string;
+  exness_api_key?: string;
+  exness_private_key_enc?: string;
+  exness_discovery_host?: string;
+  exness_api_host?: string;
 }
 
 export interface RawExecutionDoc {

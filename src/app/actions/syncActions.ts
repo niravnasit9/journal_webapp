@@ -8,11 +8,7 @@ const META_API_TOKEN = process.env.META_API_TOKEN;
 
 export async function syncAccountData(accountId: string) {
   try {
-    if (!META_API_TOKEN) {
-      throw new Error("Missing MetaApi Token in .env.local");
-    }
-
-    // 1. Get the account from Firestore to find the metaapi_account_id
+    // 1. Get the account from Firestore first to determine connection type
     const accountRef = doc(db, "accounts", accountId);
     const accountSnap = await getDoc(accountRef);
     
@@ -21,6 +17,17 @@ export async function syncAccountData(accountId: string) {
     }
 
     const accountData = accountSnap.data() as AccountDoc;
+
+    // Route Direct Exness API accounts without requiring MetaApi
+    if (accountData.connection_type === "exness_api" && accountData.exness_account_id) {
+      const { syncExnessAccountData } = await import("@/app/actions/exnessActions");
+      return await syncExnessAccountData(accountId);
+    }
+
+    if (!META_API_TOKEN) {
+      throw new Error("Missing MetaApi Token in .env.local");
+    }
+
     const metaapiAccountId = accountData.metaapi_account_id;
 
     if (!metaapiAccountId) {

@@ -524,8 +524,8 @@ export default function UserAccountsPage() {
           }
           setDeleting(true);
           try {
-            const { deleteAccountAction } = await import("@/app/actions/accountActions");
-            const res = await deleteAccountAction(accountToDelete.id);
+            const { deleteAccountClient } = await import("@/lib/firebase/clientAccountActions");
+            const res = await deleteAccountClient(accountToDelete.id);
             if (res.success) {
               toast.success("Account deleted");
               setAccountToDelete(null);

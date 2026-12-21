@@ -7,30 +7,37 @@ export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
     const url = searchParams.get('url');
+    const ipoName = searchParams.get('name') || '';
 
-    if (!url) {
-      return NextResponse.json({ error: 'URL parameter is required' }, { status: 400 });
+    if (!url && !ipoName) {
+      return NextResponse.json({ error: 'URL or name parameter is required' }, { status: 400 });
     }
 
-    let targetUrl = url;
+    let targetUrl = url || '';
     if (targetUrl.includes('/gmp/')) {
       targetUrl = targetUrl.replace('/gmp/', '/ipo/');
     }
 
-    const response = await fetch(targetUrl, {
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
-        'Accept': 'text/html'
-      },
-      cache: 'no-store'
-    });
-    
-    if (!response.ok) {
-      throw new Error(`Failed to fetch IPO details page: ${response.status}`);
-    }
-    
-    const html = await response.text();
-    const $ = cheerio.load(html);
+    const [igResponse, masterHomeRes] = await Promise.all([
+      targetUrl
+        ? fetch(targetUrl, {
+            headers: {
+              'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
+              'Accept': 'text/html'
+            },
+            cache: 'no-store'
+          }).catch(() => null)
+        : Promise.resolve(null),
+      ipoName
+        ? fetch('https://ipomaster.net/', {
+            headers: { 'User-Agent': 'Mozilla/5.0' },
+            cache: 'no-store'
+          }).catch(() => null)
+        : Promise.resolve(null),
+    ]);
+
+    const html = igResponse && igResponse.ok ? await igResponse.text() : '';
+    const $ = cheerio.load(html || '<html><body></body></html>');
     
     const details: any = {
       issueType: 'Book Build Issue',
@@ -49,6 +56,15 @@ export async function GET(request: Request) {
       subsQib: '--',
       subsNii: '--',
       subsRetail: '--',
+      subsTotal: '--',
+      gmpHistory: [] as Array<{
+        date: string;
+        gmp: number;
+        gmpPct: number;
+        change: string;
+        estListing: string;
+        estGain: string;
+      }>,
       allotmentUrl: '',
       quotas: [],
       reservationNote: '',
@@ -208,6 +224,105 @@ export async function GET(request: Request) {
         });
       }
     });
+
+    // 2. Fetch GMP History & Live Running Subscriptions from ipomaster.net detail page
+    if (masterHomeRes && masterHomeRes.ok && ipoName) {
+      try {
+        const masterHtml = await masterHomeRes.text();
+        const $m = cheerio.load(masterHtml);
+        const cleanTarget = ipoName
+          .replace(/\b(NSE|BSE|SME|IPO|InvIT|Limited|Ltd)\b/gi, '')
+          .replace(/[^a-z0-9\s]/gi, ' ')
+          .replace(/\s+/g, ' ')
+          .trim()
+          .toLowerCase();
+
+        let matchedHref = '';
+        $m('a').each((_, a) => {
+          if (matchedHref) return;
+          const linkText = $m(a).text().trim().toLowerCase();
+          const href = $m(a).attr('href') || '';
+          if (!href.includes('/ipo/')) return;
+          if (
+            linkText.includes(cleanTarget) ||
+            cleanTarget.includes(linkText.replace(/\b(bse|nse|sme|ipo)\b/gi, '').trim()) ||
+            (cleanTarget.split(' ')[0].length > 3 && linkText.includes(cleanTarget.split(' ')[0]))
+          ) {
+            matchedHref = href.startsWith('http') ? href : `https://ipomaster.net${href}`;
+          }
+        });
+
+        if (matchedHref) {
+          const detailRes = await fetch(matchedHref, {
+            headers: { 'User-Agent': 'Mozilla/5.0' },
+            cache: 'no-store',
+          });
+          if (detailRes.ok) {
+            const $d = cheerio.load(await detailRes.text());
+            $d('table').each((_, tbl) => {
+              const hdrs = $d(tbl)
+                .find('tr')
+                .first()
+                .find('th,td')
+                .map((__, c) => $d(c).text().trim().toLowerCase())
+                .get();
+
+              // GMP History Table
+              if (hdrs.some((h) => h.includes('date')) && hdrs.some((h) => h.includes('gmp'))) {
+                const parsedHistory: any[] = [];
+                $d(tbl)
+                  .find('tr')
+                  .slice(1)
+                  .each((__, tr) => {
+                    const cells = $d(tr).find('th,td');
+                    if (cells.length >= 4) {
+                      const dateStr = $d(cells[0]).text().trim();
+                      const gmpRaw = $d(cells[1]).text().trim();
+                      const changeStr = $d(cells[2]).text().trim();
+                      const pctRaw = $d(cells[3]).text().trim();
+                      const estListing = cells.length >= 5 ? $d(cells[4]).text().trim() : '--';
+                      const estGain = cells.length >= 6 ? $d(cells[5]).text().trim() : '--';
+
+                      const gmpNum = Number(gmpRaw.replace(/[^0-9.-]/g, '')) || 0;
+                      const pctNum = Number(pctRaw.replace(/[^0-9.-]/g, '')) || 0;
+                      if (dateStr) {
+                        parsedHistory.push({
+                          date: dateStr,
+                          gmp: gmpNum,
+                          gmpPct: pctNum,
+                          change: changeStr || '0',
+                          estListing,
+                          estGain,
+                        });
+                      }
+                    }
+                  });
+                if (parsedHistory.length > 0) {
+                  details.gmpHistory = parsedHistory.reverse();
+                }
+              }
+
+              // Subscription Table
+              else if ($d(tbl).text().toLowerCase().includes('qib') && $d(tbl).text().toLowerCase().includes('retail')) {
+                $d(tbl)
+                  .find('tr')
+                  .each((__, tr) => {
+                    const label = $d(tr).find('th,td').first().text().trim().toLowerCase();
+                    const val = $d(tr).find('td').last().text().trim();
+                    if (!val) return;
+                    if (label.includes('qib') && !label.includes('anchor')) details.subsQib = val;
+                    else if ((label === 'nii' || label.includes('non-institutional') || label.includes('hni')) && !label.includes('snii') && !label.includes('bnii')) details.subsNii = val;
+                    else if (label.includes('retail')) details.subsRetail = val;
+                    else if (label.includes('total')) details.subsTotal = val;
+                  });
+              }
+            });
+          }
+        }
+      } catch (e) {
+        console.error('ipomaster detail fetch error:', e);
+      }
+    }
 
     return NextResponse.json(details);
 

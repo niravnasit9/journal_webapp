@@ -14,7 +14,7 @@ import {
   deleteDoc,
 } from "firebase/firestore";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useSearchParams, useRouter } from "next/navigation";
 import { IpoApplicationDoc, AccountDoc } from "@/lib/firebase/schema";
 import { Button } from "@/components/ui/Button";
 import LoadingSpinner from "@/components/ui/LoadingSpinner";
@@ -27,14 +27,81 @@ async function fetchUpcomingIpos() {
   return await res.json();
 }
 
-type MainTab = "APPLICATIONS" | "UPCOMING" | "LISTED" | "NEWS";
+type MainTab = "APPLICATIONS" | "UPCOMING" | "COMPARE" | "LISTED" | "NEWS";
 type AppFilter = "ALL" | "APPLIED" | "ALLOTTED" | "SOLD";
+type CompareSort = "PRIORITY" | "DATE";
+
+function parseGmpInfo(gmpStr?: string): { rupees: number; percent: number; fires: number } {
+  if (!gmpStr || gmpStr.includes("--") || gmpStr === "No Rating") {
+    return { rupees: 0, percent: 0, fires: 0 };
+  }
+  const fires = (gmpStr.match(/🔥/g) || []).length;
+  if (fires > 0) {
+    return { rupees: fires, percent: fires * 10, fires };
+  }
+  const pctMatch = gmpStr.match(/\(([-+]?\d+(?:\.\d+)?)%\)/);
+  const rsMatch = gmpStr.replace(/,/g, "").match(/([-+]?\d+(?:\.\d+)?)/);
+  return {
+    rupees: rsMatch ? Number(rsMatch[1]) || 0 : 0,
+    percent: pctMatch ? Number(pctMatch[1]) || 0 : 0,
+    fires: 0,
+  };
+}
+
+function parseSubsMultiplier(subsStr?: string): number {
+  if (!subsStr || subsStr === "--" || subsStr === "-") return 0;
+  const m = subsStr.replace(/,/g, "").match(/(\d+(?:\.\d+)?)/);
+  return m ? Number(m[1]) || 0 : 0;
+}
+
+function parseIpoDateMs(dateStr?: string): number | null {
+  if (!dateStr || dateStr === "TBA" || dateStr === "--") return null;
+  const t = Date.parse(dateStr);
+  return Number.isFinite(t) ? t : null;
+}
+
+function getAllotmentChance(ipo: any): {
+  label: string;
+  pct: number | null;
+  tone: "emerald" | "amber" | "rose" | "slate";
+} {
+  if (ipo.status === "Upcoming") {
+    return { label: "Not Opened Yet", pct: null, tone: "slate" };
+  }
+  const retailSubs = parseSubsMultiplier(ipo.subsRetail);
+  const totalSubs = parseSubsMultiplier(ipo.subs || ipo.subscription);
+  const effectiveSubs = retailSubs > 0 ? retailSubs : totalSubs;
+
+  if (effectiveSubs <= 0) {
+    return {
+      label: ipo.status === "Live" || ipo.status === "Closing Today" ? "Awaiting Bids" : "Data Pending",
+      pct: null,
+      tone: "slate",
+    };
+  }
+  if (effectiveSubs <= 1) {
+    return { label: "~100% (Easy)", pct: 100, tone: "emerald" };
+  }
+  const pct = Math.min(99, Math.max(0.5, (1 / effectiveSubs) * 100));
+  const oddsText = `${pct >= 10 ? pct.toFixed(0) : pct.toFixed(1)}% (1 in ${effectiveSubs.toFixed(1)}x)`;
+  if (pct >= 25) return { label: oddsText, pct, tone: "emerald" };
+  if (pct >= 8) return { label: oddsText, pct, tone: "amber" };
+  return { label: oddsText, pct, tone: "rose" };
+}
 
 export default function IpoDashboard() {
   const { user } = useAuth();
   const searchParams = useSearchParams();
+  const router = useRouter();
+  const openAllotmentPage = (ipoName?: string, pan?: string) => {
+    const params = new URLSearchParams();
+    if (ipoName) params.set("ipo", ipoName);
+    if (pan) params.set("pan", pan);
+    const qs = params.toString();
+    router.push(qs ? `/dashboard/ipos/allotment?${qs}` : "/dashboard/ipos/allotment");
+  };
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<MainTab>("APPLICATIONS");
+  const [activeTab, setActiveTab] = useState<MainTab>("UPCOMING");
   const [appFilter, setAppFilter] = useState<AppFilter>("ALL");
 
   // IPO Market Data
@@ -50,6 +117,9 @@ export default function IpoDashboard() {
   // Filter & Search states
   const [ipoCategory, setIpoCategory] = useState<"MAINBOARD" | "SME">("MAINBOARD");
   const [searchQuery, setSearchQuery] = useState("");
+  const [compareSort, setCompareSort] = useState<CompareSort>("PRIORITY");
+  const [compareCategory, setCompareCategory] = useState<"ALL" | "MAINBOARD" | "SME">("ALL");
+  const [selectedCompareNames, setSelectedCompareNames] = useState<string[]>([]);
   const hasFetched = useRef(false);
 
   // Live Multi-PAN Allotment Modal State
@@ -489,7 +559,7 @@ export default function IpoDashboard() {
       }
 
       toast.success(
-        `Recorded Realized P&L: ${netProfit >= 0 ? "+" : ""}?${netProfit.toLocaleString()}!`
+        `Recorded Realized P&L: ${netProfit >= 0 ? "+" : ""}₹${netProfit.toLocaleString()}!`
       );
       setIsSellModalOpen(false);
       setSellTargetApp(null);
@@ -573,6 +643,82 @@ export default function IpoDashboard() {
     });
   }, [activeTab, listedIpos, upcomingIpos, ipoCategory, searchQuery]);
 
+  // Comparison & Priority Ranking (Active Live, Closing Today, Upcoming, Allotment Awaited)
+  const compareCandidates = useMemo(() => {
+    return upcomingIpos.filter((ipo) => {
+      const isSme = ipo.exchange === "SME" || (ipo.name && ipo.name.includes("SME"));
+      const matchCat =
+        compareCategory === "ALL" ||
+        (compareCategory === "MAINBOARD" ? !isSme : isSme);
+      const matchSearch =
+        !searchQuery.trim() ||
+        ipo.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        ipo.symbol?.toLowerCase().includes(searchQuery.toLowerCase());
+      const isRelevantStatus = ipo.status !== "Listed";
+      return matchCat && matchSearch && isRelevantStatus;
+    });
+  }, [upcomingIpos, compareCategory, searchQuery]);
+
+  const comparedIpos = useMemo(() => {
+    const baseList =
+      selectedCompareNames.length >= 2
+        ? compareCandidates.filter((i) => selectedCompareNames.includes(i.name))
+        : compareCandidates;
+
+    const enriched = baseList.map((ipo) => {
+      const gmpInfo = parseGmpInfo(ipo.gmp);
+      const chance = getAllotmentChance(ipo);
+      const totalSubs = parseSubsMultiplier(ipo.subs || ipo.subscription);
+      const retailSubs = parseSubsMultiplier(ipo.subsRetail);
+      const openMs = parseIpoDateMs(ipo.date);
+      const closeMs = parseIpoDateMs(ipo.closeDate);
+      const allotMs = parseIpoDateMs(ipo.allotmentDate);
+
+      const isActionable =
+        ipo.status === "Live" || ipo.status === "Closing Today" || ipo.status === "Upcoming";
+      const statusBoost =
+        ipo.status === "Closing Today"
+          ? 20
+          : ipo.status === "Live"
+            ? 15
+            : ipo.status === "Upcoming"
+              ? 8
+              : -50;
+      const oddsBonus = chance.pct !== null ? Math.min(20, chance.pct * 0.25) : 5;
+      const priorityScore = gmpInfo.percent * 2 + oddsBonus + statusBoost;
+
+      return {
+        ...ipo,
+        gmpInfo,
+        chance,
+        totalSubs,
+        retailSubs,
+        openMs,
+        closeMs,
+        allotMs,
+        isActionable,
+        priorityScore,
+      };
+    });
+
+    if (compareSort === "DATE") {
+      return [...enriched].sort((a, b) => {
+        const aTime = a.allotMs ?? a.closeMs ?? a.openMs ?? Number.MAX_SAFE_INTEGER;
+        const bTime = b.allotMs ?? b.closeMs ?? b.openMs ?? Number.MAX_SAFE_INTEGER;
+        if (aTime !== bTime) return aTime - bTime;
+        return b.priorityScore - a.priorityScore;
+      });
+    }
+
+    return [...enriched].sort((a, b) => b.priorityScore - a.priorityScore);
+  }, [compareCandidates, selectedCompareNames, compareSort]);
+
+  const toggleCompareSelection = (name: string) => {
+    setSelectedCompareNames((prev) =>
+      prev.includes(name) ? prev.filter((n) => n !== name) : [...prev, name]
+    );
+  };
+
   if (loading) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[60vh] gap-3">
@@ -612,10 +758,7 @@ export default function IpoDashboard() {
 
           <div className="grid grid-cols-1 sm:flex sm:flex-wrap items-center gap-2.5 w-full lg:w-auto shrink-0">
             <Button
-              onClick={() => {
-                setActiveAllotmentTarget(null);
-                setIsMultiAllotmentOpen(true);
-              }}
+              onClick={() => openAllotmentPage()}
               variant="primary"
               className="w-full sm:w-auto py-2.5 px-4 text-xs sm:text-sm font-bold flex items-center justify-center gap-2 whitespace-nowrap"
             >
@@ -722,10 +865,7 @@ export default function IpoDashboard() {
               <button
                 key={p.id}
                 type="button"
-                onClick={() => {
-                  setActiveAllotmentTarget({ pan: p.pan });
-                  setIsMultiAllotmentOpen(true);
-                }}
+                onClick={() => openAllotmentPage(undefined, p.pan)}
                 className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-base border border-subtle hover:border-blue-500/40 text-xs transition-colors cursor-pointer"
                 title={`Check allotment for ${p.name} (${p.pan})`}
               >
@@ -743,10 +883,7 @@ export default function IpoDashboard() {
           </div>
           <button
             type="button"
-            onClick={() => {
-              setActiveAllotmentTarget(null);
-              setIsMultiAllotmentOpen(true);
-            }}
+            onClick={() => openAllotmentPage()}
             className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer shrink-0"
           >
             Manage &amp; Check All →
@@ -785,6 +922,23 @@ export default function IpoDashboard() {
             {upcomingIpos.length > 0 && (
               <span className={`text-[10px] px-1.5 rounded-full font-bold ${activeTab === "UPCOMING" ? "bg-white/20 text-white" : "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20"}`}>
                 {upcomingIpos.length}
+              </span>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab("COMPARE")}
+            className={`py-2 px-3.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 whitespace-nowrap cursor-pointer ${activeTab === "COMPARE"
+                ? "bg-blue-600 text-white shadow-sm"
+                : "text-secondary hover:text-primary hover:bg-elevated"
+              }`}
+          >
+            <i className="las la-balance-scale text-sm"></i>
+            <span>Compare &amp; Priority</span>
+            {selectedCompareNames.length > 0 && (
+              <span className={`text-[10px] px-1.5 rounded-full font-bold ${activeTab === "COMPARE" ? "bg-white/20 text-white" : "bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20"}`}>
+                {selectedCompareNames.length}
               </span>
             )}
           </button>
@@ -908,10 +1062,7 @@ export default function IpoDashboard() {
               </p>
               <div className="flex flex-col xs:flex-row items-stretch xs:items-center justify-center gap-2 pt-1">
                 <Button
-                  onClick={() => {
-                    setActiveAllotmentTarget(null);
-                    setIsMultiAllotmentOpen(true);
-                  }}
+                  onClick={() => openAllotmentPage()}
                   className="text-xs py-2 px-4 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold"
                 >
                   <i className="las la-poll-h mr-1.5"></i> Open Allotment Checker
@@ -955,7 +1106,8 @@ export default function IpoDashboard() {
                             {/* Company Name with 100% Guaranteed High-Contrast Colors */}
                             <Link
                               href={`/dashboard/ipos/${encodeURIComponent(app.symbol || app.ipo_name)}`}
-                              className="font-bold text-sm sm:text-base leading-tight text-primary hover:text-blue-600 dark:hover:text-blue-400 transition-colors line-clamp-1 block"
+                              style={{ color: "var(--text-primary)" }}
+                              className="font-bold text-sm sm:text-base leading-tight hover:!text-blue-600 dark:hover:!text-blue-400 transition-colors line-clamp-2 block"
                             >
                               {app.ipo_name}
                             </Link>
@@ -1076,21 +1228,24 @@ export default function IpoDashboard() {
                     </div>
 
                     {/* Card Actions */}
-                    <div className="pt-3 border-t border-default flex items-center justify-between gap-2 text-xs">
-                      <button
-                        onClick={() => {
-                          setActiveAllotmentTarget({
-                            ipoName: app.ipo_name,
-                            pan: app.pan_number,
-                          });
-                          setIsMultiAllotmentOpen(true);
-                        }}
-                        className="text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 font-bold flex items-center gap-1 transition-colors min-h-[36px]"
-                      >
-                        <i className="las la-poll-h text-sm"></i> Check Registrar
-                      </button>
+                    <div className="pt-3 border-t border-default flex items-center justify-between gap-2 flex-wrap text-xs">
+                      {app.status === "Pending" ? (
+                        <button
+                          onClick={() => openAllotmentPage(app.ipo_name, app.pan_number)}
+                          className="text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 font-bold flex items-center gap-1 transition-colors min-h-[36px] cursor-pointer"
+                        >
+                          <i className="las la-poll-h text-sm"></i> Check Registrar
+                        </button>
+                      ) : (
+                        <Link
+                          href={`/dashboard/ipos/${encodeURIComponent(app.symbol || app.ipo_name)}`}
+                          className="text-secondary hover:text-primary font-semibold flex items-center gap-1 transition-colors min-h-[36px]"
+                        >
+                          <i className="las la-info-circle text-sm"></i> Details
+                        </Link>
+                      )}
 
-                      <div className="flex items-center gap-3 text-secondary">
+                      <div className="flex items-center gap-3 text-secondary ml-auto">
                         <button
                           onClick={() => handleOpenEditModal(app)}
                           className="hover:text-primary transition-colors flex items-center gap-1 p-1 font-semibold"
@@ -1114,6 +1269,339 @@ export default function IpoDashboard() {
         </div>
       )}
 
+      {/* === TAB 2B: COMPARE & PRIORITY PLANNER === */}
+      {activeTab === "COMPARE" && (
+        <div className="space-y-4 w-full min-w-0">
+          {/* Controls Bar */}
+          <div className="rounded-2xl bg-surface border border-default p-3.5 sm:p-4 space-y-3">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+              <div className="min-w-0">
+                <h2 className="text-sm sm:text-base font-extrabold text-primary flex items-center gap-2">
+                  <i className="las la-balance-scale text-blue-600 dark:text-blue-400 text-lg"></i>
+                  <span>IPO Comparison &amp; First-Priority Planner</span>
+                </h2>
+                <p className="text-[11px] sm:text-xs text-secondary mt-0.5">
+                  Compare GMP, live subscription, allotment chances &amp; allotment dates so you know which IPO to apply first with the same capital.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                {/* Category Filter */}
+                <div className="flex bg-elevated p-0.5 rounded-lg border border-default text-[11px] font-semibold">
+                  {(["ALL", "MAINBOARD", "SME"] as const).map((cat) => (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => setCompareCategory(cat)}
+                      className={`px-2.5 py-1 rounded-md transition-all cursor-pointer ${
+                        compareCategory === cat
+                          ? "bg-surface text-primary shadow-xs border border-default"
+                          : "text-secondary hover:text-primary"
+                      }`}
+                    >
+                      {cat === "ALL" ? "All" : cat === "MAINBOARD" ? "Mainboard" : "SME"}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Sort Switcher */}
+                <div className="flex bg-elevated p-0.5 rounded-lg border border-default text-[11px] font-semibold">
+                  <button
+                    type="button"
+                    onClick={() => setCompareSort("PRIORITY")}
+                    className={`px-2.5 py-1 rounded-md transition-all cursor-pointer ${
+                      compareSort === "PRIORITY"
+                        ? "bg-blue-600 text-white shadow-xs"
+                        : "text-secondary hover:text-primary"
+                    }`}
+                  >
+                    First Priority
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCompareSort("DATE")}
+                    className={`px-2.5 py-1 rounded-md transition-all cursor-pointer ${
+                      compareSort === "DATE"
+                        ? "bg-blue-600 text-white shadow-xs"
+                        : "text-secondary hover:text-primary"
+                    }`}
+                  >
+                    By Allotment Date
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* Quick Multi-Select Picker Chips */}
+            {compareCandidates.length > 0 && (
+              <div className="pt-2 border-t border-default space-y-1.5">
+                <div className="flex items-center justify-between gap-2 text-[11px]">
+                  <span className="font-bold uppercase tracking-wider text-muted">
+                    Select 2+ IPOs to compare head-to-head ({selectedCompareNames.length > 0 ? `${selectedCompareNames.length} selected` : "showing all"}):
+                  </span>
+                  {selectedCompareNames.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedCompareNames([])}
+                      className="text-blue-600 dark:text-blue-400 font-semibold hover:underline cursor-pointer shrink-0"
+                    >
+                      Clear selection
+                    </button>
+                  )}
+                </div>
+                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
+                  {compareCandidates.map((ipo) => {
+                    const isPicked = selectedCompareNames.includes(ipo.name);
+                    return (
+                      <button
+                        key={ipo.name}
+                        type="button"
+                        onClick={() => toggleCompareSelection(ipo.name)}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold whitespace-nowrap border transition-all cursor-pointer shrink-0 flex items-center gap-1.5 ${
+                          isPicked
+                            ? "bg-blue-600 text-white border-blue-600 shadow-xs"
+                            : "bg-base text-primary border-default hover:border-blue-500/50"
+                        }`}
+                      >
+                        <i className={`las ${isPicked ? "la-check-circle" : "la-plus-circle"} text-xs`}></i>
+                        <span>{ipo.name}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {comparedIpos.length === 0 ? (
+            <div className="p-8 text-center rounded-2xl bg-surface border border-default border-dashed text-xs text-secondary">
+              No active or upcoming IPOs match your current filter.
+            </div>
+          ) : (
+            <>
+              {/* Priority & Date-Wise Comparison Cards (Mobile + Tablet + Quick Scan) */}
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-4">
+                {comparedIpos.map((ipo, idx) => {
+                  const isFirstPriority = compareSort === "PRIORITY" && idx === 0 && ipo.isActionable;
+                  const isLive = ipo.status === "Live";
+                  const isClosing = ipo.status === "Closing Today";
+                  const isUpcoming = ipo.status === "Upcoming";
+                  const isAllotmentOut = ipo.status === "Allotment Out";
+                  const hasPositiveGmp = ipo.gmpInfo.rupees > 0 || ipo.gmpInfo.percent > 0;
+                  const hasNegativeGmp = ipo.gmpInfo.rupees < 0 || ipo.gmpInfo.percent < 0;
+
+                  // Capital rotation check against the #1 priority IPO
+                  const topIpo = comparedIpos[0];
+                  let rotationNote: { text: string; freeInTime: boolean } | null = null;
+                  if (idx > 0 && topIpo?.allotMs && ipo.closeMs) {
+                    if (topIpo.allotMs < ipo.closeMs) {
+                      rotationNote = {
+                        text: `Funds from #1 (${topIpo.allotmentDate}) free before close (${ipo.closeDate})`,
+                        freeInTime: true,
+                      };
+                    } else {
+                      rotationNote = {
+                        text: `Overlaps with #1 (${topIpo.name}) — needs separate capital`,
+                        freeInTime: false,
+                      };
+                    }
+                  }
+
+                  return (
+                    <div
+                      key={ipo.name + idx}
+                      className={`p-4 rounded-2xl bg-surface border flex flex-col justify-between transition-all shadow-xs min-w-0 ${
+                        isFirstPriority
+                          ? "border-emerald-500 ring-1 ring-emerald-500/30"
+                          : "border-default hover:border-blue-500/50"
+                      }`}
+                    >
+                      <div className="space-y-3">
+                        {/* Rank + Status Header */}
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex items-center gap-2 min-w-0 flex-1">
+                            <span
+                              className={`px-2 py-0.5 rounded-lg text-[10px] font-extrabold uppercase tracking-wider shrink-0 border ${
+                                isFirstPriority
+                                  ? "bg-emerald-600 text-white border-emerald-600"
+                                  : "bg-elevated text-primary border-default"
+                              }`}
+                            >
+                              {isFirstPriority ? "#1 First Priority" : `#${idx + 1}`}
+                            </span>
+                            <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-elevated text-secondary border border-default shrink-0">
+                              {ipo.exchange === "SME" || ipo.name?.includes("SME") ? "SME" : "Mainboard"}
+                            </span>
+                          </div>
+
+                          <span
+                            className={`inline-flex items-center rounded-lg px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider whitespace-nowrap border shrink-0 ${
+                              isLive
+                                ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
+                                : isClosing
+                                  ? "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20"
+                                  : isUpcoming
+                                    ? "bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20"
+                                    : isAllotmentOut
+                                      ? "bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/20"
+                                      : "bg-elevated text-secondary border-default"
+                            }`}
+                          >
+                            {isUpcoming ? "Upcoming" : ipo.status === "Allotment Awaited" ? "Closed" : ipo.status}
+                          </span>
+                        </div>
+
+                        {/* Company Title */}
+                        <div className="min-w-0">
+                          <Link
+                            href={`/dashboard/ipos/${encodeURIComponent(ipo.symbol || ipo.name)}`}
+                            style={{ color: "var(--text-primary)" }}
+                            className="font-bold text-sm sm:text-base hover:!text-blue-600 dark:hover:!text-blue-400 transition-colors line-clamp-2 block"
+                          >
+                            {ipo.name}
+                          </Link>
+                          <p className="text-[11px] text-secondary mt-0.5">
+                            Min:{" "}
+                            <strong className="font-mono text-primary">
+                              {ipo.minAmount ? `₹${ipo.minAmount.toLocaleString("en-IN")}` : "TBA"}
+                            </strong>
+                            {ipo.minLot ? ` (${ipo.minLot})` : ""} &bull; Size:{" "}
+                            <strong className="font-mono text-primary">
+                              {ipo.issueSize || "TBA"}
+                            </strong>
+                          </p>
+                        </div>
+
+                        {/* Core Comparison Metrics */}
+                        <div className="grid grid-cols-3 gap-2 p-2.5 rounded-xl bg-elevated border border-default text-xs">
+                          <div className="min-w-0">
+                            <span className="text-[10px] text-secondary uppercase font-bold block truncate">
+                              GMP (Est.)
+                            </span>
+                            <span
+                              className={`font-mono font-extrabold block truncate ${
+                                hasPositiveGmp
+                                  ? "text-emerald-600 dark:text-emerald-400"
+                                  : hasNegativeGmp
+                                    ? "text-rose-600 dark:text-rose-400"
+                                    : "text-secondary"
+                              }`}
+                            >
+                              {ipo.gmp || "₹0 (0%)"}
+                            </span>
+                          </div>
+
+                          <div className="min-w-0">
+                            <span className="text-[10px] text-secondary uppercase font-bold block truncate">
+                              Subscription
+                            </span>
+                            <span className="font-semibold text-primary block truncate">
+                              {isUpcoming
+                                ? "Not Opened"
+                                : ipo.status === "Allotment Awaited" || ipo.status === "Closed"
+                                  ? `Closed (${ipo.subs || "0x"})`
+                                  : ipo.subsRetail && ipo.subsRetail !== "--"
+                                    ? `R: ${ipo.subsRetail}`
+                                    : ipo.subs || "0.00x"}
+                            </span>
+                          </div>
+
+                          <div className="min-w-0">
+                            <span className="text-[10px] text-secondary uppercase font-bold block truncate">
+                              Allot Chance
+                            </span>
+                            <span
+                              className={`font-bold block truncate ${
+                                ipo.chance.tone === "emerald"
+                                  ? "text-emerald-600 dark:text-emerald-400"
+                                  : ipo.chance.tone === "amber"
+                                    ? "text-amber-600 dark:text-amber-400"
+                                    : ipo.chance.tone === "rose"
+                                      ? "text-rose-600 dark:text-rose-400"
+                                      : "text-secondary"
+                              }`}
+                            >
+                              {ipo.chance.label}
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* Date & Allotment Rotation Window */}
+                        <div className="p-2.5 rounded-xl bg-base border border-default text-[11px] space-y-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-secondary">Bidding Window:</span>
+                            <span className="font-semibold text-primary">
+                              {ipo.date !== "TBA" ? ipo.date : "TBA"} → {ipo.closeDate !== "TBA" ? ipo.closeDate : "TBA"}
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-secondary">Allotment Date:</span>
+                            <span className="font-bold text-primary">
+                              {ipo.allotmentDate && ipo.allotmentDate !== "TBA" ? ipo.allotmentDate : "TBA"}
+                            </span>
+                          </div>
+                          {rotationNote && (
+                            <p
+                              className={`text-[10px] font-semibold pt-1 border-t border-default ${
+                                rotationNote.freeInTime
+                                  ? "text-emerald-600 dark:text-emerald-400"
+                                  : "text-amber-600 dark:text-amber-400"
+                              }`}
+                            >
+                              <i className={`las ${rotationNote.freeInTime ? "la-sync" : "la-exclamation-triangle"} mr-1`}></i>
+                              {rotationNote.text}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Card Actions */}
+                      <div className="pt-3 mt-3 border-t border-default flex items-center gap-2">
+                        {isAllotmentOut && (
+                          <Button
+                            variant="outline"
+                            onClick={() => openAllotmentPage(ipo.name)}
+                            className="flex-1 py-1.5 text-xs rounded-xl flex items-center justify-center gap-1 bg-surface border-default text-primary hover:border-blue-500 min-h-[38px]"
+                          >
+                            <i className="las la-poll-h text-sm"></i>
+                            <span>Check Allotment</span>
+                          </Button>
+                        )}
+
+                        {(isLive || isClosing) ? (
+                          <Button
+                            onClick={() => handleOpenAddModal(ipo)}
+                            className="flex-1 py-1.5 text-xs bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl flex items-center justify-center gap-1 min-h-[38px]"
+                          >
+                            <i className="las la-plus text-sm"></i>
+                            <span>Log Bid</span>
+                          </Button>
+                        ) : isUpcoming ? (
+                          <div
+                            className="flex-1 py-1.5 px-3 text-xs rounded-xl border border-default bg-elevated text-secondary font-semibold flex items-center justify-center gap-1.5 min-h-[38px] cursor-not-allowed opacity-85"
+                          >
+                            <i className="las la-clock text-sm"></i>
+                            <span>Not Opened</span>
+                          </div>
+                        ) : (
+                          <Link
+                            href={`/dashboard/ipos/${encodeURIComponent(ipo.symbol || ipo.name)}`}
+                            className="flex-1 py-1.5 text-xs rounded-xl border border-default bg-elevated text-primary hover:bg-surface font-semibold flex items-center justify-center gap-1 min-h-[38px]"
+                          >
+                            <i className="las la-external-link-alt text-sm"></i>
+                            <span>View Details</span>
+                          </Link>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </>
+          )}
+        </div>
+      )}
+
       {/* === TAB 2 & 3: MARKET OVERVIEW (LIVE / UPCOMING & LISTED) === */}
       {(activeTab === "UPCOMING" || activeTab === "LISTED") && (
         <div className="space-y-4">
@@ -1128,9 +1616,11 @@ export default function IpoDashboard() {
             {marketIpos.map((ipo, idx) => {
               const isLive = ipo.status === "Live";
               const isClosing = ipo.status === "Closing Today";
+              const isUpcoming = ipo.status === "Upcoming";
               const isAllotmentOut = ipo.status === "Allotment Out";
-              const hasGmp =
-                ipo.gmp && !ipo.gmp.startsWith("?0") && !ipo.gmp.includes("--");
+              const gmpParsed = parseGmpInfo(ipo.gmp);
+              const hasGmp = gmpParsed.rupees > 0 || gmpParsed.percent > 0;
+              const hasNegGmp = gmpParsed.rupees < 0 || gmpParsed.percent < 0;
 
               return (
                 <div
@@ -1147,7 +1637,8 @@ export default function IpoDashboard() {
                         <div className="min-w-0 flex-1">
                           <Link
                             href={`/dashboard/ipos/${encodeURIComponent(ipo.symbol || ipo.name)}`}
-                            className="font-bold text-sm sm:text-base leading-tight text-primary group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors line-clamp-1 block"
+                            style={{ color: "var(--text-primary)" }}
+                            className="font-bold text-sm sm:text-base leading-tight group-hover:!text-blue-600 dark:group-hover:!text-blue-400 transition-colors line-clamp-2 block"
                           >
                             {ipo.name}
                           </Link>
@@ -1202,7 +1693,9 @@ export default function IpoDashboard() {
                         <span
                           className={`font-bold font-mono truncate block ${hasGmp
                               ? "text-emerald-600 dark:text-emerald-400"
-                              : "text-secondary"
+                              : hasNegGmp
+                                ? "text-rose-600 dark:text-rose-400"
+                                : "text-secondary"
                             }`}
                         >
                           {ipo.gmp || ipo.listingGain || "--"}
@@ -1211,54 +1704,107 @@ export default function IpoDashboard() {
 
                       <div>
                         <span className="text-[10px] text-secondary uppercase font-bold block">
-                          {activeTab === "LISTED" ? "Current LTP" : "Total Subs"}
+                          {activeTab === "LISTED" ? "Current LTP" : "Subscription"}
                         </span>
                         <span className="font-semibold text-primary truncate block">
-                          {ipo.subscription || ipo.subs || ipo.currentLtp || "--"}
+                          {activeTab === "LISTED"
+                            ? ipo.currentLtp || "--"
+                            : isUpcoming
+                              ? "Not Opened"
+                              : ipo.status === "Allotment Awaited" || ipo.status === "Closed"
+                                ? `Closed (${ipo.subs || "0x"})`
+                                : ipo.subscription || ipo.subs || "0.00x"}
                         </span>
                       </div>
                     </div>
 
                     {/* Secondary Details */}
-                    {activeTab === "UPCOMING" && ipo.minAmount && (
+                    {activeTab === "UPCOMING" ? (
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-secondary mb-3 px-1">
+                        <span>
+                          Min:{" "}
+                          <strong className="text-primary font-mono">
+                            {ipo.minAmount ? `₹${ipo.minAmount.toLocaleString()}` : "TBA"}
+                          </strong>
+                          {ipo.minLot ? ` (${ipo.minLot})` : ""}
+                          {ipo.issueSize ? (
+                            <>
+                              {" "}&bull; Size:{" "}
+                              <strong className="text-primary font-mono">{ipo.issueSize}</strong>
+                            </>
+                          ) : null}
+                        </span>
+                        {(() => {
+                          const ch = getAllotmentChance(ipo);
+                          return (
+                            <span
+                              className={`font-bold ${
+                                ch.tone === "emerald"
+                                  ? "text-emerald-600 dark:text-emerald-400"
+                                  : ch.tone === "amber"
+                                    ? "text-amber-600 dark:text-amber-400"
+                                    : ch.tone === "rose"
+                                      ? "text-rose-600 dark:text-rose-400"
+                                      : "text-secondary"
+                              }`}
+                            >
+                              Chance: {ch.pct !== null ? `${ch.pct >= 10 ? ch.pct.toFixed(0) : ch.pct.toFixed(1)}%` : ch.label}
+                            </span>
+                          );
+                        })()}
+                      </div>
+                    ) : ipo.issueSize ? (
                       <div className="flex items-center justify-between text-[11px] text-secondary mb-3 px-1">
                         <span>
-                          Min Invest:{" "}
-                          <strong className="text-primary font-mono">
-                            ₹{ipo.minAmount.toLocaleString()}
-                          </strong>
+                          Issue Size:{" "}
+                          <strong className="text-primary font-mono">{ipo.issueSize}</strong>
                         </span>
-                        <span>
-                          Lot:{" "}
-                          <strong className="text-primary">
-                            {ipo.minLot || 1} shares
-                          </strong>
-                        </span>
+                        {ipo.minLot ? (
+                          <span>
+                            Lot: <strong className="text-primary">{ipo.minLot} shares</strong>
+                          </span>
+                        ) : null}
                       </div>
-                    )}
+                    ) : null}
                   </div>
 
                   {/* Card Action Controls */}
                   <div className="pt-3 border-t border-default flex items-center gap-2">
-                    <Button
-                      variant="outline"
-                      onClick={() => {
-                        setActiveAllotmentTarget({ ipoName: ipo.name });
-                        setIsMultiAllotmentOpen(true);
-                      }}
-                      className="flex-1 py-1.5 text-xs rounded-xl flex items-center justify-center gap-1 bg-surface border-default text-primary hover:border-blue-500 min-h-[38px]"
-                    >
-                      <i className="las la-poll-h text-sm"></i>
-                      <span>Check Allotment</span>
-                    </Button>
+                    {isAllotmentOut && (
+                      <Button
+                        variant="outline"
+                        onClick={() => openAllotmentPage(ipo.name)}
+                        className="flex-1 py-1.5 text-xs rounded-xl flex items-center justify-center gap-1 bg-surface border-default text-primary hover:border-blue-500 min-h-[38px]"
+                      >
+                        <i className="las la-poll-h text-sm"></i>
+                        <span>Check Allotment</span>
+                      </Button>
+                    )}
 
-                    <Button
-                      onClick={() => handleOpenAddModal(ipo)}
-                      className="flex-1 py-1.5 text-xs bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl flex items-center justify-center gap-1 min-h-[38px]"
-                    >
-                      <i className="las la-plus text-sm"></i>
-                      <span>Log Bid</span>
-                    </Button>
+                    {(isLive || isClosing) ? (
+                      <Button
+                        onClick={() => handleOpenAddModal(ipo)}
+                        className="flex-1 py-1.5 text-xs bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl flex items-center justify-center gap-1 min-h-[38px]"
+                      >
+                        <i className="las la-plus text-sm"></i>
+                        <span>Log Bid</span>
+                      </Button>
+                    ) : isUpcoming ? (
+                      <div
+                        className="flex-1 py-1.5 px-3 text-xs rounded-xl border border-default bg-elevated text-secondary font-semibold flex items-center justify-center gap-1.5 min-h-[38px] cursor-not-allowed opacity-85"
+                      >
+                        <i className="las la-clock text-sm"></i>
+                        <span>Not Opened</span>
+                      </div>
+                    ) : (
+                      <Link
+                        href={`/dashboard/ipos/${encodeURIComponent(ipo.symbol || ipo.name)}`}
+                        className="flex-1 py-1.5 text-xs rounded-xl border border-default bg-elevated text-primary hover:bg-surface font-semibold flex items-center justify-center gap-1 min-h-[38px]"
+                      >
+                        <i className="las la-info-circle text-sm"></i>
+                        <span>View Details</span>
+                      </Link>
+                    )}
                   </div>
                 </div>
               );
@@ -1915,10 +2461,7 @@ export default function IpoDashboard() {
       {/* 8. MOBILE QUICK FLOATING ACTION BAR (PWA / Mobile Native Feel) */}
       <div className="sm:hidden fixed bottom-3 left-3 right-3 z-40 flex items-center gap-2 p-1.5 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md border border-default rounded-2xl shadow-xl">
         <button
-          onClick={() => {
-            setActiveAllotmentTarget(null);
-            setIsMultiAllotmentOpen(true);
-          }}
+          onClick={() => openAllotmentPage()}
           className="flex-1 py-2.5 px-3 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 shadow-md shadow-blue-600/20"
         >
           <i className="las la-poll-h text-base"></i>

@@ -8,6 +8,15 @@ import { Button } from "@/components/ui/Button";
 import LoadingSpinner from "@/components/ui/LoadingSpinner";
 import toast from "react-hot-toast";
 import MultiPanAllotmentModal from "@/components/dashboard/MultiPanAllotmentModal";
+import {
+  ResponsiveContainer,
+  AreaChart,
+  Area,
+  XAxis,
+  YAxis,
+  Tooltip,
+  CartesianGrid,
+} from "recharts";
 
 interface QuotaItem {
   category: string;
@@ -67,18 +76,16 @@ export default function IpoDetailPage() {
 
       setIpoData(specificIpo);
 
-      if (specificIpo.detailUrl) {
-        try {
-          const detailRes = await fetch(
-            `/api/ipos/details?url=${encodeURIComponent(specificIpo.detailUrl)}`
-          );
-          if (detailRes.ok) {
-            const dData = await detailRes.json();
-            setDeepData(dData);
-          }
-        } catch (e) {
-          console.error("Failed to load deep data", e);
+      try {
+        const detailRes = await fetch(
+          `/api/ipos/details?url=${encodeURIComponent(specificIpo.detailUrl || "")}&name=${encodeURIComponent(specificIpo.name || "")}`
+        );
+        if (detailRes.ok) {
+          const dData = await detailRes.json();
+          setDeepData(dData);
         }
+      } catch (e) {
+        console.error("Failed to load deep data", e);
       }
     } catch (error) {
       console.error(error);
@@ -210,6 +217,42 @@ export default function IpoDetailPage() {
   const computedShares = selectedLots * minLt;
   const computedAmount = selectedLots * minAmt;
 
+  const latestGmpItem =
+    deepData?.gmpHistory && deepData.gmpHistory.length > 0
+      ? deepData.gmpHistory[deepData.gmpHistory.length - 1]
+      : null;
+
+  const displayGmp = latestGmpItem
+    ? `₹${latestGmpItem.gmp} (${latestGmpItem.gmpPct >= 0 ? "+" : ""}${latestGmpItem.gmpPct}%)`
+    : ipoData.gmp || "₹0 (0%)";
+
+  const hasPositiveGmp =
+    (latestGmpItem && latestGmpItem.gmp > 0) ||
+    Boolean(
+      ipoData.gmp &&
+        !ipoData.gmp.startsWith("₹0") &&
+        !ipoData.gmp.includes("--")
+    );
+
+  const retailSubStr =
+    deepData?.subsRetail && deepData.subsRetail !== "--"
+      ? deepData.subsRetail
+      : ipoData.subsRetail && ipoData.subsRetail !== "--"
+        ? ipoData.subsRetail
+        : deepData?.subsTotal && deepData.subsTotal !== "--"
+          ? deepData.subsTotal
+          : ipoData.subs || ipoData.subscription || "";
+
+  const retailSubNum = Number(String(retailSubStr).replace(/[^0-9.]/g, "")) || 0;
+  const retailChancePct =
+    ipoData.status === "Upcoming"
+      ? null
+      : retailSubNum <= 0
+        ? null
+        : retailSubNum <= 1
+          ? 100
+          : Math.min(99, Math.max(0.5, (1 / retailSubNum) * 100));
+
   return (
     <div className="w-full max-w-7xl mx-auto min-w-0 space-y-5 sm:space-y-8 pb-24 animate-fade-in text-primary">
       {/* 1. Header Navigation Bar */}
@@ -223,7 +266,10 @@ export default function IpoDetailPage() {
             <i className="las la-arrow-left text-lg"></i>
           </button>
           <div className="min-w-0 flex-1">
-            <h1 className="text-base sm:text-2xl font-extrabold text-primary tracking-tight leading-tight truncate">
+            <h1
+              style={{ color: "var(--text-primary)" }}
+              className="text-base sm:text-2xl font-extrabold tracking-tight leading-tight truncate"
+            >
               {ipoData.name}
             </h1>
             <p className="text-[10px] sm:text-[11px] text-muted font-mono tracking-wider uppercase mt-0.5 truncate">
@@ -260,73 +306,88 @@ export default function IpoDetailPage() {
             {ipoData.status || "Upcoming"}
           </span>
 
-          <Button
-            onClick={() => setIsCheckerOpen(true)}
-            className="text-xs py-1.5 px-3 bg-purple-600 hover:bg-purple-700 text-white font-bold rounded-xl flex items-center gap-1.5 shadow-xs"
-          >
-            <i className="las la-poll-h text-sm"></i>
-            <span className="hidden xs:inline">Check Allotment</span>
-          </Button>
+          {ipoData.status === "Allotment Out" && (
+            <Button
+              onClick={() => router.push(`/dashboard/ipos/allotment?ipo=${encodeURIComponent(ipoData.name)}`)}
+              className="text-xs py-1.5 px-3 bg-purple-600 hover:bg-purple-700 text-white font-bold rounded-xl flex items-center gap-1.5 shadow-xs"
+            >
+              <i className="las la-poll-h text-sm"></i>
+              <span className="hidden sm:inline">Check Allotment</span>
+            </Button>
+          )}
         </div>
       </div>
 
       {/* 2. Hero Header Card */}
-      <div className="relative rounded-3xl overflow-hidden border border-default shadow-sm group bg-surface">
-        <div className="absolute inset-0 bg-gradient-to-br from-purple-500/5 via-surface to-blue-500/5 pointer-events-none"></div>
-
-        <div className="relative z-10 p-5 sm:p-8 flex flex-col md:flex-row items-center gap-6 sm:gap-8">
-          <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl bg-elevated border border-default p-2.5 shadow-sm flex items-center justify-center font-extrabold text-2xl sm:text-3xl text-purple-600 dark:text-purple-400 shrink-0">
+      <div className="relative rounded-3xl overflow-hidden border border-default shadow-sm bg-surface">
+        <div className="p-5 sm:p-7 flex flex-col lg:flex-row lg:items-center gap-6">
+          <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-elevated border border-default flex items-center justify-center font-extrabold text-2xl sm:text-3xl text-purple-600 dark:text-purple-400 shrink-0">
             {ipoData.name.charAt(0).toUpperCase()}
           </div>
 
-          <div className="flex-1 w-full flex flex-col md:flex-row justify-between gap-6">
-            <div className="space-y-3">
+          <div className="flex-1 w-full flex flex-col md:flex-row justify-between gap-5">
+            <div className="space-y-3 min-w-0">
               <div>
-                <p className="text-[10px] text-muted uppercase tracking-widest font-bold mb-1">
+                <p className="text-[10px] text-secondary uppercase tracking-widest font-bold mb-1">
                   Issue Bidding Window
                 </p>
-                <p className="text-sm sm:text-base font-semibold text-primary bg-elevated px-3 py-1.5 rounded-xl inline-block border border-default">
+                <p
+                  style={{ color: "var(--text-primary)" }}
+                  className="text-sm sm:text-base font-semibold bg-elevated px-3 py-1.5 rounded-xl inline-block border border-default"
+                >
                   <i className="las la-calendar-day text-purple-500 mr-2"></i>
-                  {ipoData.date} <span className="text-muted mx-1.5">&rarr;</span>{" "}
+                  {ipoData.date} <span className="text-secondary mx-1.5">&rarr;</span>{" "}
                   {ipoData.closeDate}
                 </p>
               </div>
 
               <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2.5 sm:gap-3">
-                <div className="bg-elevated px-3 py-2 rounded-xl border border-default min-w-0">
-                  <p className="text-[10px] text-muted uppercase tracking-wider mb-0.5 truncate">
+                <div className="bg-elevated px-3.5 py-2.5 rounded-xl border border-default min-w-0">
+                  <p className="text-[10px] text-secondary uppercase tracking-wider mb-0.5 truncate">
                     Price Band
                   </p>
-                  <p className="text-sm sm:text-base font-bold font-mono text-primary truncate">
+                  <p
+                    style={{ color: "var(--text-primary)" }}
+                    className="text-sm sm:text-base font-bold font-mono truncate"
+                  >
                     {ipoData.priceRange || ipoData.issuePrice || "TBA"}
                   </p>
                 </div>
-                <div className="bg-elevated px-3 py-2 rounded-xl border border-default min-w-0">
-                  <p className="text-[10px] text-muted uppercase tracking-wider mb-0.5 truncate">
+                <div className="bg-elevated px-3.5 py-2.5 rounded-xl border border-default min-w-0">
+                  <p className="text-[10px] text-secondary uppercase tracking-wider mb-0.5 truncate">
                     Lot Size
                   </p>
-                  <p className="text-sm sm:text-base font-bold font-mono text-primary truncate">
+                  <p
+                    style={{ color: "var(--text-primary)" }}
+                    className="text-sm sm:text-base font-bold font-mono truncate"
+                  >
                     {minLt} Shares
                   </p>
                 </div>
-                <div className="bg-elevated px-3 py-2 rounded-xl border border-default min-w-0">
-                  <p className="text-[10px] text-muted uppercase tracking-wider mb-0.5 truncate">
+                <div className="bg-elevated px-3.5 py-2.5 rounded-xl border border-default min-w-0">
+                  <p className="text-[10px] text-secondary uppercase tracking-wider mb-0.5 truncate">
                     Min. Retail Bid
                   </p>
-                  <p className="text-sm sm:text-base font-bold font-mono text-primary truncate">
+                  <p
+                    style={{ color: "var(--text-primary)" }}
+                    className="text-sm sm:text-base font-bold font-mono truncate"
+                  >
                     ₹{minAmt.toLocaleString()}
                   </p>
                 </div>
-                <div className="bg-elevated px-3 py-2 rounded-xl border border-default min-w-0">
-                  <p className="text-[10px] text-muted uppercase tracking-wider mb-0.5 truncate">
+                <div className="bg-elevated px-3.5 py-2.5 rounded-xl border border-default min-w-0">
+                  <p className="text-[10px] text-secondary uppercase tracking-wider mb-0.5 truncate">
                     Total Issue Size
                   </p>
-                  <p className="text-sm sm:text-base font-bold font-mono text-primary truncate">
+                  <p
+                    style={{ color: "var(--text-primary)" }}
+                    className="text-sm sm:text-base font-bold font-mono truncate"
+                  >
                     {ipoData.issueSize || deepData?.issueSize || "TBA"}
                   </p>
                 </div>
                 {deepData?.employeeDiscount && (
-                  <div className="col-span-2 sm:col-span-1 bg-purple-500/10 border border-purple-500/20 px-3 py-2 rounded-xl min-w-0">
+                  <div className="col-span-2 sm:col-span-1 bg-purple-500/10 border border-purple-500/20 px-3.5 py-2.5 rounded-xl min-w-0">
                     <p className="text-[10px] text-purple-600 dark:text-purple-400 uppercase tracking-wider font-bold mb-0.5">
                       Employee Discount
                     </p>
@@ -338,30 +399,255 @@ export default function IpoDetailPage() {
               </div>
             </div>
 
-            {/* Premium / LTP Box */}
-            <div className="bg-elevated p-4 sm:p-5 rounded-2xl border border-default shadow-xs flex flex-col justify-center items-center w-full md:w-auto md:min-w-[200px]">
-              <p className="text-[10px] text-muted uppercase tracking-widest font-bold mb-1">
+            {/* Premium / LTP Box + Quick Bid */}
+            <div className="bg-elevated p-4 sm:p-5 rounded-2xl border border-default shadow-xs flex flex-col justify-center items-center w-full md:w-auto md:min-w-[230px] shrink-0 gap-2">
+              <p className="text-[10px] text-secondary uppercase tracking-widest font-bold">
                 {ipoData.status === "Listed" ? "Current LTP" : "Expected Premium (GMP)"}
               </p>
               <div
-                className={`text-2xl sm:text-3xl font-extrabold font-mono tracking-tight ${
-                  ipoData.status === "Listed"
-                    ? "text-emerald-600 dark:text-emerald-400"
-                    : ipoData.gmp &&
-                      !ipoData.gmp.startsWith("₹0") &&
-                      !ipoData.gmp.includes("--")
+                className={`text-xl sm:text-2xl font-extrabold font-mono tracking-tight text-center ${
+                  ipoData.status === "Listed" || hasPositiveGmp
                     ? "text-emerald-600 dark:text-emerald-400"
                     : "text-secondary"
                 }`}
               >
-                {ipoData.status === "Listed"
-                  ? ipoData.currentLtp || "--"
-                  : ipoData.gmp || "No GMP yet"}
+                {ipoData.status === "Listed" ? ipoData.currentLtp || "--" : displayGmp}
               </div>
-              <p className="text-[10px] text-secondary font-medium mt-1">
-                {ipoData.status === "Listed" ? "Exchange Traded" : "Grey Market Estimate"}
+              <p className="text-[10px] text-secondary font-medium text-center">
+                {latestGmpItem
+                  ? `Est. Listing: ${latestGmpItem.estListing} (${latestGmpItem.estGain}/lot)`
+                  : ipoData.status === "Listed"
+                    ? "Exchange Traded"
+                    : "Grey Market Estimate"}
+              </p>
+
+              {(isLive || ipoData.status === "Closing Today") && (
+                <Button
+                  onClick={() =>
+                    router.push(
+                      `/dashboard/ipos?log=true&symbol=${encodeURIComponent(
+                        ipoData.symbol || ipoData.name
+                      )}&lots=${selectedLots}&amount=${computedAmount}`
+                    )
+                  }
+                  className="w-full mt-1 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-xs flex items-center justify-center gap-1.5"
+                >
+                  <i className="las la-plus-circle text-sm"></i>
+                  <span>Log Bid Now</span>
+                </Button>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* 3. PRIMARY ANALYTICS: GMP TREND CHART & LIVE RUNNING SUBSCRIPTIONS */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        {/* GMP Trend Chart (Left 7 cols) */}
+        <div className="lg:col-span-7 rounded-3xl border border-default bg-surface p-5 sm:p-6 shadow-xs space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-default">
+            <div>
+              <h2
+                style={{ color: "var(--text-primary)" }}
+                className="font-bold flex items-center gap-2 text-sm sm:text-base"
+              >
+                <i className="las la-chart-area text-emerald-600 dark:text-emerald-400 text-xl"></i>
+                <span>Grey Market Premium (GMP) Trend</span>
+              </h2>
+              <p className="text-[11px] text-secondary">
+                Daily GMP movement &amp; estimated listing gain
               </p>
             </div>
+            <span className="text-xs font-mono font-bold px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+              {displayGmp}
+            </span>
+          </div>
+
+          {deepData?.gmpHistory && deepData.gmpHistory.length > 0 ? (
+            <>
+              <div className="h-56 sm:h-64 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart data={deepData.gmpHistory} margin={{ top: 10, right: 12, left: -12, bottom: 0 }}>
+                    <defs>
+                      <linearGradient id="gmpFillHero" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="#10b981" stopOpacity={0.35} />
+                        <stop offset="95%" stopColor="#10b981" stopOpacity={0.02} />
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--border-default)" vertical={false} />
+                    <XAxis
+                      dataKey="date"
+                      tick={{ fontSize: 11, fill: "var(--text-secondary)" }}
+                      axisLine={false}
+                      tickLine={false}
+                    />
+                    <YAxis
+                      tick={{ fontSize: 11, fill: "var(--text-secondary)" }}
+                      axisLine={false}
+                      tickLine={false}
+                      tickFormatter={(v) => `₹${v}`}
+                    />
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: "var(--bg-surface)",
+                        borderColor: "var(--border-default)",
+                        borderRadius: "12px",
+                        fontSize: "12px",
+                        color: "var(--text-primary)",
+                      }}
+                      formatter={(value: any, _name: any, props: any) => [
+                        `₹${value} (${props?.payload?.gmpPct ?? 0}%) • Est: ${props?.payload?.estListing || "--"}`,
+                        "GMP",
+                      ]}
+                    />
+                    <Area
+                      type="monotone"
+                      dataKey="gmp"
+                      stroke="#10b981"
+                      strokeWidth={2.5}
+                      fill="url(#gmpFillHero)"
+                      activeDot={{ r: 5 }}
+                    />
+                  </AreaChart>
+                </ResponsiveContainer>
+              </div>
+
+              {latestGmpItem && (
+                <div className="grid grid-cols-3 gap-2 p-3 rounded-2xl bg-elevated border border-default text-xs text-center">
+                  <div>
+                    <span className="text-[10px] text-secondary uppercase font-bold block">Latest GMP</span>
+                    <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                      ₹{latestGmpItem.gmp} ({latestGmpItem.gmpPct}%)
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] text-secondary uppercase font-bold block">Est. Listing</span>
+                    <span style={{ color: "var(--text-primary)" }} className="font-mono font-bold">
+                      {latestGmpItem.estListing}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] text-secondary uppercase font-bold block">Est. Lot Gain</span>
+                    <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                      {latestGmpItem.estGain}
+                    </span>
+                  </div>
+                </div>
+              )}
+            </>
+          ) : (
+            <div className="p-8 rounded-2xl bg-elevated border border-dashed border-default text-center text-xs text-secondary flex flex-col items-center justify-center min-h-[200px]">
+              <i className="las la-chart-line text-3xl text-secondary mb-2"></i>
+              <p>Daily GMP history chart is not published yet for this IPO.</p>
+              <p style={{ color: "var(--text-primary)" }} className="font-mono font-bold mt-1">
+                Current GMP: {displayGmp}
+              </p>
+            </div>
+          )}
+        </div>
+
+        {/* Live Running Subscriptions (Right 5 cols) */}
+        <div className="lg:col-span-5 rounded-3xl border border-default bg-surface overflow-hidden shadow-xs flex flex-col justify-between">
+          <div>
+            <div className="p-4 sm:p-5 border-b border-default bg-elevated flex flex-wrap justify-between items-center gap-2">
+              <h2
+                style={{ color: "var(--text-primary)" }}
+                className="font-bold flex items-center gap-2 text-sm sm:text-base"
+              >
+                <i className="las la-fire text-orange-500 text-lg"></i> Live Running Subscriptions
+              </h2>
+              <span
+                className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${
+                  ipoData.status === "Upcoming"
+                    ? "bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20"
+                    : ipoData.status === "Live" || ipoData.status === "Closing Today"
+                      ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
+                      : "bg-surface text-secondary border-default"
+                }`}
+              >
+                {ipoData.status === "Upcoming"
+                  ? "Not Opened Yet"
+                  : ipoData.status === "Live" || ipoData.status === "Closing Today"
+                    ? "Live Bidding Open"
+                    : "Bidding Closed"}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 divide-x divide-y divide-default">
+              <div className="p-4 sm:p-5 flex flex-col justify-center items-center text-center">
+                <p className="text-[10px] uppercase text-secondary mb-1 font-bold">QIB Quota</p>
+                <p style={{ color: "var(--text-primary)" }} className="text-xl font-bold font-mono">
+                  {ipoData.status === "Upcoming"
+                    ? "Not Opened"
+                    : deepData?.subsQib && deepData.subsQib !== "--"
+                      ? deepData.subsQib
+                      : ipoData.subsQib && ipoData.subsQib !== "--"
+                        ? ipoData.subsQib
+                        : "--"}
+                </p>
+              </div>
+              <div className="p-4 sm:p-5 flex flex-col justify-center items-center text-center">
+                <p className="text-[10px] uppercase text-secondary mb-1 font-bold">NII / HNI Quota</p>
+                <p style={{ color: "var(--text-primary)" }} className="text-xl font-bold font-mono">
+                  {ipoData.status === "Upcoming"
+                    ? "Not Opened"
+                    : deepData?.subsNii && deepData.subsNii !== "--"
+                      ? deepData.subsNii
+                      : ipoData.subsNii && ipoData.subsNii !== "--"
+                        ? ipoData.subsNii
+                        : "--"}
+                </p>
+              </div>
+              <div className="p-4 sm:p-5 flex flex-col justify-center items-center text-center">
+                <p className="text-[10px] uppercase text-purple-600 dark:text-purple-400 mb-1 font-bold">
+                  Retail Quota
+                </p>
+                <p style={{ color: "var(--text-primary)" }} className="text-xl font-bold font-mono">
+                  {ipoData.status === "Upcoming"
+                    ? "Not Opened"
+                    : deepData?.subsRetail && deepData.subsRetail !== "--"
+                      ? deepData.subsRetail
+                      : ipoData.subsRetail && ipoData.subsRetail !== "--"
+                        ? ipoData.subsRetail
+                        : "--"}
+                </p>
+              </div>
+              <div className="p-4 sm:p-5 flex flex-col justify-center items-center text-center">
+                <p className="text-[10px] uppercase text-emerald-600 dark:text-emerald-400 mb-1 font-bold">
+                  Total Subscription
+                </p>
+                <p className="text-xl font-extrabold font-mono text-emerald-600 dark:text-emerald-400">
+                  {ipoData.status === "Upcoming"
+                    ? "Not Opened"
+                    : deepData?.subsTotal && deepData.subsTotal !== "--"
+                      ? deepData.subsTotal
+                      : ipoData.subs || ipoData.subscription || "--"}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="p-4 bg-elevated border-t border-default flex items-center justify-between gap-2 text-xs">
+            <span className="text-secondary font-semibold">Est. Retail Allotment Chance:</span>
+            <span
+              className={`font-mono font-extrabold ${
+                retailChancePct === null
+                  ? "text-secondary"
+                  : retailChancePct >= 25
+                    ? "text-emerald-600 dark:text-emerald-400"
+                    : retailChancePct >= 8
+                      ? "text-amber-600 dark:text-amber-400"
+                      : "text-rose-600 dark:text-rose-400"
+              }`}
+            >
+              {ipoData.status === "Upcoming"
+                ? "Not Opened Yet"
+                : retailChancePct === null
+                  ? "Awaiting Data"
+                  : retailChancePct === 100
+                    ? "~100% (Easy)"
+                    : `${retailChancePct >= 10 ? retailChancePct.toFixed(0) : retailChancePct.toFixed(1)}% (1 in ${retailSubNum.toFixed(1)}x)`}
+            </span>
           </div>
         </div>
       </div>
@@ -533,11 +819,14 @@ export default function IpoDetailPage() {
       <div className="rounded-3xl border border-default bg-surface p-5 sm:p-6 shadow-xs space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-default">
           <div>
-            <h2 className="text-base sm:text-lg font-extrabold text-primary flex items-center gap-2">
+            <h2
+              style={{ color: "var(--text-primary)" }}
+              className="text-base sm:text-lg font-extrabold flex items-center gap-2"
+            >
               <i className="las la-calculator text-emerald-600 dark:text-emerald-400 text-xl"></i>
-              <span>Interactive Application & Quota Calculator</span>
+              <span>Interactive Application &amp; Quota Calculator</span>
             </h2>
-            <p className="text-xs text-muted mt-0.5">
+            <p className="text-xs text-secondary mt-0.5">
               Select your application category to calculate required UPI mandate amount, max lots, and eligibility
             </p>
           </div>
@@ -610,7 +899,8 @@ export default function IpoDetailPage() {
                     )
                   )
                 }
-                className="w-9 h-9 rounded-xl bg-surface border border-default hover:bg-elevated flex items-center justify-center font-bold text-base transition-colors"
+                style={{ color: "var(--text-primary)" }}
+                className="w-9 h-9 rounded-xl bg-surface border border-default hover:border-purple-500/50 hover:bg-elevated flex items-center justify-center font-bold text-lg transition-colors cursor-pointer"
               >
                 -
               </button>
@@ -632,7 +922,8 @@ export default function IpoDetailPage() {
                 }
                 value={selectedLots}
                 onChange={(e) => setSelectedLots(Number(e.target.value) || 1)}
-                className="w-20 text-center font-bold font-mono text-base py-1.5 bg-surface border border-default rounded-xl text-primary focus:outline-none"
+                style={{ color: "var(--text-primary)" }}
+                className="w-20 text-center font-bold font-mono text-base py-1.5 bg-surface border border-default rounded-xl focus:outline-none focus:border-purple-500"
               />
               <button
                 onClick={() =>
@@ -647,7 +938,8 @@ export default function IpoDetailPage() {
                     )
                   )
                 }
-                className="w-9 h-9 rounded-xl bg-surface border border-default hover:bg-elevated flex items-center justify-center font-bold text-base transition-colors"
+                style={{ color: "var(--text-primary)" }}
+                className="w-9 h-9 rounded-xl bg-surface border border-default hover:border-purple-500/50 hover:bg-elevated flex items-center justify-center font-bold text-lg transition-colors cursor-pointer"
               >
                 +
               </button>
@@ -686,74 +978,45 @@ export default function IpoDetailPage() {
           </div>
 
           <div className="flex flex-col gap-2">
-            <Button
-              onClick={() =>
-                router.push(
-                  `/dashboard/ipos?log=true&symbol=${encodeURIComponent(
-                    ipoData.symbol || ipoData.name
-                  )}&lots=${selectedLots}&amount=${computedAmount}`
-                )
-              }
-              className="w-full py-2.5 bg-purple-600 hover:bg-purple-700 text-white font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 shadow-xs"
-            >
-              <i className="las la-plus-circle text-base"></i>
-              <span>
-                Apply as {selectedQuota === "SHAREHOLDER" ? "Shareholder" : selectedQuota}
-              </span>
-            </Button>
-            <button
-              onClick={() => setIsCheckerOpen(true)}
-              className="w-full py-1.5 text-xs text-secondary hover:text-primary font-semibold flex items-center justify-center gap-1"
-            >
-              <i className="las la-users"></i> Check Multi-PAN Allotment
-            </button>
+            {(isLive || ipoData.status === "Closing Today") ? (
+              <Button
+                onClick={() =>
+                  router.push(
+                    `/dashboard/ipos?log=true&symbol=${encodeURIComponent(
+                      ipoData.symbol || ipoData.name
+                    )}&lots=${selectedLots}&amount=${computedAmount}`
+                  )
+                }
+                className="w-full py-2.5 bg-purple-600 hover:bg-purple-700 text-white font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 shadow-xs"
+              >
+                <i className="las la-plus-circle text-base"></i>
+                <span>
+                  Apply as {selectedQuota === "SHAREHOLDER" ? "Shareholder" : selectedQuota}
+                </span>
+              </Button>
+            ) : (
+              <div className="w-full py-2.5 rounded-xl border border-default bg-surface text-secondary font-bold text-xs flex items-center justify-center gap-1.5 cursor-not-allowed">
+                <i className="las la-clock text-base"></i>
+                <span>
+                  {ipoData.status === "Upcoming" ? `Not Opened (Opens ${ipoData.date})` : "Bidding Closed"}
+                </span>
+              </div>
+            )}
+            {ipoData.status === "Allotment Out" && (
+              <button
+                onClick={() => router.push(`/dashboard/ipos/allotment?ipo=${encodeURIComponent(ipoData.name)}`)}
+                className="w-full py-1.5 text-xs text-secondary hover:text-primary font-semibold flex items-center justify-center gap-1 cursor-pointer"
+              >
+                <i className="las la-users"></i> Check Multi-PAN Allotment
+              </button>
+            )}
           </div>
         </div>
       </div>
 
-      {/* 6. Live Subscription Telemetry & Timeline */}
+      {/* 6. Timeline & Financials */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="space-y-6 lg:col-span-2">
-          {/* Subscription Demand */}
-          <div className="rounded-3xl border border-default bg-surface overflow-hidden shadow-xs">
-            <div className="p-4 border-b border-default bg-elevated flex justify-between items-center">
-              <h3 className="font-bold text-primary flex items-center gap-2 text-sm">
-                <i className="las la-fire text-orange-500 text-lg"></i> Live Subscription Demand
-              </h3>
-              <span className="text-[11px] text-muted font-medium">Bidding telemetry</span>
-            </div>
-
-            <div className="grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-default">
-              <div className="p-4 flex flex-col justify-center items-center text-center">
-                <p className="text-[10px] uppercase text-muted mb-1 font-bold">QIB Quota</p>
-                <p className="text-xl font-bold font-mono text-primary">
-                  {ipoData.subsQib !== "--" ? ipoData.subsQib : deepData?.subsQib || "--"}
-                </p>
-              </div>
-              <div className="p-4 flex flex-col justify-center items-center text-center">
-                <p className="text-[10px] uppercase text-muted mb-1 font-bold">NII / HNI Quota</p>
-                <p className="text-xl font-bold font-mono text-primary">
-                  {ipoData.subsNii !== "--" ? ipoData.subsNii : deepData?.subsNii || "--"}
-                </p>
-              </div>
-              <div className="p-4 flex flex-col justify-center items-center text-center">
-                <p className="text-[10px] uppercase text-purple-600 dark:text-purple-400 mb-1 font-bold">
-                  Retail Quota
-                </p>
-                <p className="text-xl font-bold font-mono text-primary">
-                  {ipoData.subsRetail !== "--" ? ipoData.subsRetail : deepData?.subsRetail || "--"}
-                </p>
-              </div>
-              <div className="p-4 flex flex-col justify-center items-center text-center">
-                <p className="text-[10px] uppercase text-emerald-600 dark:text-emerald-400 mb-1 font-bold">
-                  Total Oversubscribed
-                </p>
-                <p className="text-xl font-extrabold font-mono text-emerald-600 dark:text-emerald-400">
-                  {ipoData.subs || ipoData.subscription || "--"}
-                </p>
-              </div>
-            </div>
-          </div>
 
           {/* Timeline Schedule */}
           <Card className="p-5 sm:p-6 bg-surface border-default shadow-xs rounded-3xl">
@@ -967,28 +1230,37 @@ export default function IpoDetailPage() {
               Actions
             </h4>
 
-            <Button
-              onClick={() => setIsCheckerOpen(true)}
-              className="w-full py-2.5 bg-purple-600 hover:bg-purple-700 text-white font-bold rounded-xl text-xs flex items-center justify-center gap-1.5"
-            >
-              <i className="las la-poll-h text-base"></i>
-              <span>Multi-PAN Allotment Checker</span>
-            </Button>
+            {ipoData.status === "Allotment Out" && (
+              <Button
+                onClick={() => router.push(`/dashboard/ipos/allotment?ipo=${encodeURIComponent(ipoData.name)}`)}
+                className="w-full py-2.5 bg-purple-600 hover:bg-purple-700 text-white font-bold rounded-xl text-xs flex items-center justify-center gap-1.5"
+              >
+                <i className="las la-poll-h text-base"></i>
+                <span>Multi-PAN Allotment Checker</span>
+              </Button>
+            )}
 
-            <Button
-              variant="outline"
-              onClick={() =>
-                router.push(
-                  `/dashboard/ipos?log=true&symbol=${encodeURIComponent(
-                    ipoData.symbol || ipoData.name
-                  )}&lots=${selectedLots}&amount=${computedAmount}`
-                )
-              }
-              className="w-full py-2.5 bg-elevated border-default text-primary hover:bg-surface rounded-xl text-xs font-bold flex items-center justify-center gap-1.5"
-            >
-              <i className="las la-plus text-base"></i>
-              <span>Log Application in Portfolio</span>
-            </Button>
+            {ipoData.status === "Upcoming" ? (
+              <div className="w-full py-2.5 rounded-xl border border-default bg-elevated text-secondary text-xs font-bold flex items-center justify-center gap-1.5 cursor-not-allowed">
+                <i className="las la-clock text-base"></i>
+                <span>Not Opened Yet (Opens {ipoData.date})</span>
+              </div>
+            ) : (
+              <Button
+                variant="outline"
+                onClick={() =>
+                  router.push(
+                    `/dashboard/ipos?log=true&symbol=${encodeURIComponent(
+                      ipoData.symbol || ipoData.name
+                    )}&lots=${selectedLots}&amount=${computedAmount}`
+                  )
+                }
+                className="w-full py-2.5 bg-elevated border-default text-primary hover:bg-surface rounded-xl text-xs font-bold flex items-center justify-center gap-1.5"
+              >
+                <i className="las la-plus text-base"></i>
+                <span>Log Application in Portfolio</span>
+              </Button>
+            )}
           </Card>
         </div>
       </div>

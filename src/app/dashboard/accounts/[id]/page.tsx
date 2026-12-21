@@ -638,8 +638,8 @@ export default function AccountDetailView() {
           }
           setDeletingAccount(true);
           try {
-            const { deleteAccountAction } = await import("@/app/actions/accountActions");
-            const res = await deleteAccountAction(account.id);
+            const { deleteAccountClient } = await import("@/lib/firebase/clientAccountActions");
+            const res = await deleteAccountClient(account.id);
             if (res.success) {
               toast.success("Account deleted");
               router.push("/dashboard/accounts");

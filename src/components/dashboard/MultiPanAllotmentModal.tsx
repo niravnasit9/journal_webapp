@@ -73,6 +73,7 @@ interface MultiPanAllotmentModalProps {
   initialPan?: string;
   onApplicationSaved?: () => void;
   onPanUpdated?: () => void;
+  variant?: "modal" | "page";
 }
 
 export default function MultiPanAllotmentModal({
@@ -82,6 +83,7 @@ export default function MultiPanAllotmentModal({
   initialPan,
   onApplicationSaved,
   onPanUpdated,
+  variant = "modal",
 }: MultiPanAllotmentModalProps) {
   const { user } = useAuth();
   const [mounted, setMounted] = useState(false);
@@ -749,45 +751,57 @@ export default function MultiPanAllotmentModal({
     if (onApplicationSaved) onApplicationSaved();
   };
 
-  if (!isOpen || !mounted || typeof document === "undefined") return null;
+  const isPage = variant === "page";
+  if (!isPage && (!isOpen || !mounted || typeof document === "undefined")) return null;
 
-  return createPortal(
-    <div className="fixed inset-0 z-[999] bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto animate-fade-in">
-      <div className="w-full max-w-5xl bg-surface border-t sm:border border-default shadow-2xl rounded-t-3xl sm:rounded-2xl flex flex-col max-h-[94vh] sm:max-h-[90vh] overflow-hidden text-primary transition-colors">
+  const content = (
+      <div
+        className={
+          isPage
+            ? "w-full min-w-0 bg-surface border border-default shadow-sm rounded-3xl flex flex-col overflow-hidden text-primary transition-colors"
+            : "w-full max-w-5xl bg-surface border-t sm:border border-default shadow-2xl rounded-t-3xl sm:rounded-2xl flex flex-col max-h-[94vh] sm:max-h-[90vh] overflow-hidden text-primary transition-colors"
+        }
+      >
         {/* Mobile Swipe Handle */}
-        <div className="w-12 h-1 bg-default rounded-full mx-auto sm:hidden mt-2 mb-1 shrink-0"></div>
+        {!isPage && (
+          <div className="w-12 h-1 bg-default rounded-full mx-auto sm:hidden mt-2 mb-1 shrink-0"></div>
+        )}
 
         {/* Header */}
-        <div className="px-4 py-3 sm:px-6 sm:py-4 border-b border-default flex flex-wrap items-center justify-between gap-2.5 bg-elevated shrink-0">
-          <div className="flex items-center gap-2.5 min-w-0 flex-1">
-            <div className="w-9 h-9 rounded-xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-600 dark:text-blue-400 text-lg shadow-xs shrink-0">
+        <div className="px-4 py-3.5 sm:px-6 sm:py-4 border-b border-default flex flex-wrap items-center justify-between gap-3 bg-elevated shrink-0">
+          <div className="flex items-center gap-3 min-w-0 flex-1">
+            <div className="w-10 h-10 rounded-xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-600 dark:text-blue-400 text-xl shadow-xs shrink-0">
               <i className="las la-poll-h"></i>
             </div>
             <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2">
-                <h2 className="text-sm sm:text-lg font-bold tracking-tight text-primary truncate">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h2
+                  style={{ color: "var(--text-primary)" }}
+                  className="text-base sm:text-lg font-extrabold tracking-tight truncate"
+                >
                   Multi-PAN Allotment Checker
                 </h2>
-                <span className="hidden xs:inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 shrink-0">
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 shrink-0">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
                   Live
                 </span>
               </div>
               <p className="text-[11px] sm:text-xs text-secondary truncate">
                 {profiles.length > 0
-                  ? `Checking ${profiles.length} saved account${profiles.length > 1 ? "s" : ""} synced with Firebase`
-                  : "Save your PANs in Firebase to check all accounts in 1 tap"}
+                  ? `Ready to check ${profiles.length} saved PAN account${profiles.length > 1 ? "s" : ""} across Link Intime, KFintech & Bigshare`
+                  : "Save your family PANs in Firebase to check all accounts in 1 tap"}
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
             {/* View Switcher Tabs */}
-            <div className="flex bg-elevated p-0.5 rounded-lg border border-default text-xs font-semibold">
+            <div className="flex bg-base p-1 rounded-xl border border-default text-xs font-bold">
               <button
                 type="button"
                 onClick={() => setActiveTab("CHECK")}
-                className={`px-2.5 py-1 rounded-md transition-all ${activeTab === "CHECK"
-                    ? "bg-surface text-blue-600 dark:text-blue-400 shadow-xs"
+                className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${activeTab === "CHECK"
+                    ? "bg-blue-600 text-white shadow-xs"
                     : "text-secondary hover:text-primary"
                   }`}
               >
@@ -796,30 +810,38 @@ export default function MultiPanAllotmentModal({
               <button
                 type="button"
                 onClick={() => setActiveTab("MANAGE_PANS")}
-                className={`px-2.5 py-1 rounded-md transition-all flex items-center gap-1 ${activeTab === "MANAGE_PANS"
-                    ? "bg-surface text-blue-600 dark:text-blue-400 shadow-xs"
+                className={`px-3 py-1.5 rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${activeTab === "MANAGE_PANS"
+                    ? "bg-blue-600 text-white shadow-xs"
                     : "text-secondary hover:text-primary"
                   }`}
               >
                 <span>Accounts</span>
-                <span className="text-[10px] bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 px-1 rounded-full font-bold">
+                <span
+                  className={`text-[10px] px-1.5 rounded-full font-bold ${
+                    activeTab === "MANAGE_PANS"
+                      ? "bg-white/20 text-white"
+                      : "bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20"
+                  }`}
+                >
                   {profiles.length}
                 </span>
               </button>
             </div>
 
-            <button
-              onClick={onClose}
-              className="w-8 h-8 rounded-lg text-secondary hover:text-primary hover:bg-elevated flex items-center justify-center transition-colors ml-1"
-              aria-label="Close"
-            >
-              <i className="las la-times text-lg"></i>
-            </button>
+            {!isPage && (
+              <button
+                onClick={onClose}
+                className="w-8 h-8 rounded-lg text-secondary hover:text-primary hover:bg-elevated flex items-center justify-center transition-colors ml-1"
+                aria-label="Close"
+              >
+                <i className="las la-times text-lg"></i>
+              </button>
+            )}
           </div>
         </div>
 
         {/* Content Body */}
-        <div className="p-4 sm:p-6 space-y-4 overflow-y-auto flex-1">
+        <div className={isPage ? "p-4 sm:p-6 space-y-5 flex-1" : "p-4 sm:p-6 space-y-4 overflow-y-auto flex-1"}>
           {/* TAB 1: ALLOTMENT CHECK VIEW (2-Column Split Cockpit) */}
           {activeTab === "CHECK" && (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
@@ -1607,14 +1629,25 @@ export default function MultiPanAllotmentModal({
             <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
             Direct live registrar query &bull; Synced with Firebase
           </span>
-          <button
-            onClick={onClose}
-            className="text-primary hover:text-blue-600 font-semibold transition-colors shrink-0 ml-2"
-          >
-            Done
-          </button>
+          {!isPage && (
+            <button
+              onClick={onClose}
+              className="text-primary hover:text-blue-600 font-semibold transition-colors shrink-0 ml-2"
+            >
+              Done
+            </button>
+          )}
         </div>
       </div>
+  );
+
+  if (isPage) {
+    return content;
+  }
+
+  return createPortal(
+    <div className="fixed inset-0 z-[999] bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto animate-fade-in">
+      {content}
     </div>,
     document.body
   );
