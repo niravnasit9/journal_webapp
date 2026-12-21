@@ -23,7 +23,7 @@ self.addEventListener("push", (event) => {
   const options = {
     body: payload.body || payload.message || "",
     icon: "/icon-192.png",
-    badge: "/icon-192.png",
+    badge: "/badge-96.png",
     tag: payload.tag || "profitpulse-alert",
     data: { url: payload.url || payload.href || "/dashboard/notifications" },
   };

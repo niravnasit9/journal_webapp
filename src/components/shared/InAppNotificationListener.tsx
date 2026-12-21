@@ -154,7 +154,7 @@ export default function InAppNotificationListener() {
           await reg.showNotification("ProfitPulse Alerts Enabled", {
             body: "You'll receive Trade Log & live IPO alerts even when the app is closed.",
             icon: "/icon-192.png",
-            badge: "/icon-192.png",
+            badge: "/badge-96.png",
             tag: "pp-enabled",
             data: { url: "/dashboard/notifications" },
           });

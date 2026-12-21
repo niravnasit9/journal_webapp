@@ -15,6 +15,7 @@ export function proxy(request: NextRequest) {
     pathname === '/sw.js' ||
     pathname === '/icon-192.png' ||
     pathname === '/icon-512.png' ||
+    pathname === '/badge-96.png' ||
     pathname === '/icon.svg'
   ) {
     return NextResponse.next();
@@ -64,6 +65,6 @@ export const config = {
      * - _next/image (image optimization files)
      * - favicon.ico (favicon file)
      */
-    '/((?!api|_next/static|_next/image|favicon.ico|manifest.webmanifest|sw.js|icon-192.png|icon-512.png|icon.svg).*)',
+    '/((?!api|_next/static|_next/image|favicon.ico|manifest.webmanifest|sw.js|icon-192.png|icon-512.png|badge-96.png|icon.svg).*)',
   ],
 };
