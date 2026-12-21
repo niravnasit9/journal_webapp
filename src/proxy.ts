@@ -7,8 +7,16 @@ export function proxy(request: NextRequest) {
   // Get the role cookie set during login
   const role = request.cookies.get('userRole')?.value;
   
-  // Landing page - completely open
-  if (pathname === '/' || pathname === '/pricing') {
+  // Landing page, pricing & PWA static files - completely open
+  if (
+    pathname === '/' ||
+    pathname === '/pricing' ||
+    pathname === '/manifest.webmanifest' ||
+    pathname === '/sw.js' ||
+    pathname === '/icon-192.png' ||
+    pathname === '/icon-512.png' ||
+    pathname === '/icon.svg'
+  ) {
     return NextResponse.next();
   }
 
@@ -56,6 +64,6 @@ export const config = {
      * - _next/image (image optimization files)
      * - favicon.ico (favicon file)
      */
-    '/((?!api|_next/static|_next/image|favicon.ico).*)',
+    '/((?!api|_next/static|_next/image|favicon.ico|manifest.webmanifest|sw.js|icon-192.png|icon-512.png|icon.svg).*)',
   ],
 };
