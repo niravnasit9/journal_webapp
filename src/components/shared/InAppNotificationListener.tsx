@@ -30,12 +30,81 @@ interface LivePopupItem {
   ctaLabel?: string;
 }
 
+function isMobileDevice(): boolean {
+  if (typeof window === "undefined") return false;
+  const ua = navigator.userAgent || "";
+  const mobileUa = /android|iphone|ipad|ipod|blackberry|iemobile|opera mini/i.test(ua);
+  const narrowScreen = window.matchMedia("(max-width: 767px)").matches;
+  return mobileUa || narrowScreen;
+}
+
+async function sendMobileSystemNotification(item: LivePopupItem) {
+  if (typeof window === "undefined") return;
+  if (!isMobileDevice()) return; // Mobile only! Never show OS notification on desktop.
+  if (!("Notification" in window) || Notification.permission !== "granted") return;
+
+  try {
+    if ("serviceWorker" in navigator) {
+      const reg = await navigator.serviceWorker.ready;
+      if (reg && typeof reg.showNotification === "function") {
+        await reg.showNotification(item.title, {
+          body: item.message,
+          icon: "/icon-192.png",
+          badge: "/icon-192.png",
+          tag: item.id,
+          data: { url: item.href || "/dashboard/notifications" },
+        });
+        return;
+      }
+    }
+    new Notification(item.title, {
+      body: item.message,
+      icon: "/icon-192.png",
+      tag: item.id,
+    });
+  } catch {
+    // ignore OS notification failure
+  }
+}
+
 export default function InAppNotificationListener() {
   const { user, tier } = useAuth();
   const [queue, setQueue] = useState<LivePopupItem[]>([]);
+  const [canAskMobilePerm, setCanAskMobilePerm] = useState(false);
   const mountedRef = useRef(true);
   const broadcastItemsRef = useRef<BroadcastDoc[]>([]);
   const localAlertIdsRef = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (isMobileDevice() && "Notification" in window && Notification.permission === "default") {
+      setCanAskMobilePerm(true);
+    }
+  }, []);
+
+  const handleEnableMobileAlerts = async () => {
+    if (typeof window === "undefined" || !("Notification" in window)) return;
+    try {
+      const perm = await Notification.requestPermission();
+      if (perm === "granted") {
+        setCanAskMobilePerm(false);
+        if ("serviceWorker" in navigator) {
+          const reg = await navigator.serviceWorker.ready;
+          await reg.showNotification("ProfitPulse Alerts Enabled", {
+            body: "You'll now receive Trade Log & live IPO alerts on this phone.",
+            icon: "/icon-192.png",
+            badge: "/icon-192.png",
+            tag: "pp-enabled",
+            data: { url: "/dashboard/notifications" },
+          });
+        }
+      } else {
+        setCanAskMobilePerm(false);
+      }
+    } catch {
+      setCanAskMobilePerm(false);
+    }
+  };
 
   useEffect(() => {
     mountedRef.current = true;
@@ -129,6 +198,9 @@ export default function InAppNotificationListener() {
         emitUnreadCount();
 
         if (newPopups.length > 0) {
+          newPopups.forEach((p) => {
+            sendMobileSystemNotification(p);
+          });
           setQueue((prev) => {
             const existing = new Set(prev.map((x) => x.id));
             return [...prev, ...newPopups.filter((x) => !existing.has(x.id))];
@@ -270,6 +342,9 @@ export default function InAppNotificationListener() {
       emitUnreadCount();
 
       if (pending.length > 0) {
+        pending.forEach((p) => {
+          sendMobileSystemNotification(p);
+        });
         setQueue((prev) => {
           const existing = new Set(prev.map((x) => x.id));
           return [...prev, ...pending.filter((x) => !existing.has(x.id))];
@@ -361,23 +436,37 @@ export default function InAppNotificationListener() {
           </button>
         </div>
 
-        <div className="flex items-center justify-end gap-2 pt-1 border-t border-subtle">
-          <button
-            type="button"
-            onClick={() => dismissCurrent(true)}
-            className="px-2.5 py-1 rounded-lg text-[11px] font-semibold text-secondary hover:text-primary cursor-pointer"
-          >
-            Mark read
-          </button>
-          {current.href && (
-            <Link
-              href={current.href}
+        <div className="flex items-center justify-between gap-2 pt-1 border-t border-subtle">
+          <div>
+            {canAskMobilePerm && (
+              <button
+                type="button"
+                onClick={handleEnableMobileAlerts}
+                className="px-2 py-1 rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25 text-[10px] font-bold cursor-pointer"
+              >
+                <i className="las la-bell mr-1" />
+                Enable Phone Alerts
+              </button>
+            )}
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
               onClick={() => dismissCurrent(true)}
-              className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold transition-colors"
+              className="px-2.5 py-1 rounded-lg text-[11px] font-semibold text-secondary hover:text-primary cursor-pointer"
             >
-              {current.ctaLabel || "Open"} →
-            </Link>
-          )}
+              Mark read
+            </button>
+            {current.href && (
+              <Link
+                href={current.href}
+                onClick={() => dismissCurrent(true)}
+                className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold transition-colors"
+              >
+                {current.ctaLabel || "Open"} →
+              </Link>
+            )}
+          </div>
         </div>
       </div>
     </div>
