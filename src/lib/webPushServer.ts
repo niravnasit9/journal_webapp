@@ -1,4 +1,8 @@
-import webpush from "web-push";
+import {
+  generateVAPIDKeys,
+  setVapidDetails,
+  sendNotification,
+} from "web-push";
 import { getAdminFirestore } from "@/lib/firebase/serverAuth";
 
 interface VapidKeys {
@@ -38,7 +42,7 @@ export async function getVapidKeys(): Promise<VapidKeys | null> {
     }
 
     // Auto-generate and persist VAPID keypair in Firestore so Web Push works out of the box
-    const generated = webpush.generateVAPIDKeys();
+    const generated = generateVAPIDKeys();
     await ref.set({
       publicKey: generated.publicKey,
       privateKey: generated.privateKey,
@@ -74,7 +78,7 @@ export async function sendWebPushBroadcast(params: {
 
   const subject =
     process.env.VAPID_SUBJECT || "mailto:support@profitpulse.app";
-  webpush.setVapidDetails(subject, keys.publicKey, keys.privateKey);
+  setVapidDetails(subject, keys.publicKey, keys.privateKey);
 
   const snap = await adminDb.collection("push_subscriptions").get();
   if (snap.empty) {
@@ -108,7 +112,7 @@ export async function sendWebPushBroadcast(params: {
     matching.map(async (docSnap) => {
       const d = docSnap.data();
       try {
-        await webpush.sendNotification(
+        await sendNotification(
           {
             endpoint: d.endpoint,
             keys: {
