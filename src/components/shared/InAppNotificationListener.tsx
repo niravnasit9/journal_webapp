@@ -28,6 +28,10 @@ interface LivePopupItem {
   severity: "info" | "success" | "warning" | "danger";
   href?: string;
   ctaLabel?: string;
+  subsTotal?: string;
+  subsQib?: string;
+  subsNii?: string;
+  subsRiis?: string;
 }
 
 function isMobileDevice(): boolean {
@@ -389,6 +393,10 @@ export default function InAppNotificationListener() {
                         severity: "warning",
                         href: alert.href,
                         ctaLabel: alert.ctaLabel,
+                        subsTotal: alert.subsTotal,
+                        subsQib: alert.subsQib,
+                        subsNii: alert.subsNii,
+                        subsRiis: alert.subsRiis,
                       });
                     }
                   }
@@ -462,41 +470,93 @@ export default function InAppNotificationListener() {
       <div
         className={`rounded-2xl bg-surface border border-default border-l-4 ${sevStyles.border} shadow-2xl p-3.5 space-y-2.5`}
       >
-        <div className="flex items-start gap-3">
-          <div
-            className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 ${sevStyles.iconBg}`}
-          >
-            <i className={`las ${sevStyles.icon} text-lg`} />
-          </div>
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[10px] font-extrabold uppercase tracking-wider px-1.5 py-0.5 rounded bg-elevated text-secondary border border-default">
-                {CATEGORY_LABELS[current.category] || "Alert"}
-              </span>
-              {queue.length > 1 && (
-                <span className="text-[10px] font-mono text-muted">
-                  1 of {queue.length}
-                </span>
-              )}
-            </div>
-            <p
+        {/* App Logo + App Name header */}
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <img
+              src="/icon-192.png"
+              alt="ProfitPulse"
+              className="w-5 h-5 rounded-md shrink-0"
+            />
+            <span
               style={{ color: "var(--text-primary)" }}
-              className="text-xs sm:text-sm font-bold mt-1 leading-snug"
+              className="text-xs font-extrabold tracking-tight"
             >
-              {current.title}
-            </p>
-            <p className="text-[11px] sm:text-xs text-secondary mt-0.5 leading-relaxed line-clamp-3">
+              ProfitPulse
+            </span>
+            <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-elevated text-secondary border border-default">
+              {CATEGORY_LABELS[current.category] || "Alert"}
+            </span>
+          </div>
+          <div className="flex items-center gap-1.5 shrink-0">
+            {queue.length > 1 && (
+              <span className="text-[10px] font-mono text-muted">
+                1/{queue.length}
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={() => dismissCurrent(true)}
+              aria-label="Dismiss notification"
+              className="w-6 h-6 rounded-lg bg-base border border-default text-muted hover:text-primary flex items-center justify-center cursor-pointer"
+            >
+              <i className="las la-times text-xs" />
+            </button>
+          </div>
+        </div>
+
+        {/* Bold IPO / Alert Title */}
+        <div className="space-y-1.5">
+          <p
+            style={{ color: "var(--text-primary)" }}
+            className="text-sm font-extrabold leading-snug"
+          >
+            {current.title}
+          </p>
+
+          {current.subsTotal ? (
+            <div className="space-y-2">
+              <p className="text-xs text-secondary leading-snug">
+                Final subscription is subscribed by{" "}
+                <strong style={{ color: "var(--text-primary)" }}>
+                  {current.subsTotal} times
+                </strong>
+              </p>
+              <div className="grid grid-cols-3 gap-1.5">
+                <div className="rounded-lg bg-base border border-default px-2 py-1 text-center">
+                  <span className="block text-[9px] font-bold text-muted uppercase">QIB</span>
+                  <span
+                    style={{ color: "var(--text-primary)" }}
+                    className="text-[11px] font-mono font-bold"
+                  >
+                    {current.subsQib}
+                  </span>
+                </div>
+                <div className="rounded-lg bg-base border border-default px-2 py-1 text-center">
+                  <span className="block text-[9px] font-bold text-muted uppercase">NII</span>
+                  <span
+                    style={{ color: "var(--text-primary)" }}
+                    className="text-[11px] font-mono font-bold"
+                  >
+                    {current.subsNii}
+                  </span>
+                </div>
+                <div className="rounded-lg bg-base border border-default px-2 py-1 text-center">
+                  <span className="block text-[9px] font-bold text-muted uppercase">RIIs</span>
+                  <span
+                    style={{ color: "var(--text-primary)" }}
+                    className="text-[11px] font-mono font-bold"
+                  >
+                    {current.subsRiis}
+                  </span>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <p className="text-[11px] sm:text-xs text-secondary leading-relaxed whitespace-pre-line line-clamp-4">
               {current.message}
             </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => dismissCurrent(true)}
-            aria-label="Dismiss notification"
-            className="w-7 h-7 rounded-lg bg-base border border-default text-muted hover:text-primary flex items-center justify-center shrink-0 cursor-pointer"
-          >
-            <i className="las la-times text-xs" />
-          </button>
+          )}
         </div>
 
         <div className="flex items-center justify-between gap-2 pt-1 border-t border-subtle">

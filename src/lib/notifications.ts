@@ -241,6 +241,12 @@ export function getIpoSlug(ipo: any): string {
     .slice(0, 40);
 }
 
+function formatSubsTimes(raw?: string): string {
+  const s = String(raw || "").trim();
+  if (!s || s === "--" || s === "-" || s === "0.00x" || s === "0x") return "0.00";
+  return s.replace(/x$/i, "").trim();
+}
+
 export function buildSingleIpoAlert(
   ipo: any,
   mode: "open" | "close"
@@ -250,32 +256,43 @@ export function buildSingleIpoAlert(
   href: string;
   ctaLabel: string;
   slug: string;
+  subsTotal?: string;
+  subsQib?: string;
+  subsNii?: string;
+  subsRiis?: string;
 } {
   const name = String(ipo?.name || "IPO").trim();
   const gmp = ipo?.gmp && ipo.gmp !== "--" ? `GMP: ${ipo.gmp}` : "";
-  const subs =
-    ipo?.subs && ipo.subs !== "--" && ipo.subs !== "-" ? `Subs: ${ipo.subs}` : "";
   const price =
     ipo?.priceRange && ipo.priceRange !== "--" ? `Price: ${ipo.priceRange}` : "";
   const size =
     ipo?.issueSize && ipo.issueSize !== "--" ? `Size: ${ipo.issueSize}` : "";
 
-  const meta =
-    mode === "close"
-      ? [subs, gmp, price].filter(Boolean).join(" • ")
-      : [price, size, gmp].filter(Boolean).join(" • ");
+  if (mode === "close") {
+    const total = formatSubsTimes(ipo?.subs || ipo?.subscription);
+    const qib = formatSubsTimes(ipo?.subsQib);
+    const nii = formatSubsTimes(ipo?.subsNii);
+    const riis = formatSubsTimes(ipo?.subsRetail);
 
+    return {
+      title: name,
+      message: `Final subscription is subscribed by ${total} times\nQIB: ${qib}x  •  NII: ${nii}x  •  RIIs: ${riis}x`,
+      href: getIpoDetailHref(ipo),
+      ctaLabel: "View Details",
+      slug: getIpoSlug(ipo),
+      subsTotal: total,
+      subsQib: `${qib}x`,
+      subsNii: `${nii}x`,
+      subsRiis: `${riis}x`,
+    };
+  }
+
+  const meta = [price, size, gmp].filter(Boolean).join(" • ");
   return {
-    title:
-      mode === "close" ? `${name} — Closing Today` : `${name} — Opens Today`,
-    message:
-      mode === "close"
-        ? meta
-          ? `Last day to apply before 5:00 PM IST. ${meta}`
-          : "Last day to apply before 5:00 PM IST. Tap to view live subscription details."
-        : meta
-          ? `Bidding opens today. ${meta}`
-          : "Bidding opens today. Tap to view full IPO details.",
+    title: `${name} — Opens Today`,
+    message: meta
+      ? `Bidding opens today. ${meta}`
+      : "Bidding opens today. Tap to view full IPO details.",
     href: getIpoDetailHref(ipo),
     ctaLabel: "View Details",
     slug: getIpoSlug(ipo),

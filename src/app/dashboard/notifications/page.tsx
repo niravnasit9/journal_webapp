@@ -31,6 +31,10 @@ interface NotificationItem {
   href?: string;
   ctaLabel?: string;
   source: "firestore" | "broadcast" | "live";
+  subsTotal?: string;
+  subsQib?: string;
+  subsNii?: string;
+  subsRiis?: string;
 }
 
 const TABS = ["All", "Unread", "Trade Logs", "IPO", "Custom"] as const;
@@ -160,6 +164,10 @@ export default function NotificationsPage() {
                 href: alert.href,
                 ctaLabel: alert.ctaLabel,
                 source: "live",
+                subsTotal: alert.subsTotal,
+                subsQib: alert.subsQib,
+                subsNii: alert.subsNii,
+                subsRiis: alert.subsRiis,
               });
             }
           }
@@ -439,14 +447,15 @@ export default function NotificationsPage() {
                   >
                     <i className={`las ${st.icon} text-xl`} />
                   </div>
-                  <div className="min-w-0 space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h3
+                  <div className="min-w-0 space-y-1.5">
+                    <div className="flex items-center gap-2">
+                      <img src="/icon-192.png" alt="ProfitPulse" className="w-4 h-4 rounded shrink-0" />
+                      <span
                         style={{ color: "var(--text-primary)" }}
-                        className="text-sm font-bold"
+                        className="text-[11px] font-extrabold tracking-tight"
                       >
-                        {item.title}
-                      </h3>
+                        ProfitPulse
+                      </span>
                       <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-base border border-default text-secondary">
                         {item.category}
                       </span>
@@ -457,9 +466,43 @@ export default function NotificationsPage() {
                         />
                       )}
                     </div>
-                    <p className="text-xs sm:text-sm text-secondary leading-relaxed">
-                      {item.message}
-                    </p>
+
+                    <h3
+                      style={{ color: "var(--text-primary)" }}
+                      className="text-sm sm:text-base font-extrabold"
+                    >
+                      {item.title}
+                    </h3>
+
+                    {item.subsTotal ? (
+                      <div className="space-y-2">
+                        <p className="text-xs sm:text-sm text-secondary">
+                          Final subscription is subscribed by{" "}
+                          <strong style={{ color: "var(--text-primary)" }}>
+                            {item.subsTotal} times
+                          </strong>
+                        </p>
+                        <div className="flex flex-wrap gap-2">
+                          <span className="px-2.5 py-1 rounded-lg bg-base border border-default text-[11px] font-mono">
+                            <span className="text-muted font-sans font-bold mr-1">QIB:</span>
+                            <strong style={{ color: "var(--text-primary)" }}>{item.subsQib}</strong>
+                          </span>
+                          <span className="px-2.5 py-1 rounded-lg bg-base border border-default text-[11px] font-mono">
+                            <span className="text-muted font-sans font-bold mr-1">NII:</span>
+                            <strong style={{ color: "var(--text-primary)" }}>{item.subsNii}</strong>
+                          </span>
+                          <span className="px-2.5 py-1 rounded-lg bg-base border border-default text-[11px] font-mono">
+                            <span className="text-muted font-sans font-bold mr-1">RIIs:</span>
+                            <strong style={{ color: "var(--text-primary)" }}>{item.subsRiis}</strong>
+                          </span>
+                        </div>
+                      </div>
+                    ) : (
+                      <p className="text-xs sm:text-sm text-secondary leading-relaxed whitespace-pre-line">
+                        {item.message}
+                      </p>
+                    )}
+
                     <p className="text-[11px] font-mono tabular-nums text-muted">
                       {new Date(item.createdAt).toLocaleString()}
                     </p>
