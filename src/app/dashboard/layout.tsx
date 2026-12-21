@@ -23,6 +23,7 @@ import { PlanRenewalBanner } from "@/components/subscription/PlanRenewalBanner";
 import { useSubscriptionExpiry } from "@/hooks/useSubscriptionExpiry";
 import { useUiStore } from "@/store/useUiStore";
 import DashboardCommandPalette from "@/components/shared/DashboardCommandPalette";
+import InAppNotificationListener from "@/components/shared/InAppNotificationListener";
 
 interface NavItem {
   name: string;
@@ -83,6 +84,16 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const [isEditingName, setIsEditingName] = useState(false);
   const [newDisplayName, setNewDisplayName] = useState("");
   const [globalSettings, setGlobalSettings] = useState<GlobalSettings | null>(null);
+  const [unreadNotifs, setUnreadNotifs] = useState(0);
+
+  useEffect(() => {
+    const onUnread = (e: Event) => {
+      const count = Number((e as CustomEvent).detail) || 0;
+      setUnreadNotifs(count);
+    };
+    window.addEventListener("pp-unread-count", onUnread);
+    return () => window.removeEventListener("pp-unread-count", onUnread);
+  }, []);
   
   const { isExpired } = useSubscriptionExpiry(userDoc);
 
@@ -385,6 +396,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                         {item.tag && (
                           <Badge variant="info" size="sm" className={isDrawerCollapsed ? "md:hidden" : ""}>{item.tag}</Badge>
                         )}
+                        {item.href === "/dashboard/notifications" && unreadNotifs > 0 && (
+                          <span className={`min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-mono font-bold flex items-center justify-center ${isDrawerCollapsed ? "md:hidden" : ""}`}>
+                            {unreadNotifs > 9 ? "9+" : unreadNotifs}
+                          </span>
+                        )}
                       </Link>
                     )
                   })}
@@ -632,6 +648,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         </nav>
       </main>
       <DashboardCommandPalette />
+      <InAppNotificationListener />
     </div>
   );
 }
