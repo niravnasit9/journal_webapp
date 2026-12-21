@@ -10,7 +10,7 @@ import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import toast from "react-hot-toast";
 import {
-  buildIpoAlertSummary,
+  buildSingleIpoAlert,
   extractTodayIpoAlerts,
   getReadNotifIds,
   markNotifIdsRead,
@@ -129,34 +129,36 @@ export default function NotificationsPage() {
           if (Array.isArray(ipoList)) {
             const { openingToday, closingToday } = extractTodayIpoAlerts(ipoList);
 
-            if (openingToday.length > 0) {
-              const id = `ipo_open_${todayKey}`;
+            for (const ipo of openingToday) {
+              const alert = buildSingleIpoAlert(ipo, "open");
+              const id = `ipo_open_${todayKey}_${alert.slug}`;
               collected.set(id, {
                 id,
-                title: `${openingToday.length} IPO${openingToday.length > 1 ? "s" : ""} Open${openingToday.length === 1 ? "s" : ""} Today`,
-                message: buildIpoAlertSummary(openingToday, "open"),
+                title: alert.title,
+                message: alert.message,
                 category: "IPO",
                 severity: "success",
                 read: readIds.has(id),
                 createdAt: new Date().toISOString(),
-                href: "/dashboard/ipos",
-                ctaLabel: "View Live IPOs",
+                href: alert.href,
+                ctaLabel: alert.ctaLabel,
                 source: "live",
               });
             }
 
-            if (closingToday.length > 0) {
-              const id = `ipo_close_${todayKey}`;
+            for (const ipo of closingToday) {
+              const alert = buildSingleIpoAlert(ipo, "close");
+              const id = `ipo_close_${todayKey}_${alert.slug}`;
               collected.set(id, {
                 id,
-                title: `${closingToday.length} IPO${closingToday.length > 1 ? "s" : ""} Closing Today`,
-                message: buildIpoAlertSummary(closingToday, "close"),
+                title: alert.title,
+                message: alert.message,
                 category: "IPO",
                 severity: "warning",
                 read: readIds.has(id),
                 createdAt: new Date().toISOString(),
-                href: "/dashboard/ipos",
-                ctaLabel: "Check Subscriptions",
+                href: alert.href,
+                ctaLabel: alert.ctaLabel,
                 source: "live",
               });
             }

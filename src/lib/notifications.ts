@@ -228,6 +228,60 @@ export function extractTodayIpoAlerts(ipos: any[]): {
   return { openingToday, closingToday };
 }
 
+export function getIpoDetailHref(ipo: any): string {
+  const key = String(ipo?.symbol || ipo?.name || "").trim();
+  return key ? `/dashboard/ipos/${encodeURIComponent(key)}` : "/dashboard/ipos";
+}
+
+export function getIpoSlug(ipo: any): string {
+  return String(ipo?.symbol || ipo?.name || "ipo")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_|_$/g, "")
+    .slice(0, 40);
+}
+
+export function buildSingleIpoAlert(
+  ipo: any,
+  mode: "open" | "close"
+): {
+  title: string;
+  message: string;
+  href: string;
+  ctaLabel: string;
+  slug: string;
+} {
+  const name = String(ipo?.name || "IPO").trim();
+  const gmp = ipo?.gmp && ipo.gmp !== "--" ? `GMP: ${ipo.gmp}` : "";
+  const subs =
+    ipo?.subs && ipo.subs !== "--" && ipo.subs !== "-" ? `Subs: ${ipo.subs}` : "";
+  const price =
+    ipo?.priceRange && ipo.priceRange !== "--" ? `Price: ${ipo.priceRange}` : "";
+  const size =
+    ipo?.issueSize && ipo.issueSize !== "--" ? `Size: ${ipo.issueSize}` : "";
+
+  const meta =
+    mode === "close"
+      ? [subs, gmp, price].filter(Boolean).join(" • ")
+      : [price, size, gmp].filter(Boolean).join(" • ");
+
+  return {
+    title:
+      mode === "close" ? `${name} — Closing Today` : `${name} — Opens Today`,
+    message:
+      mode === "close"
+        ? meta
+          ? `Last day to apply before 5:00 PM IST. ${meta}`
+          : "Last day to apply before 5:00 PM IST. Tap to view live subscription details."
+        : meta
+          ? `Bidding opens today. ${meta}`
+          : "Bidding opens today. Tap to view full IPO details.",
+    href: getIpoDetailHref(ipo),
+    ctaLabel: "View Details",
+    slug: getIpoSlug(ipo),
+  };
+}
+
 export function buildIpoAlertSummary(ipoList: any[], mode: "open" | "close"): string {
   const top = ipoList.slice(0, 3);
   const parts = top.map((i) => {

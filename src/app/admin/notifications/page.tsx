@@ -23,7 +23,7 @@ import {
   CATEGORY_LABELS,
   DEFAULT_TEMPLATES,
   NotificationTemplate,
-  buildIpoAlertSummary,
+  buildSingleIpoAlert,
   extractTodayIpoAlerts,
   normalizeBroadcastCategory,
 } from "@/lib/notifications";
@@ -113,6 +113,35 @@ export default function AdminNotificationsPage() {
     fetchAll();
   }, [fetchAll]);
 
+  const triggerWebPush = useCallback(
+    async (payload: {
+      title: string;
+      message: string;
+      href?: string;
+      target?: BroadcastTarget;
+      target_uid?: string;
+    }): Promise<{ sent: number; total: number }> => {
+      if (!user) return { sent: 0, total: 0 };
+      try {
+        const token = await user.getIdToken();
+        const res = await fetch("/api/push/send", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify(payload),
+        });
+        if (!res.ok) return { sent: 0, total: 0 };
+        const json = await res.json();
+        return { sent: Number(json?.sent || 0), total: Number(json?.total || 0) };
+      } catch {
+        return { sent: 0, total: 0 };
+      }
+    },
+    [user]
+  );
+
   const handlePublish = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim() || !message.trim()) {
@@ -141,7 +170,18 @@ export default function AdminNotificationsPage() {
         reach_count: target === "SPECIFIC" ? 1 : userCount || 0,
       };
       await addDoc(collection(db, "broadcasts"), payload);
-      toast.success("Notification sent to users!");
+      const pushStats = await triggerWebPush({
+        title: payload.title,
+        message: payload.message,
+        href: payload.href || "/dashboard/notifications",
+        target: payload.target,
+        target_uid: payload.target_uid,
+      });
+      toast.success(
+        pushStats.sent > 0
+          ? `Notification sent! Push delivered to ${pushStats.sent} phone${pushStats.sent > 1 ? "s" : ""}.`
+          : "Notification sent to users!"
+      );
       setTitle("");
       setMessage("");
       setCategory("custom");
@@ -178,6 +218,18 @@ export default function AdminNotificationsPage() {
       toast.success("Notification deleted");
     } catch {
       toast.error("Failed to delete notification");
+    }
+  };
+
+  const handleDeleteAllCustom = async () => {
+    const customList = broadcasts.filter((b) => b.category === "custom");
+    if (customList.length === 0) return;
+    try {
+      await Promise.all(customList.map((b) => deleteDoc(doc(db, "broadcasts", b.id))));
+      setBroadcasts((prev) => prev.filter((b) => b.category !== "custom"));
+      toast.success(`Deleted ${customList.length} custom notification${customList.length > 1 ? "s" : ""}`);
+    } catch {
+      toast.error("Failed to delete custom notifications");
     }
   };
 
@@ -235,21 +287,37 @@ export default function AdminNotificationsPage() {
           return;
         }
 
-        await addDoc(collection(db, "broadcasts"), {
-          title: isOpenTpl
-            ? `${matched.length} IPO${matched.length > 1 ? "s" : ""} Open${matched.length === 1 ? "s" : ""} Today`
-            : `${matched.length} IPO${matched.length > 1 ? "s" : ""} Closing Today`,
-          message: buildIpoAlertSummary(matched, isOpenTpl ? "open" : "close"),
-          category: "ipo",
-          severity: isOpenTpl ? "success" : "warning",
-          target: "ALL",
-          href: "/dashboard/ipos",
-          cta_label: isOpenTpl ? "View Live IPOs" : "Check Subscriptions",
-          sender: user?.displayName || user?.email || "Admin",
-          is_active: true,
-          created_at: new Date().toISOString(),
-          reach_count: userCount || 0,
-        });
+        let totalPushed = 0;
+        for (const ipo of matched) {
+          const alert = buildSingleIpoAlert(ipo, isOpenTpl ? "open" : "close");
+          await addDoc(collection(db, "broadcasts"), {
+            title: alert.title,
+            message: alert.message,
+            category: "ipo",
+            severity: isOpenTpl ? "success" : "warning",
+            target: "ALL",
+            href: alert.href,
+            cta_label: alert.ctaLabel,
+            sender: user?.displayName || user?.email || "Admin",
+            is_active: true,
+            created_at: new Date().toISOString(),
+            reach_count: userCount || 0,
+          });
+          const ps = await triggerWebPush({
+            title: alert.title,
+            message: alert.message,
+            href: alert.href,
+            target: "ALL",
+          });
+          totalPushed = Math.max(totalPushed, ps.sent);
+        }
+        toast.success(
+          totalPushed > 0
+            ? `Sent ${matched.length} IPO alert${matched.length > 1 ? "s" : ""} (pushed to ${totalPushed} phone${totalPushed > 1 ? "s" : ""})!`
+            : `Sent ${matched.length} IPO alert${matched.length > 1 ? "s" : ""}!`
+        );
+        fetchAll();
+        return;
       } else {
         await addDoc(collection(db, "broadcasts"), {
           title: tpl.title,
@@ -264,10 +332,20 @@ export default function AdminNotificationsPage() {
           created_at: new Date().toISOString(),
           reach_count: userCount || 0,
         });
+        const ps = await triggerWebPush({
+          title: tpl.title,
+          message: tpl.message,
+          href: tpl.href || "/dashboard/notifications",
+          target: "ALL",
+        });
+        toast.success(
+          ps.sent > 0
+            ? `Sent! Push delivered to ${ps.sent} phone${ps.sent > 1 ? "s" : ""}.`
+            : "Sent live to all active users!"
+        );
+        fetchAll();
+        return;
       }
-
-      toast.success("Sent live to all active users!");
-      fetchAll();
     } catch {
       toast.error("Failed to send template");
     } finally {
@@ -286,44 +364,65 @@ export default function AdminNotificationsPage() {
       );
 
       let sent = 0;
-      if (openingToday.length > 0) {
+      let totalPushed = 0;
+      for (const ipo of openingToday) {
+        const alert = buildSingleIpoAlert(ipo, "open");
         await addDoc(collection(db, "broadcasts"), {
-          title: `${openingToday.length} IPO${openingToday.length > 1 ? "s" : ""} Open${openingToday.length === 1 ? "s" : ""} Today`,
-          message: buildIpoAlertSummary(openingToday, "open"),
+          title: alert.title,
+          message: alert.message,
           category: "ipo",
           severity: "success",
           target: "ALL",
-          href: "/dashboard/ipos",
-          cta_label: "View Live IPOs",
+          href: alert.href,
+          cta_label: alert.ctaLabel,
           sender: user?.displayName || user?.email || "Admin",
           is_active: true,
           created_at: new Date().toISOString(),
           reach_count: userCount || 0,
         });
+        const ps = await triggerWebPush({
+          title: alert.title,
+          message: alert.message,
+          href: alert.href,
+          target: "ALL",
+        });
+        totalPushed = Math.max(totalPushed, ps.sent);
         sent++;
       }
 
-      if (closingToday.length > 0) {
+      for (const ipo of closingToday) {
+        const alert = buildSingleIpoAlert(ipo, "close");
         await addDoc(collection(db, "broadcasts"), {
-          title: `${closingToday.length} IPO${closingToday.length > 1 ? "s" : ""} Closing Today`,
-          message: buildIpoAlertSummary(closingToday, "close"),
+          title: alert.title,
+          message: alert.message,
           category: "ipo",
           severity: "warning",
           target: "ALL",
-          href: "/dashboard/ipos",
-          cta_label: "Check Subscriptions",
+          href: alert.href,
+          cta_label: alert.ctaLabel,
           sender: user?.displayName || user?.email || "Admin",
           is_active: true,
           created_at: new Date().toISOString(),
           reach_count: userCount || 0,
         });
+        const ps = await triggerWebPush({
+          title: alert.title,
+          message: alert.message,
+          href: alert.href,
+          target: "ALL",
+        });
+        totalPushed = Math.max(totalPushed, ps.sent);
         sent++;
       }
 
       if (sent === 0) {
         toast("No IPOs opening or closing today.");
       } else {
-        toast.success(`Published ${sent} live IPO alert${sent > 1 ? "s" : ""}!`);
+        toast.success(
+          totalPushed > 0
+            ? `Published ${sent} live IPO alert${sent > 1 ? "s" : ""} (pushed to ${totalPushed} phone${totalPushed > 1 ? "s" : ""})!`
+            : `Published ${sent} live IPO alert${sent > 1 ? "s" : ""}!`
+        );
         fetchAll();
       }
     } catch {
@@ -556,7 +655,7 @@ export default function AdminNotificationsPage() {
 
           {/* Broadcast History */}
           <div className="rounded-2xl bg-surface border border-default overflow-hidden shadow-sm flex flex-col">
-            <div className="px-5 py-4 border-b border-default bg-elevated/60 flex items-center justify-between">
+            <div className="px-5 py-4 border-b border-default bg-elevated/60 flex items-center justify-between gap-2 flex-wrap">
               <h2
                 style={{ color: "var(--text-primary)" }}
                 className="text-base font-bold flex items-center gap-2"
@@ -564,6 +663,16 @@ export default function AdminNotificationsPage() {
                 <i className="las la-history text-secondary" />
                 Sent History ({broadcasts.length})
               </h2>
+              {broadcasts.some((b) => b.category === "custom") && (
+                <button
+                  type="button"
+                  onClick={handleDeleteAllCustom}
+                  className="px-2.5 py-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 border border-rose-500/25 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                >
+                  <i className="las la-trash text-sm" />
+                  <span>Delete Custom</span>
+                </button>
+              )}
             </div>
 
             <div className="overflow-y-auto flex-1 p-4 space-y-3 max-h-[600px]">
@@ -620,9 +729,11 @@ export default function AdminNotificationsPage() {
                           type="button"
                           onClick={() => handleDeleteBroadcast(b.id)}
                           aria-label="Delete notification"
-                          className="p-1.5 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 cursor-pointer"
+                          title="Delete notification"
+                          className="px-2 py-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 border border-rose-500/25 text-[10px] font-bold flex items-center gap-1 cursor-pointer"
                         >
-                          <i className="las la-trash text-base" />
+                          <i className="las la-trash text-xs" />
+                          <span>Delete</span>
                         </button>
                       </div>
                     </div>

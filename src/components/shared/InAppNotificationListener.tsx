@@ -10,7 +10,7 @@ import {
   CATEGORY_LABELS,
   DEFAULT_TEMPLATES,
   NotificationTemplate,
-  buildIpoAlertSummary,
+  buildSingleIpoAlert,
   extractTodayIpoAlerts,
   getReadNotifIds,
   getSeenToastIds,
@@ -36,6 +36,57 @@ function isMobileDevice(): boolean {
   const mobileUa = /android|iphone|ipad|ipod|blackberry|iemobile|opera mini/i.test(ua);
   const narrowScreen = window.matchMedia("(max-width: 767px)").matches;
   return mobileUa || narrowScreen;
+}
+
+function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
+  const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+  const rawData = window.atob(base64);
+  const buffer = new ArrayBuffer(rawData.length);
+  const outputArray = new Uint8Array(buffer);
+  for (let i = 0; i < rawData.length; ++i) {
+    outputArray[i] = rawData.charCodeAt(i);
+  }
+  return outputArray;
+}
+
+async function subscribeMobileWebPush(user: any, tier?: string | null) {
+  if (typeof window === "undefined" || !user) return;
+  if (!isMobileDevice()) return; // Mobile only!
+  if (!("serviceWorker" in navigator) || !("PushManager" in window)) return;
+  if (!("Notification" in window) || Notification.permission !== "granted") return;
+
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+
+    if (!sub) {
+      const vapidRes = await fetch("/api/push/vapid");
+      if (!vapidRes.ok) return;
+      const { publicKey } = await vapidRes.json();
+      if (!publicKey) return;
+
+      sub = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(publicKey),
+      });
+    }
+
+    const token = await user.getIdToken();
+    await fetch("/api/push/subscribe", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({
+        subscription: sub.toJSON(),
+        tier: tier || "free",
+      }),
+    });
+  } catch {
+    // non-fatal
+  }
 }
 
 async function sendMobileSystemNotification(item: LivePopupItem) {
@@ -76,11 +127,16 @@ export default function InAppNotificationListener() {
   const localAlertIdsRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
-    if (typeof window === "undefined") return;
-    if (isMobileDevice() && "Notification" in window && Notification.permission === "default") {
+    if (typeof window === "undefined" || !user) return;
+    if (!isMobileDevice() || !("Notification" in window)) return;
+
+    if (Notification.permission === "default") {
       setCanAskMobilePerm(true);
+    } else if (Notification.permission === "granted") {
+      setCanAskMobilePerm(false);
+      subscribeMobileWebPush(user, tier);
     }
-  }, []);
+  }, [user, tier]);
 
   const handleEnableMobileAlerts = async () => {
     if (typeof window === "undefined" || !("Notification" in window)) return;
@@ -88,10 +144,11 @@ export default function InAppNotificationListener() {
       const perm = await Notification.requestPermission();
       if (perm === "granted") {
         setCanAskMobilePerm(false);
+        await subscribeMobileWebPush(user, tier);
         if ("serviceWorker" in navigator) {
           const reg = await navigator.serviceWorker.ready;
           await reg.showNotification("ProfitPulse Alerts Enabled", {
-            body: "You'll now receive Trade Log & live IPO alerts on this phone.",
+            body: "You'll receive Trade Log & live IPO alerts even when the app is closed.",
             icon: "/icon-192.png",
             badge: "/icon-192.png",
             tag: "pp-enabled",
@@ -298,36 +355,42 @@ export default function InAppNotificationListener() {
                 const { openingToday, closingToday } = extractTodayIpoAlerts(list);
 
                 if (wantOpen && openingToday.length > 0) {
-                  const id = `ipo_open_${todayKey}`;
-                  localAlertIdsRef.current.add(id);
-                  if (!readIds.has(id) && !seenIds.has(id)) {
-                    markToastSeen(user.uid, id);
-                    pending.push({
-                      id,
-                      title: `${openingToday.length} IPO${openingToday.length > 1 ? "s" : ""} Open${openingToday.length === 1 ? "s" : ""} Today`,
-                      message: buildIpoAlertSummary(openingToday, "open"),
-                      category: "ipo",
-                      severity: "success",
-                      href: "/dashboard/ipos",
-                      ctaLabel: "View Live IPOs",
-                    });
+                  for (const ipo of openingToday) {
+                    const alert = buildSingleIpoAlert(ipo, "open");
+                    const id = `ipo_open_${todayKey}_${alert.slug}`;
+                    localAlertIdsRef.current.add(id);
+                    if (!readIds.has(id) && !seenIds.has(id)) {
+                      markToastSeen(user.uid, id);
+                      pending.push({
+                        id,
+                        title: alert.title,
+                        message: alert.message,
+                        category: "ipo",
+                        severity: "success",
+                        href: alert.href,
+                        ctaLabel: alert.ctaLabel,
+                      });
+                    }
                   }
                 }
 
                 if (wantClose && closingToday.length > 0) {
-                  const id = `ipo_close_${todayKey}`;
-                  localAlertIdsRef.current.add(id);
-                  if (!readIds.has(id) && !seenIds.has(id)) {
-                    markToastSeen(user.uid, id);
-                    pending.push({
-                      id,
-                      title: `${closingToday.length} IPO${closingToday.length > 1 ? "s" : ""} Closing Today`,
-                      message: buildIpoAlertSummary(closingToday, "close"),
-                      category: "ipo",
-                      severity: "warning",
-                      href: "/dashboard/ipos",
-                      ctaLabel: "Check Subscriptions",
-                    });
+                  for (const ipo of closingToday) {
+                    const alert = buildSingleIpoAlert(ipo, "close");
+                    const id = `ipo_close_${todayKey}_${alert.slug}`;
+                    localAlertIdsRef.current.add(id);
+                    if (!readIds.has(id) && !seenIds.has(id)) {
+                      markToastSeen(user.uid, id);
+                      pending.push({
+                        id,
+                        title: alert.title,
+                        message: alert.message,
+                        category: "ipo",
+                        severity: "warning",
+                        href: alert.href,
+                        ctaLabel: alert.ctaLabel,
+                      });
+                    }
                   }
                 }
               }
