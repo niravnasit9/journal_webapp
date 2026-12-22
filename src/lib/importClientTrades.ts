@@ -20,6 +20,7 @@ export interface GlobalTradeImportInput {
   open_time: string;
   close_time: string;
   commission?: number;
+  swap?: number;
   notes?: string;
 }
 
@@ -75,7 +76,8 @@ export async function importBulkGlobalTradesClient(
         const ref = doc(collection(db, "trades"));
         const pnl = Number(t.profit_loss) || 0;
         const comm = Number(t.commission) || 0;
-        addedPnl += pnl - comm;
+        const swapVal = Number(t.swap) || 0;
+        addedPnl += pnl - comm + swapVal;
 
         const docData: TradeDoc = {
           id: ref.id,
@@ -90,7 +92,7 @@ export async function importBulkGlobalTradesClient(
           pips: 0,
           profit_loss: pnl,
           commission: comm,
-          swap: 0,
+          swap: swapVal,
           strategy_id: "",
           notes: t.notes || "Imported via Paste / CSV",
           screenshot_url: "",

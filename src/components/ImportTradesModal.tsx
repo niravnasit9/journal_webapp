@@ -89,6 +89,36 @@ export default function ImportTradesModal({ isOpen, onClose, accountId, onSucces
 
     setLoading(true);
     try {
+      // Handle Broker PDF Statements (Exness / Vanvest / MT4 / MT5)
+      if (file.name.toLowerCase().endsWith(".pdf") || file.type === "application/pdf") {
+        const fd = new FormData();
+        fd.append("file", file);
+        const parseRes = await fetch("/api/import/pdf", {
+          method: "POST",
+          body: fd,
+        });
+        const parsed = await parseRes.json();
+        if (!parseRes.ok || !parsed?.trades?.length) {
+          toast.error(parsed?.error || "Could not extract trades from this PDF.");
+          setLoading(false);
+          return;
+        }
+        const res = await importBulkGlobalTradesClient(accountId, parsed.trades);
+        if (res.success) {
+          toast.success(
+            res.count === 0
+              ? res.message || "All trades from this PDF are already imported."
+              : `Imported ${res.count} trade${res.count > 1 ? "s" : ""} from PDF statement!`
+          );
+          onSuccess();
+          onClose();
+        } else {
+          toast.error(res.error || "PDF import failed");
+        }
+        setLoading(false);
+        return;
+      }
+
       const reader = new FileReader();
       reader.onload = async (evt) => {
         try {
@@ -482,7 +512,7 @@ export default function ImportTradesModal({ isOpen, onClose, accountId, onSucces
               activeTab === "csv" ? "border-blue-500 text-blue-600 dark:text-blue-400" : "border-transparent text-muted hover:text-secondary"
             }`}
           >
-            Excel/CSV Upload
+            PDF / Excel / CSV
           </button>
           <button
             type="button"
@@ -676,19 +706,21 @@ export default function ImportTradesModal({ isOpen, onClose, accountId, onSucces
         {activeTab === "csv" && (
           <div className="text-center py-8">
             <div className="w-16 h-16 bg-elevated rounded-full flex items-center justify-center mx-auto mb-4 border border-default">
-              <i className="las la-file-csv text-3xl text-secondary"></i>
+              <i className="las la-file-pdf text-3xl text-secondary"></i>
             </div>
-            <h3 className="text-primary font-bold mb-2">Upload Trades CSV/Excel</h3>
-            <p className="text-secondary text-sm mb-6">Upload the trades file you downloaded directly from Dhan's web platform.</p>
+            <h3 className="text-primary font-bold mb-2">Upload PDF Statement, CSV, or Excel</h3>
+            <p className="text-secondary text-sm mb-6">
+              Supports Exness / MT4 / MT5 PDF account statements (any file name) as well as CSV &amp; Excel files.
+            </p>
             
             {loading ? (
                <div className="flex justify-center p-4"><LoadingSpinner className="w-8 h-8 border-blue-500" /></div>
             ) : (
               <label className="btn-primary inline-flex items-center justify-center gap-2 cursor-pointer">
-                <i className="las la-upload"></i> Browse File
+                <i className="las la-upload"></i> Browse PDF / CSV / Excel
                 <input 
                   type="file" 
-                  accept=".csv,.xlsx,.xls" 
+                  accept=".pdf,.csv,.xlsx,.xls" 
                   className="hidden"
                   onChange={handleFileUpload} 
                 />
