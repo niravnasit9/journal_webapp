@@ -24,6 +24,8 @@ export default function AddAccountModal({ isOpen, onClose, onAdded }: AddAccount
   const [mt5Server, setMt5Server] = useState("");
   const [mt5Login, setMt5Login] = useState("");
   const [investorPassword, setInvestorPassword] = useState("");
+  const [startingBalance, setStartingBalance] = useState("");
+  const [currency, setCurrency] = useState<"USD" | "INR">("USD");
 
   // Exness API (Direct) state
   const [exnessAccountId, setExnessAccountId] = useState("");
@@ -89,14 +91,15 @@ export default function AddAccountModal({ isOpen, onClose, onAdded }: AddAccount
     }
     setLoading(true);
     try {
+      const parsedStart = Math.max(0, Number(startingBalance) || 0);
       const label = `${mt5Server.trim()} (${mt5Login.trim()})`;
       const res = await saveAccountToFirestore({
         label,
         broker: mt5Server.trim(),
         account_type: "Real",
-        market_type: "GLOBAL",
-        currency: "USD",
-        initial_balance: 0,
+        market_type: currency === "INR" ? "DOMESTIC" : "GLOBAL",
+        currency,
+        initial_balance: parsedStart,
         mt5_login: mt5Login.trim(),
         mt5_server: mt5Server.trim(),
         connection_type: "manual",
@@ -151,13 +154,14 @@ export default function AddAccountModal({ isOpen, onClose, onAdded }: AddAccount
           return;
         }
 
+        const parsedStart = Math.max(0, Number(startingBalance) || 0);
         const res = await saveAccountToFirestore({
           label: provRes.accountName || `Exness (${exnessAccountId.trim()})`,
           broker: "Exness (Direct API)",
           account_type: "Real",
           market_type: "GLOBAL",
-          currency: provRes.currency || "USD",
-          initial_balance: provRes.balance || 0,
+          currency: provRes.currency || currency || "USD",
+          initial_balance: parsedStart > 0 ? parsedStart : (provRes.balance || 0),
           connection_type: "exness_api",
           exness_account_id: exnessAccountId.trim(),
           exness_api_key: exnessApiKey.trim(),
@@ -216,6 +220,7 @@ export default function AddAccountModal({ isOpen, onClose, onAdded }: AddAccount
         name: `${mt5Server.trim()} (${mt5Login.trim()})`,
       });
 
+      const parsedStart = Math.max(0, Number(startingBalance) || 0);
       if (!provRes.success || !provRes.metaapiAccountId) {
         if ((provRes.error || "").toLowerCase().includes("top up")) {
           // Create the account without MetaAPI Cloud and open ConnectMt5Modal (Free Python / Free EA Webhook)
@@ -224,9 +229,9 @@ export default function AddAccountModal({ isOpen, onClose, onAdded }: AddAccount
             label,
             broker: mt5Server.trim(),
             account_type: "Real",
-            market_type: "GLOBAL",
-            currency: "USD",
-            initial_balance: 0,
+            market_type: currency === "INR" ? "DOMESTIC" : "GLOBAL",
+            currency,
+            initial_balance: parsedStart,
             mt5_login: mt5Login.trim(),
             mt5_server: mt5Server.trim(),
             connection_type: "manual",
@@ -253,9 +258,9 @@ export default function AddAccountModal({ isOpen, onClose, onAdded }: AddAccount
         label,
         broker: mt5Server.trim(),
         account_type: "Real",
-        market_type: "GLOBAL",
-        currency: "USD",
-        initial_balance: 0,
+        market_type: currency === "INR" ? "DOMESTIC" : "GLOBAL",
+        currency,
+        initial_balance: parsedStart,
         mt5_login: mt5Login.trim(),
         mt5_server: mt5Server.trim(),
         investor_password: encryptedPassword,
@@ -279,6 +284,7 @@ export default function AddAccountModal({ isOpen, onClose, onAdded }: AddAccount
       setMt5Server("");
       setMt5Login("");
       setInvestorPassword("");
+      setStartingBalance("");
       onAdded();
       onClose();
     } catch (err: any) {
@@ -524,6 +530,37 @@ export default function AddAccountModal({ isOpen, onClose, onAdded }: AddAccount
                 </div>
               </>
             )}
+
+            {/* Starting Balance & Currency (works for both New MT5 & Exness accounts) */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-bold text-secondary uppercase tracking-wider mb-1.5">
+                  Starting Balance <span className="text-muted font-normal normal-case">(Optional)</span>
+                </label>
+                <input
+                  type="number"
+                  step="any"
+                  min="0"
+                  placeholder="e.g. 10000"
+                  value={startingBalance}
+                  onChange={(e) => setStartingBalance(e.target.value)}
+                  className="w-full bg-base border border-default rounded-xl px-3.5 py-2.5 text-sm text-primary outline-none focus:border-blue-500 transition-colors font-mono"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-secondary uppercase tracking-wider mb-1.5">
+                  Currency
+                </label>
+                <select
+                  value={currency}
+                  onChange={(e) => setCurrency(e.target.value as "USD" | "INR")}
+                  className="w-full bg-base border border-default rounded-xl px-3 py-2.5 text-sm text-primary outline-none focus:border-blue-500 transition-colors font-semibold"
+                >
+                  <option value="USD">USD ($)</option>
+                  <option value="INR">INR (₹)</option>
+                </select>
+              </div>
+            </div>
 
             <div className="pt-2 flex flex-col-reverse sm:flex-row gap-3">
               <button

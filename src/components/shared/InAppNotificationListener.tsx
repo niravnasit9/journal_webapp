@@ -93,8 +93,44 @@ async function subscribeMobileWebPush(user: any, tier?: string | null) {
   }
 }
 
+function isNativeCapacitor(): boolean {
+  if (typeof window === "undefined") return false;
+  return Boolean((window as any).Capacitor?.isNativePlatform?.());
+}
+
+async function sendNativeCapacitorNotification(item: LivePopupItem) {
+  if (!isNativeCapacitor()) return false;
+  try {
+    const { LocalNotifications } = await import("@capacitor/local-notifications");
+    const perm = await LocalNotifications.checkPermissions();
+    if (perm.display !== "granted") {
+      const req = await LocalNotifications.requestPermissions();
+      if (req.display !== "granted") return false;
+    }
+    const numericId = Math.abs(
+      Array.from(item.id).reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) | 0, 1)
+    ) % 2147483640;
+
+    await LocalNotifications.schedule({
+      notifications: [
+        {
+          id: numericId || Math.floor(Math.random() * 100000),
+          title: item.title,
+          body: item.message,
+          smallIcon: "ic_notification",
+          extra: { url: item.href || "/dashboard/notifications" },
+        },
+      ],
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 async function sendMobileSystemNotification(item: LivePopupItem) {
   if (typeof window === "undefined") return;
+  if (await sendNativeCapacitorNotification(item)) return;
   if (!isMobileDevice()) return; // Mobile only! Never show OS notification on desktop.
   if (!("Notification" in window) || Notification.permission !== "granted") return;
 
@@ -132,6 +168,30 @@ export default function InAppNotificationListener() {
 
   useEffect(() => {
     if (typeof window === "undefined" || !user) return;
+    if (isNativeCapacitor()) {
+      let handle: { remove: () => Promise<void> } | null = null;
+      import("@capacitor/local-notifications")
+        .then(async ({ LocalNotifications }) => {
+          const perm = await LocalNotifications.checkPermissions();
+          if (perm.display === "prompt" || perm.display === "prompt-with-rationale") {
+            await LocalNotifications.requestPermissions();
+          }
+          handle = await LocalNotifications.addListener(
+            "localNotificationActionPerformed",
+            (event) => {
+              const targetUrl = event?.notification?.extra?.url;
+              if (targetUrl && typeof window !== "undefined") {
+                window.location.href = targetUrl;
+              }
+            }
+          );
+        })
+        .catch(() => {});
+      return () => {
+        handle?.remove().catch(() => {});
+      };
+    }
+
     if (!isMobileDevice() || !("Notification" in window)) return;
 
     if (Notification.permission === "default") {

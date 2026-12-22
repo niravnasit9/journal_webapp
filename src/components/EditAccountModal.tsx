@@ -25,7 +25,8 @@ export default function EditAccountModal({ isOpen, onClose, account, onUpdated }
     prop_firm: "",
     account_type: "Real",
     market_type: "GLOBAL" as "GLOBAL" | "DOMESTIC",
-    currency: "USD" as "USD" | "INR"
+    currency: "USD" as "USD" | "INR",
+    initial_balance: "0",
   });
 
   useEffect(() => {
@@ -35,7 +36,8 @@ export default function EditAccountModal({ isOpen, onClose, account, onUpdated }
         prop_firm: account.prop_firm || "",
         account_type: account.account_type || "Real",
         market_type: account.market_type || "GLOBAL",
-        currency: account.currency || "USD"
+        currency: account.currency || "USD",
+        initial_balance: String(account.initial_balance ?? 0),
       });
       
       if (account.prop_firm && account.prop_plan_name && propFirms.length > 0) {
@@ -123,12 +125,31 @@ export default function EditAccountModal({ isOpen, onClose, account, onUpdated }
     try {
       const accRef = doc(db, "accounts", account.id!);
       
+      const newInitialBalance = Math.max(0, Number(formData.initial_balance) || 0);
       let updateData: Partial<AccountDoc> = {
         label: formData.label.trim(),
         account_type: formData.account_type,
         market_type: formData.market_type,
-        currency: formData.currency
+        currency: formData.currency,
+        initial_balance: newInitialBalance,
       };
+
+      // Recompute current_balance & current_equity from starting balance + existing trades P&L
+      if (newInitialBalance !== Number(account.initial_balance || 0)) {
+        const isDom = formData.market_type === "DOMESTIC" || formData.currency === "INR";
+        const tSnap = await getDocs(
+          query(collection(db, "trades"), where("account_id", "==", account.id))
+        );
+        let netPnl = 0;
+        tSnap.docs.forEach((d) => {
+          const t = d.data() as any;
+          netPnl += isDom
+            ? (t.net_pnl ?? t.profit_loss ?? 0)
+            : ((t.profit_loss || 0) - (t.commission || 0));
+        });
+        updateData.current_balance = newInitialBalance + netPnl;
+        updateData.current_equity = newInitialBalance + netPnl;
+      }
 
       if (formData.prop_firm && selectedPlanObj) {
         const plan = selectedPlanObj;
@@ -183,15 +204,32 @@ export default function EditAccountModal({ isOpen, onClose, account, onUpdated }
         </div>
 
         <form onSubmit={handleSubmit} className="p-6 space-y-5">
-          <div className="space-y-1.5">
-            <label className="block text-[11px] font-semibold text-secondary uppercase tracking-wider pl-0.5">
-              Account Name
-            </label>
-            <input 
-              required type="text"
-              value={formData.label} onChange={e => setFormData({...formData, label: e.target.value})}
-              className="w-full bg-base border border-default rounded-xl px-4 py-2.5 text-sm text-primary outline-none focus:border-blue-500 transition-colors font-semibold"
-            />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div className="space-y-1.5">
+              <label className="block text-[11px] font-semibold text-secondary uppercase tracking-wider pl-0.5">
+                Account Name
+              </label>
+              <input 
+                required type="text"
+                value={formData.label} onChange={e => setFormData({...formData, label: e.target.value})}
+                className="w-full bg-base border border-default rounded-xl px-4 py-2.5 text-sm text-primary outline-none focus:border-blue-500 transition-colors font-semibold"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="block text-[11px] font-semibold text-secondary uppercase tracking-wider pl-0.5">
+                Starting Balance ({formData.currency === "INR" ? "₹" : "$"})
+              </label>
+              <input 
+                type="number"
+                step="any"
+                min="0"
+                placeholder="e.g. 10000"
+                value={formData.initial_balance}
+                onChange={e => setFormData({...formData, initial_balance: e.target.value})}
+                className="w-full bg-base border border-default rounded-xl px-4 py-2.5 text-sm text-primary outline-none focus:border-blue-500 transition-colors font-mono font-semibold"
+              />
+            </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
