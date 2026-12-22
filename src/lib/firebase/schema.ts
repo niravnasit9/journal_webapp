@@ -180,6 +180,7 @@ export interface TradeDoc {
   hide_lot_size?: boolean;
   notes: string;
   screenshot_url: string;
+  screenshot_urls?: string[];
   entry_chart_url?: string;
   exit_chart_url?: string;
   mistake_tags: string[];

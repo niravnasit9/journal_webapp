@@ -447,32 +447,36 @@ export default function PublicTradePage() {
         </div>
 
         {/* Screenshots */}
-        {(trade.entry_chart_url || trade.exit_chart_url || trade.screenshot_url) && (
+        {(trade.entry_chart_url ||
+          trade.exit_chart_url ||
+          trade.screenshot_url ||
+          (trade.screenshot_urls && trade.screenshot_urls.length > 0)) && (
           <div className="rounded-2xl bg-surface border border-default p-5 space-y-4">
             <h2 className="text-xs font-bold text-muted uppercase tracking-wider">
               Chart Snapshots
             </h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {trade.entry_chart_url && (
-                <div className="space-y-1.5">
-                  <span className="text-xs font-semibold text-muted block">Entry Chart</span>
+              {Array.from(
+                new Set(
+                  [
+                    ...(trade.screenshot_urls || []),
+                    ...(trade.entry_chart_url ? [trade.entry_chart_url] : []),
+                    ...(trade.exit_chart_url ? [trade.exit_chart_url] : []),
+                    ...(trade.screenshot_url ? [trade.screenshot_url] : []),
+                  ].filter(Boolean)
+                )
+              ).map((url, idx) => (
+                <div key={`${url}-${idx}`} className="space-y-1.5">
+                  <span className="text-xs font-semibold text-muted block">
+                    Snapshot #{idx + 1}
+                  </span>
                   <img
-                    src={trade.entry_chart_url}
-                    alt="Entry chart"
+                    src={url}
+                    alt={`Chart snapshot ${idx + 1}`}
                     className="w-full rounded-xl border border-default object-cover"
                   />
                 </div>
-              )}
-              {(trade.exit_chart_url || trade.screenshot_url) && (
-                <div className="space-y-1.5">
-                  <span className="text-xs font-semibold text-muted block">Exit Chart</span>
-                  <img
-                    src={trade.exit_chart_url || trade.screenshot_url}
-                    alt="Exit chart"
-                    className="w-full rounded-xl border border-default object-cover"
-                  />
-                </div>
-              )}
+              ))}
             </div>
           </div>
         )}

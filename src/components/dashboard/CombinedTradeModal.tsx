@@ -46,10 +46,12 @@ export default function CombinedTradeModal({
   onUpdated,
   onShare,
 }: CombinedTradeModalProps) {
-  const { role } = useAuth();
+  const { user, role } = useAuth();
   const { isDemoMode } = useDemo();
   const [splitting, setSplitting] = useState(false);
   const [savingMeta, setSavingMeta] = useState(false);
+  const [uploadingShots, setUploadingShots] = useState(false);
+  const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
 
   const [strategyId, setStrategyId] = useState("");
   const [sweepType, setSweepType] = useState<LiquiditySweepType>("NONE");
@@ -58,6 +60,7 @@ export default function CombinedTradeModal({
   const [c2cMoved, setC2cMoved] = useState(false);
   const [c2cTiming, setC2cTiming] = useState<NonNullable<BreakevenState["timing"]>>("AT_1R");
   const [notes, setNotes] = useState("");
+  const [screenshots, setScreenshots] = useState<string[]>([]);
 
   useEffect(() => {
     if (trade) {
@@ -68,6 +71,17 @@ export default function CombinedTradeModal({
       setC2cMoved(Boolean(trade.breakeven_c2c?.moved));
       setC2cTiming(trade.breakeven_c2c?.timing || "AT_1R");
       setNotes(trade.notes || "");
+      const merged = Array.from(
+        new Set(
+          [
+            ...(trade.screenshot_urls || []),
+            ...(trade.screenshot_url ? [trade.screenshot_url] : []),
+            ...(trade.entry_chart_url ? [trade.entry_chart_url] : []),
+            ...(trade.exit_chart_url ? [trade.exit_chart_url] : []),
+          ].filter(Boolean)
+        )
+      );
+      setScreenshots(merged);
     }
   }, [trade]);
 
@@ -78,6 +92,85 @@ export default function CombinedTradeModal({
   const isCombined = Boolean(trade.combined_entries && trade.combined_entries.length > 1);
   const activeStrategy = strategies.find((s) => s.id === strategyId);
 
+  const handleUploadScreenshots = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    e.target.value = "";
+    if (files.length === 0) return;
+    if (!user) {
+      toast.error("Please login to upload screenshots.");
+      return;
+    }
+
+    setUploadingShots(true);
+    try {
+      const idToken = await user.getIdToken();
+      const uploadedUrls: string[] = [];
+
+      for (const file of files) {
+        if (file.size > 10 * 1024 * 1024) {
+          toast.error(`${file.name} is larger than 10MB`);
+          continue;
+        }
+        const dataUrl = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result || ""));
+          reader.onerror = () => reject(new Error("Failed to read file"));
+          reader.readAsDataURL(file);
+        });
+
+        const res = await fetch("/api/upload", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${idToken}`,
+          },
+          body: JSON.stringify({ image: dataUrl }),
+        });
+        const json = await res.json();
+        if (!res.ok || !json?.url) {
+          throw new Error(json?.error || `Failed to upload ${file.name}`);
+        }
+        uploadedUrls.push(json.url);
+      }
+
+      if (uploadedUrls.length > 0) {
+        const nextShots = Array.from(new Set([...screenshots, ...uploadedUrls]));
+        setScreenshots(nextShots);
+        const patch: Partial<TradeDoc> = {
+          screenshot_urls: nextShots,
+          screenshot_url: nextShots[0] || "",
+        };
+        if (!(isDemoMode || role === "admin")) {
+          await setDoc(doc(db, "trades", trade.id), patch, { merge: true });
+        }
+        onUpdated?.({ ...trade, ...patch });
+        toast.success(`Uploaded ${uploadedUrls.length} screenshot${uploadedUrls.length > 1 ? "s" : ""}!`);
+      }
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to upload screenshots");
+    } finally {
+      setUploadingShots(false);
+    }
+  };
+
+  const handleRemoveScreenshot = async (urlToRemove: string) => {
+    const nextShots = screenshots.filter((u) => u !== urlToRemove);
+    setScreenshots(nextShots);
+    const patch: Partial<TradeDoc> = {
+      screenshot_urls: nextShots,
+      screenshot_url: nextShots[0] || "",
+    };
+    try {
+      if (!(isDemoMode || role === "admin")) {
+        await setDoc(doc(db, "trades", trade.id), patch, { merge: true });
+      }
+      onUpdated?.({ ...trade, ...patch });
+      toast.success("Screenshot removed");
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to remove screenshot");
+    }
+  };
+
   const handleSaveTelemetry = async () => {
     setSavingMeta(true);
     const patch: Partial<TradeDoc> = {
@@ -86,11 +179,17 @@ export default function CombinedTradeModal({
       fib_zone: fibZone,
       tf_confirmation: tfConfirm,
       notes: notes.trim(),
-      breakeven_c2c: {
-        moved: c2cMoved,
-        timing: c2cMoved ? c2cTiming : undefined,
-        moved_price: c2cMoved ? trade.open_price : undefined,
-      },
+      screenshot_urls: screenshots,
+      screenshot_url: screenshots[0] || "",
+      breakeven_c2c: c2cMoved
+        ? {
+            moved: true,
+            timing: c2cTiming,
+            moved_price: trade.open_price ?? 0,
+          }
+        : {
+            moved: false,
+          },
     };
     try {
       if (!(isDemoMode || role === "admin")) {
@@ -349,6 +448,54 @@ export default function CombinedTradeModal({
                   className="w-full bg-surface border border-default rounded-lg px-3 py-2 text-xs text-primary placeholder:text-muted focus:outline-none focus:border-blue-500 resize-none"
                 />
               </div>
+
+              {/* Multiple Trade Screenshots */}
+              <div className="pt-2 border-t border-subtle space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-muted">
+                    Trade Screenshots ({screenshots.length})
+                  </span>
+                  <label className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold cursor-pointer transition-colors">
+                    <i className={`las ${uploadingShots ? "la-spinner la-spin" : "la-camera"} text-sm`} />
+                    <span>{uploadingShots ? "Uploading..." : "+ Add Screenshots"}</span>
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp,image/gif"
+                      multiple
+                      disabled={uploadingShots}
+                      onChange={handleUploadScreenshots}
+                      className="hidden"
+                    />
+                  </label>
+                </div>
+
+                {screenshots.length > 0 && (
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                    {screenshots.map((url, idx) => (
+                      <div
+                        key={`${url}-${idx}`}
+                        className="relative group rounded-xl overflow-hidden border border-default bg-surface aspect-video"
+                      >
+                        <img
+                          src={url}
+                          alt={`Trade screenshot ${idx + 1}`}
+                          onClick={() => setLightboxUrl(url)}
+                          className="w-full h-full object-cover cursor-pointer hover:opacity-90 transition-opacity"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveScreenshot(url)}
+                          title="Remove screenshot"
+                          aria-label="Remove screenshot"
+                          className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-black/70 hover:bg-rose-600 text-white flex items-center justify-center text-xs cursor-pointer transition-colors"
+                        >
+                          <i className="las la-times" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
 
             {/* Single Trade Execution Breakdown */}
@@ -504,6 +651,28 @@ export default function CombinedTradeModal({
           </div>
         </div>
       </div>
+
+      {lightboxUrl && (
+        <div
+          className="fixed inset-0 z-[10000] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setLightboxUrl(null)}
+        >
+          <button
+            type="button"
+            onClick={() => setLightboxUrl(null)}
+            className="absolute top-4 right-4 w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center text-xl cursor-pointer"
+            aria-label="Close preview"
+          >
+            <i className="las la-times" />
+          </button>
+          <img
+            src={lightboxUrl}
+            alt="Screenshot preview"
+            onClick={(e) => e.stopPropagation()}
+            className="max-w-full max-h-[88vh] rounded-xl shadow-2xl object-contain"
+          />
+        </div>
+      )}
     </Portal>
   );
 }
