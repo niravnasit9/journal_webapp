@@ -41,9 +41,10 @@ export async function POST(request: Request) {
       );
     }
 
-    const publicKey = process.env.IMAGEKIT_PUBLIC_KEY || "";
-    const privateKey = process.env.IMAGEKIT_PRIVATE_KEY || "";
-    const urlEndpoint = process.env.NEXT_PUBLIC_IMAGEKIT_URL_ENDPOINT || "";
+    const cleanEnv = (v?: string) => (v || "").trim().replace(/^['"]|['"]$/g, "").trim();
+    const publicKey = cleanEnv(process.env.IMAGEKIT_PUBLIC_KEY);
+    const privateKey = cleanEnv(process.env.IMAGEKIT_PRIVATE_KEY);
+    const urlEndpoint = cleanEnv(process.env.NEXT_PUBLIC_IMAGEKIT_URL_ENDPOINT);
 
     if (!publicKey || !privateKey || !urlEndpoint) {
       return NextResponse.json(
