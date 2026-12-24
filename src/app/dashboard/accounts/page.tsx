@@ -13,10 +13,8 @@ import AddAccountModal from "@/components/AddAccountModal";
 import EditAccountModal from "@/components/EditAccountModal";
 import ConnectMt5Modal from "@/components/ConnectMt5Modal";
 import ConfirmModal from "@/components/ui/ConfirmModal";
-import { Card, CardContent } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
-import { Select } from "@/components/ui/Select";
 import { DEMO_ACCOUNTS } from "@/lib/adminDemoData";
 import { useUiStore } from "@/store/useUiStore";
 
@@ -71,11 +69,12 @@ export default function UserAccountsPage() {
     tier === "elite" ? Infinity : tier === "pro" ? 10 : tier === "starter" ? 3 : 1;
   const hasReachedLimit = accounts.length >= maxAccounts;
 
-  const filteredAccounts = accounts.filter((acc) => {
+  const workspaceAccounts = accounts.filter((acc) => {
     const isDom = acc.market_type === "DOMESTIC";
-    if (isDomestic && !isDom) return false;
-    if (!isDomestic && isDom) return false;
+    return isDomestic ? isDom : !isDom;
+  });
 
+  const filteredAccounts = workspaceAccounts.filter((acc) => {
     if (
       searchQuery &&
       !acc.label.toLowerCase().includes(searchQuery.toLowerCase()) &&
@@ -88,108 +87,204 @@ export default function UserAccountsPage() {
     return true;
   });
 
+  const portfolioStats = filteredAccounts.reduce(
+    (acc, account) => {
+      const accTrades = allTrades.filter((t) => t.account_id === account.id);
+      let equity = account.initial_balance;
+      accTrades.forEach((t) => {
+        const pnl = isDomestic
+          ? (t as any).net_pnl ?? t.profit_loss ?? 0
+          : (t.profit_loss || 0) - (t.commission || 0);
+        equity += pnl;
+      });
+      acc.starting += account.initial_balance;
+      acc.equity += equity;
+      acc.trades += accTrades.length;
+      return acc;
+    },
+    { starting: 0, equity: 0, trades: 0 }
+  );
+  const portfolioPnl = portfolioStats.equity - portfolioStats.starting;
+  const portfolioRoi =
+    portfolioStats.starting > 0 ? (portfolioPnl / portfolioStats.starting) * 100 : 0;
+  const wsCurrencySymbol = isDomestic ? "₹" : "$";
+
+  const handleOpenAdd = () => {
+    if (hasReachedLimit) {
+      toast.error(
+        `You've reached your limit of ${maxAccounts} account${
+          maxAccounts > 1 ? "s" : ""
+        } on the ${tier || "Free"} plan. Upgrade to add more.`,
+        { duration: 4000 }
+      );
+    } else {
+      setIsAddManualOpen(true);
+    }
+  };
+
   return (
-    <div className="w-full min-w-0 space-y-6 animate-in fade-in font-sans max-w-7xl mx-auto">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-primary tracking-tight">Accounts</h1>
-          <p className="text-sm text-secondary mt-0.5">
-            Manage your {isDomestic ? "Indian Domestic (INR)" : "Global (USD)"} trading accounts
-            {" · "}
-            <span className="font-medium text-primary">
-              {accounts.length}
-              {maxAccounts === Infinity ? " / ∞" : ` / ${maxAccounts}`}
-            </span>{" "}
-            used
-          </p>
+    <div className="w-full min-w-0 space-y-4 sm:space-y-5 animate-in fade-in font-sans max-w-7xl mx-auto pb-20 sm:pb-10">
+      {/* Minimal Top Bar */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+        <div className="flex items-center justify-between gap-3 min-w-0">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <h1 className="text-xl sm:text-2xl font-extrabold text-primary tracking-tight truncate">
+                Accounts
+              </h1>
+              <span className="text-xs font-mono tabular-nums font-bold px-2.5 py-0.5 rounded-full bg-surface border border-default text-secondary shrink-0">
+                {accounts.length} / {maxAccounts === Infinity ? "∞" : maxAccounts}
+              </span>
+            </div>
+            <p className="text-xs text-muted mt-0.5 truncate">
+              {isDomestic ? "Indian Domestic (INR)" : "Global (USD)"} trading accounts
+            </p>
+          </div>
         </div>
 
-        <div className="flex items-center bg-surface border border-default rounded-xl p-0.5 self-start sm:self-auto">
-          <button
-            type="button"
-            onClick={() => setWorkspace("GLOBAL")}
-            className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
-              !isDomestic
-                ? "bg-blue-600 text-white"
-                : "text-secondary hover:text-primary"
-            }`}
-          >
-            Global (USD)
-          </button>
-          <button
-            type="button"
-            onClick={() => setWorkspace("DOMESTIC")}
-            className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
-              isDomestic
-                ? "bg-emerald-600 text-white"
-                : "text-secondary hover:text-primary"
-            }`}
-          >
-            Domestic (INR)
-          </button>
-        </div>
-      </div>
-
-      {/* Search & Filter Top Bar */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 bg-surface border border-default rounded-xl p-4">
-        <div className="w-full md:w-96">
-          <Input
-            placeholder="Search accounts or brokers..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            leftIcon={<i className="las la-search text-lg" />}
-          />
-        </div>
-
-        <div className="flex flex-wrap sm:flex-nowrap items-center gap-3 w-full md:w-auto">
-          <div className="w-full sm:w-40 flex-shrink-0">
-            <Select
-              options={[
-                { value: "all", label: "All Types" },
-                { value: "real", label: "Live / Real" },
-                { value: "funded", label: "Funded" },
-                { value: "challenge", label: "Challenge" },
-                { value: "demo", label: "Demo" },
-              ]}
-              value={typeFilter}
-              onChange={(e) => setTypeFilter(e.target.value)}
-            />
+        <div className="flex items-center justify-between sm:justify-end gap-2">
+          <div className="grid grid-cols-2 sm:flex items-center bg-surface border border-default rounded-xl p-1 flex-1 sm:flex-initial">
+            <button
+              type="button"
+              onClick={() => setWorkspace("GLOBAL")}
+              className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer text-center ${
+                !isDomestic
+                  ? "bg-blue-600 text-white shadow-sm"
+                  : "text-secondary hover:text-primary"
+              }`}
+            >
+              Global
+            </button>
+            <button
+              type="button"
+              onClick={() => setWorkspace("DOMESTIC")}
+              className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer text-center ${
+                isDomestic
+                  ? "bg-emerald-600 text-white shadow-sm"
+                  : "text-secondary hover:text-primary"
+              }`}
+            >
+              Domestic
+            </button>
           </div>
 
           <Button
-            onClick={() => {
-              if (hasReachedLimit) {
-                toast.error(
-                  `You've reached your limit of ${maxAccounts} account${
-                    maxAccounts > 1 ? "s" : ""
-                  } on the ${tier || "Free"} plan. Upgrade to add more.`,
-                  { duration: 4000 }
-                );
-              } else {
-                setIsAddManualOpen(true);
-              }
-            }}
+            onClick={handleOpenAdd}
             variant="primary"
-            className={`w-full sm:w-auto justify-center ${hasReachedLimit ? "opacity-80" : ""}`}
-            leftIcon={
-              <i className={`las ${hasReachedLimit ? "la-lock" : "la-plus"} text-lg`} />
-            }
+            size="sm"
+            className={`h-9 px-3.5 shrink-0 ${hasReachedLimit ? "opacity-80" : ""}`}
+            leftIcon={<i className={`las ${hasReachedLimit ? "la-lock" : "la-plus"} text-base`} />}
           >
-            {hasReachedLimit ? "Upgrade to Add" : "Add Account"}
+            <span>{hasReachedLimit ? "Upgrade" : "Add Account"}</span>
           </Button>
         </div>
       </div>
 
-      {/* Account Grid */}
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
-        {filteredAccounts.length === 0 ? (
-          <div className="col-span-full py-16 flex flex-col items-center justify-center border border-dashed border-default rounded-xl bg-surface">
-            <div className="w-14 h-14 bg-elevated border border-subtle rounded-2xl flex items-center justify-center mb-4 text-muted">
-              <i className="las la-wallet text-3xl" />
+      {/* Portfolio Summary Strip */}
+      {filteredAccounts.length > 0 && (
+        <div className="rounded-2xl bg-surface border border-default p-4 sm:p-5 shadow-sm">
+          <div className="grid grid-cols-2 lg:grid-cols-3 gap-4 items-center">
+            <div className="col-span-2 lg:col-span-1 pb-3 lg:pb-0 border-b lg:border-b-0 lg:border-r border-subtle lg:pr-5">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-muted block">
+                Total Portfolio Equity
+              </span>
+              <div className="flex items-baseline gap-2.5 mt-0.5">
+                <span className="text-2xl sm:text-3xl font-mono tabular-nums font-black text-primary tracking-tight">
+                  {wsCurrencySymbol}
+                  {portfolioStats.equity.toLocaleString("en-IN", {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                  })}
+                </span>
+                <span
+                  className={`text-xs font-mono font-bold px-2 py-0.5 rounded-full ${
+                    portfolioPnl >= 0
+                      ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                      : "bg-rose-500/10 text-rose-600 dark:text-rose-400"
+                  }`}
+                >
+                  {portfolioRoi >= 0 ? "+" : ""}
+                  {portfolioRoi.toFixed(1)}%
+                </span>
+              </div>
             </div>
-            <h3 className="text-lg font-bold text-primary mb-1.5">No Accounts Found</h3>
-            <p className="text-secondary text-sm text-center max-w-md mb-5">
+
+            <div className="lg:border-r border-subtle lg:pr-5">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-muted block">
+                Combined Net P&amp;L
+              </span>
+              <span
+                className={`text-lg sm:text-xl font-mono tabular-nums font-extrabold mt-0.5 block ${
+                  portfolioPnl >= 0
+                    ? "text-emerald-600 dark:text-emerald-400"
+                    : "text-rose-600 dark:text-rose-400"
+                }`}
+              >
+                {portfolioPnl >= 0 ? "+" : "-"}
+                {wsCurrencySymbol}
+                {Math.abs(portfolioPnl).toLocaleString("en-IN", {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                })}
+              </span>
+            </div>
+
+            <div>
+              <span className="text-[10px] font-bold uppercase tracking-wider text-muted block">
+                Accounts &amp; Executions
+              </span>
+              <div className="flex items-center gap-2 mt-0.5 text-sm sm:text-base font-mono font-bold text-primary">
+                <span>{filteredAccounts.length} Accounts</span>
+                <span className="text-muted">·</span>
+                <span className="text-secondary">{portfolioStats.trades} Trades</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Search + 1-Tap Type Chips */}
+      <div className="space-y-2.5">
+        <Input
+          placeholder="Search accounts or brokers..."
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          leftIcon={<i className="las la-search text-base" />}
+        />
+
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+          {[
+            { value: "all", label: "All Types" },
+            { value: "real", label: "Live / Real" },
+            { value: "funded", label: "Funded" },
+            { value: "challenge", label: "Challenge" },
+            { value: "demo", label: "Demo" },
+          ].map((chip) => (
+            <button
+              key={chip.value}
+              type="button"
+              onClick={() => setTypeFilter(chip.value)}
+              className={`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap border transition-colors cursor-pointer shrink-0 ${
+                typeFilter === chip.value
+                  ? "bg-primary text-base border-primary shadow-sm"
+                  : "bg-surface border-default text-secondary hover:text-primary"
+              }`}
+            >
+              {chip.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Account Grid */}
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+        {filteredAccounts.length === 0 ? (
+          <div className="col-span-full py-14 px-6 flex flex-col items-center justify-center border border-dashed border-default rounded-2xl bg-surface text-center">
+            <div className="w-12 h-12 bg-elevated border border-subtle rounded-2xl flex items-center justify-center mb-3 text-muted">
+              <i className="las la-wallet text-2xl" />
+            </div>
+            <h3 className="text-base font-bold text-primary mb-1">No Accounts Found</h3>
+            <p className="text-secondary text-xs sm:text-sm max-w-md mb-4">
               {isDomestic
                 ? "Add a domestic broker account to track NSE/BSE equities, F&O, and IPOs."
                 : "Add a global account or connect MetaTrader 5 to track your trades."}
@@ -197,7 +292,7 @@ export default function UserAccountsPage() {
             <Button
               variant="primary"
               size="sm"
-              onClick={() => setIsAddManualOpen(true)}
+              onClick={handleOpenAdd}
               leftIcon={<i className="las la-plus text-base" />}
             >
               Add Account
@@ -225,71 +320,110 @@ export default function UserAccountsPage() {
             });
 
             const totalPnl = computedEquity - account.initial_balance;
+            const roiPct =
+              account.initial_balance > 0 ? (totalPnl / account.initial_balance) * 100 : 0;
             const winRate = accTrades.length > 0 ? (wins / accTrades.length) * 100 : 0;
             const sym = account.currency === "INR" ? "₹" : "$";
             const isCredsOpen = expandedCredsId === account.id;
+            const isPositive = totalPnl >= 0;
 
             return (
-              <Card
+              <div
                 key={account.id}
-                className="flex flex-col border border-default bg-surface hover:border-blue-500/40 transition-colors shadow-sm overflow-hidden"
+                className="rounded-2xl border border-default bg-surface hover:border-blue-500/40 transition-colors shadow-sm overflow-hidden flex flex-col"
               >
-                <CardContent className="flex-1 flex flex-col p-5 sm:p-6">
+                {/* Top Outcome Accent */}
+                <div className={`h-1 w-full ${isPositive ? "bg-emerald-500" : "bg-rose-500"}`} />
+
+                <div className="p-4 sm:p-5 flex-1 flex flex-col space-y-4">
                   {/* Card Header */}
-                  <div className="flex justify-between items-start gap-3 mb-6">
-                    <div className="flex items-start gap-3.5 min-w-0">
-                      <div className="w-11 h-11 rounded-xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center shrink-0 text-blue-600 dark:text-blue-400">
+                  <div className="flex items-start justify-between gap-2.5">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div
+                        className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 ${
+                          isDomestic
+                            ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-600 dark:text-emerald-400"
+                            : "bg-blue-500/10 border-blue-500/20 text-blue-600 dark:text-blue-400"
+                        }`}
+                      >
                         <i className={`las ${isDomestic ? "la-landmark" : "la-shield-alt"} text-xl`} />
                       </div>
                       <div className="min-w-0">
-                        <h2 className="text-lg sm:text-xl font-bold text-primary tracking-tight truncate">
+                        <h2 className="text-base sm:text-lg font-extrabold text-primary tracking-tight truncate">
                           {account.label}
                         </h2>
-                        <div className="flex flex-wrap items-center gap-2 mt-1">
-                          <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">
+                        <div className="flex flex-wrap items-center gap-1.5 mt-0.5 text-[11px] text-secondary">
+                          <span className="inline-flex items-center gap-1 font-semibold text-emerald-600 dark:text-emerald-400">
                             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                             Active
                           </span>
-                          <span className="text-xs text-secondary">
-                            {account.broker || "Personal"} · {account.currency}
-                          </span>
-                          <span className="text-xs text-muted capitalize">
-                            · {account.account_type}
-                          </span>
+                          <span>·</span>
+                          <span className="truncate">{account.broker || "Personal"}</span>
+                          <span>·</span>
+                          <span className="uppercase font-mono">{account.currency}</span>
+                          <span>·</span>
+                          <span className="capitalize">{account.account_type}</span>
                         </div>
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-1 shrink-0">
+                    <div className="flex items-center gap-1.5 shrink-0">
                       <button
                         type="button"
                         onClick={() => {
                           setAccountToEdit(account);
                           setIsEditModalOpen(true);
                         }}
-                        className="w-8 h-8 flex items-center justify-center text-muted hover:text-primary hover:bg-elevated rounded-lg transition-colors cursor-pointer"
+                        className="w-8 h-8 rounded-lg bg-base border border-default text-secondary hover:text-primary hover:border-strong flex items-center justify-center transition-colors cursor-pointer"
                         title="Edit Account"
+                        aria-label="Edit Account"
                       >
-                        <i className="las la-pen text-base" />
+                        <i className="las la-pen text-sm" />
                       </button>
                       <button
                         type="button"
                         onClick={() => setAccountToDelete(account)}
-                        className="w-8 h-8 flex items-center justify-center text-muted hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 rounded-lg transition-colors cursor-pointer"
+                        className="w-8 h-8 rounded-lg bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400 hover:bg-rose-500/20 flex items-center justify-center transition-colors cursor-pointer"
                         title="Delete Account"
+                        aria-label="Delete Account"
                       >
-                        <i className="las la-trash-alt text-base" />
+                        <i className="las la-trash-alt text-sm" />
                       </button>
                     </div>
                   </div>
 
-                  {/* Balances */}
-                  <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-5">
+                  {/* Hero Balance Strip */}
+                  <div className="flex items-end justify-between gap-3">
                     <div>
-                      <p className="text-[11px] text-muted font-semibold uppercase tracking-wider mb-0.5">
-                        Starting Balance
+                      <p className="text-[10px] text-muted font-bold uppercase tracking-wider">
+                        Current Equity
                       </p>
-                      <p className="text-base font-mono font-semibold text-secondary">
+                      <div className="flex items-baseline gap-2 mt-0.5">
+                        <p className="text-2xl sm:text-3xl font-black font-mono tabular-nums text-primary tracking-tight">
+                          {sym}
+                          {computedEquity.toLocaleString("en-IN", {
+                            minimumFractionDigits: 2,
+                            maximumFractionDigits: 2,
+                          })}
+                        </p>
+                        <span
+                          className={`text-[11px] font-mono font-bold px-1.5 py-0.5 rounded ${
+                            isPositive
+                              ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                              : "bg-rose-500/10 text-rose-600 dark:text-rose-400"
+                          }`}
+                        >
+                          {roiPct >= 0 ? "+" : ""}
+                          {roiPct.toFixed(1)}%
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="text-right">
+                      <p className="text-[10px] text-muted font-bold uppercase tracking-wider">
+                        Starting
+                      </p>
+                      <p className="text-sm font-mono font-semibold text-secondary mt-0.5">
                         {sym}
                         {account.initial_balance.toLocaleString("en-IN", {
                           minimumFractionDigits: 2,
@@ -297,34 +431,22 @@ export default function UserAccountsPage() {
                         })}
                       </p>
                     </div>
-                    <div className="sm:text-right">
-                      <p className="text-[11px] text-muted font-semibold uppercase tracking-wider mb-0.5">
-                        Current Equity
-                      </p>
-                      <p className="text-2xl sm:text-3xl font-extrabold font-mono text-primary">
-                        {sym}
-                        {computedEquity.toLocaleString("en-IN", {
-                          minimumFractionDigits: 2,
-                          maximumFractionDigits: 2,
-                        })}
-                      </p>
-                    </div>
                   </div>
 
-                  {/* P&L Breakdown */}
-                  <div className="mb-5 p-3.5 rounded-xl bg-elevated/60 border border-subtle grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  {/* Compact 3-Column Metrics */}
+                  <div className="p-3 rounded-xl bg-base border border-subtle grid grid-cols-3 gap-2">
                     <div>
-                      <p className="text-[10px] text-muted font-semibold uppercase tracking-wider mb-0.5">
+                      <p className="text-[10px] text-muted font-bold uppercase tracking-wider">
                         Net Return
                       </p>
                       <p
-                        className={`text-sm font-mono font-bold ${
-                          totalPnl >= 0
+                        className={`text-xs sm:text-sm font-mono font-extrabold mt-0.5 truncate ${
+                          isPositive
                             ? "text-emerald-600 dark:text-emerald-400"
                             : "text-rose-600 dark:text-rose-400"
                         }`}
                       >
-                        {totalPnl >= 0 ? "+" : "-"}
+                        {isPositive ? "+" : "-"}
                         {sym}
                         {Math.abs(totalPnl).toLocaleString("en-IN", {
                           minimumFractionDigits: 2,
@@ -336,11 +458,11 @@ export default function UserAccountsPage() {
                     {isDomestic ? (
                       <>
                         <div>
-                          <p className="text-[10px] text-muted font-semibold uppercase tracking-wider mb-0.5">
+                          <p className="text-[10px] text-muted font-bold uppercase tracking-wider">
                             Trades
                           </p>
                           <p
-                            className={`text-sm font-mono font-semibold ${
+                            className={`text-xs sm:text-sm font-mono font-bold mt-0.5 truncate ${
                               tradePnl >= 0
                                 ? "text-emerald-600 dark:text-emerald-400"
                                 : "text-rose-600 dark:text-rose-400"
@@ -355,11 +477,11 @@ export default function UserAccountsPage() {
                           </p>
                         </div>
                         <div>
-                          <p className="text-[10px] text-muted font-semibold uppercase tracking-wider mb-0.5">
+                          <p className="text-[10px] text-muted font-bold uppercase tracking-wider">
                             IPOs
                           </p>
                           <p
-                            className={`text-sm font-mono font-semibold ${
+                            className={`text-xs sm:text-sm font-mono font-bold mt-0.5 truncate ${
                               ipoPnl >= 0
                                 ? "text-emerald-600 dark:text-emerald-400"
                                 : "text-rose-600 dark:text-rose-400"
@@ -377,18 +499,18 @@ export default function UserAccountsPage() {
                     ) : (
                       <>
                         <div>
-                          <p className="text-[10px] text-muted font-semibold uppercase tracking-wider mb-0.5">
+                          <p className="text-[10px] text-muted font-bold uppercase tracking-wider">
                             Trades
                           </p>
-                          <p className="text-sm font-mono font-semibold text-primary">
+                          <p className="text-xs sm:text-sm font-mono font-bold text-primary mt-0.5">
                             {accTrades.length}
                           </p>
                         </div>
                         <div>
-                          <p className="text-[10px] text-muted font-semibold uppercase tracking-wider mb-0.5">
+                          <p className="text-[10px] text-muted font-bold uppercase tracking-wider">
                             Win Rate
                           </p>
-                          <p className="text-sm font-mono font-semibold text-blue-600 dark:text-blue-400">
+                          <p className="text-xs sm:text-sm font-mono font-bold text-blue-600 dark:text-blue-400 mt-0.5">
                             {winRate.toFixed(1)}%
                           </p>
                         </div>
@@ -398,7 +520,7 @@ export default function UserAccountsPage() {
 
                   {/* Inline Expandable Details */}
                   {isCredsOpen && (
-                    <div className="mb-5 p-3.5 rounded-xl bg-base border border-default grid grid-cols-2 gap-2.5 text-xs">
+                    <div className="p-3 rounded-xl bg-base border border-default grid grid-cols-2 gap-2.5 text-xs animate-in fade-in">
                       <div>
                         <span className="text-muted block text-[10px] uppercase font-semibold">
                           Broker
@@ -439,7 +561,7 @@ export default function UserAccountsPage() {
                   )}
 
                   {/* Footer Actions */}
-                  <div className="flex flex-wrap items-center gap-2.5 pt-2 mt-auto">
+                  <div className="flex items-center gap-2 pt-1 mt-auto">
                     <Button
                       variant="outline"
                       size="sm"
@@ -448,7 +570,7 @@ export default function UserAccountsPage() {
                       }
                       leftIcon={<i className="las la-info-circle text-base" />}
                     >
-                      {isCredsOpen ? "Hide Details" : "Details"}
+                      {isCredsOpen ? "Hide" : "Details"}
                     </Button>
 
                     {account.market_type !== "DOMESTIC" && (
@@ -458,26 +580,26 @@ export default function UserAccountsPage() {
                         onClick={() => setMt5Account(account)}
                         leftIcon={<i className="las la-plug text-base" />}
                       >
-                        MT5 Sync
+                        MT5
                       </Button>
                     )}
 
                     <Link
                       href={`/dashboard/accounts/${account.id}`}
-                      className="sm:ml-auto w-full sm:w-auto"
+                      className="ml-auto flex-1 sm:flex-initial"
                     >
                       <Button
                         variant="primary"
                         size="sm"
-                        className="w-full sm:w-auto font-semibold"
+                        className="w-full font-bold"
                         rightIcon={<i className="las la-arrow-right text-base" />}
                       >
-                        Open Account
+                        Open
                       </Button>
                     </Link>
                   </div>
-                </CardContent>
-              </Card>
+                </div>
+              </div>
             );
           })
         )}

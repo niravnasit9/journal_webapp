@@ -11,11 +11,13 @@ import { format } from "date-fns";
 import { DateRangePicker, DateRangePreset, DateRange } from "@/components/ui/DateRangePicker";
 import ShareTradeModal from "@/components/dashboard/ShareTradeModal";
 import CombinedTradeModal from "@/components/dashboard/CombinedTradeModal";
+import PyramidedToast from "@/components/dashboard/PyramidedToast";
 import { formatTradeDate, getLocalJsDate } from "@/lib/dateUtils";
 import { Button } from "@/components/ui/Button";
 import { useAuth } from "@/lib/firebase/authContext";
 import { useDemo } from "@/lib/demoContext";
 import { combineTradesGroup, findPyramidedTradeGroups } from "@/lib/tradeCombine";
+import { deleteManualTradeClient } from "@/lib/tradeClientActions";
 import toast from "react-hot-toast";
 
 interface PositionsTableProps {
@@ -65,8 +67,50 @@ export default function PositionsTable({
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [combining, setCombining] = useState(false);
   const [cleaningDuplicates, setCleaningDuplicates] = useState(false);
+  const [deletingTradeId, setDeletingTradeId] = useState<string | null>(null);
+  const [deletingDay, setDeletingDay] = useState<string | null>(null);
   const [dismissedClusters, setDismissedClusters] = useState<string[]>([]);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+
+  const handleDeleteSingleTrade = async (t: TradeDoc) => {
+    if (!window.confirm(`Delete ${t.symbol} (${t.direction}) trade permanently?`)) return;
+    setDeletingTradeId(t.id);
+    try {
+      if (!(isDemoMode || role === "admin")) {
+        const res = await deleteManualTradeClient(t.id, t.account_id);
+        if (!res.success) throw new Error(res.error || "Failed to delete trade");
+      }
+      onTradeDeleted?.(t.id);
+      toast.success("Trade deleted");
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to delete trade");
+    } finally {
+      setDeletingTradeId(null);
+    }
+  };
+
+  const handleDeleteDay = async (dateStr: string, dayTrades: TradeDoc[]) => {
+    if (dayTrades.length === 0) return;
+    const label = dateStr ? format(new Date(dateStr), "dd MMM yyyy") : "this day";
+    if (!window.confirm(`Delete all ${dayTrades.length} trade${dayTrades.length > 1 ? "s" : ""} on ${label}?`)) {
+      return;
+    }
+    setDeletingDay(dateStr || "undated");
+    try {
+      if (!(isDemoMode || role === "admin")) {
+        for (const t of dayTrades) {
+          const res = await deleteManualTradeClient(t.id, t.account_id);
+          if (!res.success) throw new Error(res.error || "Failed to delete trade");
+        }
+      }
+      dayTrades.forEach((t) => onTradeDeleted?.(t.id));
+      toast.success(`Deleted ${dayTrades.length} trade${dayTrades.length > 1 ? "s" : ""} for ${label}`);
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to delete day's trades");
+    } finally {
+      setDeletingDay(null);
+    }
+  };
 
   // Detect duplicate trades (either repeated top-level trades OR trades already inside combined_entries)
   const duplicateIds = useMemo(() => {
@@ -439,65 +483,13 @@ export default function PositionsTable({
         </div>
       </div>
 
-      {/* Auto-Detected Pyramided Trades Banner */}
-      {pyramidedClusters.length > 0 && (
-        <div className="rounded-2xl bg-amber-500/10 border border-amber-500/25 p-3.5 sm:p-4 space-y-2.5">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <i className="las la-layer-group text-amber-600 dark:text-amber-400 text-lg shrink-0" />
-              <span className="text-xs sm:text-sm font-bold text-primary">
-                Pyramided Trades Detected ({pyramidedClusters.length} group{pyramidedClusters.length > 1 ? "s" : ""})
-              </span>
-            </div>
-            <span className="text-[11px] text-secondary hidden sm:inline">
-              Same symbol &amp; direction opened within 30m
-            </span>
-          </div>
-          <div className="flex flex-col gap-2">
-            {pyramidedClusters.slice(0, 3).map((cluster) => (
-              <div
-                key={cluster.key}
-                className="rounded-xl bg-surface border border-default px-3 py-2 flex flex-wrap items-center justify-between gap-2"
-              >
-                <div className="flex items-center gap-2 min-w-0">
-                  <span className="text-xs font-bold text-primary">{cluster.symbol}</span>
-                  <span
-                    className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
-                      cluster.direction === "BUY"
-                        ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
-                        : "bg-rose-500/15 text-rose-600 dark:text-rose-400"
-                    }`}
-                  >
-                    {cluster.direction}
-                  </span>
-                  <span className="text-xs font-mono text-secondary">
-                    {cluster.trades.length} entries
-                  </span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Button
-                    type="button"
-                    variant="primary"
-                    size="sm"
-                    disabled={combining}
-                    onClick={() => handleCombineGroup(cluster.trades)}
-                  >
-                    Combine {cluster.trades.length} into 1
-                  </Button>
-                  <button
-                    type="button"
-                    onClick={() => setDismissedClusters((prev) => [...prev, cluster.key])}
-                    className="w-7 h-7 rounded-lg bg-base border border-default text-muted hover:text-primary flex items-center justify-center cursor-pointer"
-                    title="Dismiss suggestion"
-                  >
-                    <i className="las la-times text-xs" />
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
+      {/* Floating Pyramided Trades Notification (auto-hides after 5s) */}
+      <PyramidedToast
+        clusters={pyramidedClusters}
+        combining={combining}
+        onCombine={handleCombineGroup}
+        onDismissCluster={(key) => setDismissedClusters((prev) => [...prev, key])}
+      />
 
       {/* Combine Pyramided Trades Bar */}
       {selectedIds.length > 0 && (
@@ -603,6 +595,25 @@ export default function PositionsTable({
                     >
                       {isDayWin ? "+" : ""}
                       {formatCurrency(group.dailyNet)}
+                    </span>
+                    <span
+                      role="button"
+                      tabIndex={0}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleDeleteDay(group.date, group.dayTrades);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.stopPropagation();
+                          handleDeleteDay(group.date, group.dayTrades);
+                        }
+                      }}
+                      title="Delete all trades for this day"
+                      className="px-2.5 py-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/25 text-rose-600 dark:text-rose-400 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors"
+                    >
+                      <i className={`las ${deletingDay === (group.date || "undated") ? "la-spinner la-spin" : "la-trash"} text-sm`} />
+                      <span className="hidden sm:inline">Delete Day</span>
                     </span>
                     <i
                       className={`las ${
@@ -796,6 +807,19 @@ export default function PositionsTable({
                                 title="Share trade"
                               >
                                 <i className="las la-share-alt text-sm" />
+                              </button>
+                              <button
+                                type="button"
+                                disabled={deletingTradeId === t.id}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleDeleteSingleTrade(t);
+                                }}
+                                className="w-8 h-8 rounded-lg bg-rose-500/10 border border-rose-500/25 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50"
+                                title="Delete trade"
+                                aria-label="Delete trade"
+                              >
+                                <i className={`las ${deletingTradeId === t.id ? "la-spinner la-spin" : "la-trash"} text-sm`} />
                               </button>
                             </div>
                           </div>

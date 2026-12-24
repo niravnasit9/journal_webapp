@@ -57,6 +57,8 @@ export default function CombinedTradeModal({
   const [deletingEntryIdx, setDeletingEntryIdx] = useState<number | null>(null);
   const [uploadingShots, setUploadingShots] = useState(false);
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
+  const [modalTab, setModalTab] = useState<"chart" | "entries" | "tags">("chart");
+  const [activeShotIdx, setActiveShotIdx] = useState(0);
 
   const [strategyId, setStrategyId] = useState("");
   const [sweepType, setSweepType] = useState<LiquiditySweepType>("NONE");
@@ -87,6 +89,8 @@ export default function CombinedTradeModal({
         )
       );
       setScreenshots(merged);
+      setActiveShotIdx(0);
+      setModalTab("chart");
     }
   }, [trade]);
 
@@ -325,22 +329,22 @@ export default function CombinedTradeModal({
   return (
     <Portal>
       <div
-        className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-3 sm:p-4 animate-in fade-in"
+        className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/65 backdrop-blur-sm p-0 sm:p-4 animate-in fade-in"
         onClick={onClose}
       >
         <div
-          className="w-full max-w-2xl rounded-2xl bg-surface border border-default shadow-2xl overflow-hidden max-h-[90vh] flex flex-col"
+          className="w-full sm:max-w-3xl rounded-t-3xl sm:rounded-2xl bg-surface border border-default shadow-2xl overflow-hidden h-[94dvh] sm:h-auto sm:max-h-[92vh] flex flex-col"
           onClick={(e) => e.stopPropagation()}
         >
           {/* Header */}
           <div className="p-4 sm:p-5 border-b border-subtle flex items-start justify-between gap-3">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <h3 className="text-base sm:text-lg font-extrabold text-primary">
+                <h3 className="text-lg sm:text-xl font-extrabold text-primary tracking-tight">
                   {trade.symbol}
                 </h3>
                 <span
-                  className={`text-[10px] font-bold px-2 py-0.5 rounded uppercase ${
+                  className={`text-[10px] font-extrabold px-2 py-0.5 rounded uppercase ${
                     trade.direction === "BUY"
                       ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
                       : "bg-rose-500/15 text-rose-600 dark:text-rose-400"
@@ -350,11 +354,11 @@ export default function CombinedTradeModal({
                 </span>
                 {isCombined && (
                   <span className="text-[11px] font-mono tabular-nums font-bold px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
-                    {trade.combined_entries!.length} Combined Entries
+                    {trade.combined_entries!.length} Entries
                   </span>
                 )}
                 {activeStrategy && (
-                  <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20">
+                  <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20">
                     {activeStrategy.name}
                   </span>
                 )}
@@ -364,7 +368,7 @@ export default function CombinedTradeModal({
                   </span>
                 )}
               </div>
-              <p className="text-xs font-mono tabular-nums text-muted mt-1">
+              <p className="text-xs font-mono tabular-nums text-secondary mt-1">
                 {getLocalJsDate(trade.open_time)
                   ? `${formatTradeDate(trade.open_time)} → ${formatTradeDate(trade.close_time)} · ${getTradeDuration(trade.open_time, trade.close_time)}`
                   : formatTradeDate(trade.close_time)}
@@ -381,9 +385,9 @@ export default function CombinedTradeModal({
             </button>
           </div>
 
-          {/* Summary Bar */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-4 bg-base/50 border-b border-subtle">
-            <div className="min-w-0">
+          {/* Clean Summary Strip (Full prices, zero truncation) */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 px-4 py-3 bg-base/60 border-b border-subtle">
+            <div>
               <span className="text-[10px] font-bold uppercase text-muted block">
                 {isCombined ? "Total " : ""}{isDomestic ? "Qty" : "Lots"}
               </span>
@@ -391,28 +395,28 @@ export default function CombinedTradeModal({
                 {isDomestic ? totalQty : Number(totalQty).toFixed(2)}
               </span>
             </div>
-            <div className="min-w-0">
+            <div>
               <span className="text-[10px] font-bold uppercase text-muted block">
-                {isCombined ? "Weighted Avg" : "Entry → Exit"}
+                Entry Price
               </span>
-              <span className="text-xs sm:text-sm font-mono tabular-nums font-bold text-primary block truncate">
-                {formatPrice(trade.open_price)} → {formatPrice(trade.close_price)}
+              <span className="text-xs sm:text-sm font-mono tabular-nums font-bold text-primary">
+                {formatPrice(trade.open_price)}
               </span>
             </div>
-            <div className="min-w-0">
+            <div>
               <span className="text-[10px] font-bold uppercase text-muted block">
-                Fees &amp; Swap
+                Exit Price
               </span>
-              <span className="text-xs sm:text-sm font-mono tabular-nums font-semibold text-secondary block">
-                {formatMoney((trade.commission || 0) + Math.abs(trade.swap || 0))}
+              <span className="text-xs sm:text-sm font-mono tabular-nums font-bold text-primary">
+                {formatPrice(trade.close_price)}
               </span>
             </div>
-            <div className="text-right min-w-0">
+            <div className="sm:text-right">
               <span className="text-[10px] font-bold uppercase text-muted block">
-                {isCombined ? "Combined Net P&L" : "Net P&L"}
+                Net P&amp;L
               </span>
               <span
-                className={`text-sm sm:text-base font-mono tabular-nums font-extrabold ${
+                className={`text-base font-mono tabular-nums font-extrabold ${
                   totalNet >= 0
                     ? "text-emerald-600 dark:text-emerald-400"
                     : "text-rose-600 dark:text-rose-400"
@@ -424,336 +428,465 @@ export default function CombinedTradeModal({
             </div>
           </div>
 
-          {/* Individual Pyramided Entries + Execution Telemetry */}
-          <div className="p-4 overflow-y-auto space-y-3">
-            {/* Liquidity Sweep, Fib Zone & C2C Breakeven Telemetry */}
-            <div className="rounded-xl bg-base border border-subtle p-3.5 space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-muted">
-                  Setup &amp; Breakeven (C2C) Telemetry
-                </span>
-                <Button
-                  type="button"
-                  variant="primary"
-                  size="sm"
-                  disabled={savingMeta}
-                  onClick={handleSaveTelemetry}
-                >
-                  {savingMeta ? "Saving..." : "Save Tags"}
-                </Button>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <select
-                  value={strategyId}
-                  onChange={(e) => setStrategyId(e.target.value)}
-                  className="bg-surface border border-default rounded-lg px-2.5 py-1.5 text-xs font-semibold text-primary focus:outline-none focus:border-blue-500"
-                  aria-label="Strategy / Setup"
-                >
-                  <option value="">Strategy: No Strategy Assigned</option>
-                  {strategies.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      Strategy: {s.name}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  value={sweepType}
-                  onChange={(e) => setSweepType(e.target.value as LiquiditySweepType)}
-                  className="bg-surface border border-default rounded-lg px-2.5 py-1.5 text-xs font-semibold text-primary focus:outline-none focus:border-blue-500"
-                >
-                  {LIQUIDITY_SWEEP_OPTIONS.map((o) => (
-                    <option key={o.value} value={o.value}>
-                      Sweep: {o.shortLabel}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  value={fibZone}
-                  onChange={(e) => setFibZone(e.target.value as FibZone)}
-                  className="bg-surface border border-default rounded-lg px-2.5 py-1.5 text-xs font-semibold text-primary focus:outline-none focus:border-blue-500"
-                >
-                  {FIB_ZONE_OPTIONS.map((o) => (
-                    <option key={o.value} value={o.value}>
-                      Fib: {o.label}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  value={tfConfirm}
-                  onChange={(e) => setTfConfirm(e.target.value as TimeframeConfirmation)}
-                  className="bg-surface border border-default rounded-lg px-2.5 py-1.5 text-xs font-semibold text-primary focus:outline-none focus:border-blue-500"
-                >
-                  {TF_CONFIRMATION_OPTIONS.map((o) => (
-                    <option key={o.value} value={o.value}>
-                      TF: {o.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
+          {/* Simple 3-Tab Switcher */}
+          <div className="px-4 pt-2.5 border-b border-subtle bg-elevated/40 flex items-center gap-1 overflow-x-auto no-scrollbar">
+            {[
+              { id: "chart", label: `Chart & Notes${screenshots.length > 0 ? ` (${screenshots.length})` : ""}`, icon: "la-image" },
+              { id: "entries", label: isCombined ? `Entries (${trade.combined_entries!.length})` : "Details", icon: "la-list-ul" },
+              { id: "tags", label: "Strategy & Tags", icon: "la-tags" },
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setModalTab(tab.id as any)}
+                className={`px-3.5 py-2 text-xs font-bold border-b-2 transition-colors whitespace-nowrap flex items-center gap-1.5 cursor-pointer ${
+                  modalTab === tab.id
+                    ? "border-blue-500 text-blue-600 dark:text-blue-400"
+                    : "border-transparent text-secondary hover:text-primary"
+                }`}
+              >
+                <i className={`las ${tab.icon} text-sm`} />
+                <span>{tab.label}</span>
+              </button>
+            ))}
+          </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                <label className="inline-flex items-center gap-2 text-xs font-semibold text-primary cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={c2cMoved}
-                    onChange={(e) => setC2cMoved(e.target.checked)}
-                    className="rounded border-default text-blue-600 focus:ring-blue-500"
+          {/* Tab Content */}
+          <div className="p-4 overflow-y-auto space-y-4 flex-1">
+            {modalTab === "chart" && (
+              <div className="space-y-4">
+                {/* Large Chart Viewer */}
+                <div className="rounded-xl bg-base border border-default p-3.5 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-primary flex items-center gap-1.5">
+                      <i className="las la-chart-area text-blue-500 text-base" />
+                      Trade Chart / Screenshots ({screenshots.length})
+                    </span>
+                    <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer transition-colors">
+                      <i className={`las ${uploadingShots ? "la-spinner la-spin" : "la-camera"} text-sm`} />
+                      <span>{uploadingShots ? "Uploading..." : "+ Add Screenshot"}</span>
+                      <input
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp,image/gif"
+                        multiple
+                        disabled={uploadingShots}
+                        onChange={handleUploadScreenshots}
+                        className="hidden"
+                      />
+                    </label>
+                  </div>
+
+                  {screenshots.length === 0 ? (
+                    <div className="rounded-xl border border-dashed border-default bg-surface py-10 px-4 text-center space-y-2">
+                      <i className="las la-image text-3xl text-muted block" />
+                      <p className="text-xs font-semibold text-secondary">
+                        No chart screenshot added yet
+                      </p>
+                      <p className="text-[11px] text-muted">
+                        Tap &ldquo;+ Add Screenshot&rdquo; above to attach one or multiple charts for this trade.
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="space-y-2.5">
+                      {(() => {
+                        const safeIdx = Math.min(activeShotIdx, screenshots.length - 1);
+                        const activeUrl = screenshots[safeIdx];
+                        return (
+                          <div className="relative rounded-xl overflow-hidden border border-default bg-slate-950 flex items-center justify-center min-h-[220px] sm:min-h-[300px]">
+                            <img
+                              src={activeUrl}
+                              alt={`Chart screenshot ${safeIdx + 1}`}
+                              onClick={() => setLightboxUrl(activeUrl)}
+                              className="w-full max-h-[46dvh] sm:max-h-[380px] object-contain cursor-zoom-in"
+                            />
+                            {screenshots.length > 1 && (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setActiveShotIdx(
+                                      (safeIdx - 1 + screenshots.length) % screenshots.length
+                                    )
+                                  }
+                                  aria-label="Previous screenshot"
+                                  className="absolute left-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/70 hover:bg-black text-white flex items-center justify-center cursor-pointer"
+                                >
+                                  <i className="las la-angle-left text-base" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setActiveShotIdx((safeIdx + 1) % screenshots.length)
+                                  }
+                                  aria-label="Next screenshot"
+                                  className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/70 hover:bg-black text-white flex items-center justify-center cursor-pointer"
+                                >
+                                  <i className="las la-angle-right text-base" />
+                                </button>
+                              </>
+                            )}
+                            <div className="absolute top-2.5 right-2.5 flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => setLightboxUrl(activeUrl)}
+                                title="Zoom full screen"
+                                className="px-2.5 py-1.5 rounded-lg bg-black/75 hover:bg-black text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                              >
+                                <i className="las la-expand text-xs" />
+                                <span>Zoom</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  handleRemoveScreenshot(activeUrl);
+                                  setActiveShotIdx(0);
+                                }}
+                                title="Remove screenshot"
+                                className="px-2.5 py-1.5 rounded-lg bg-rose-600/90 hover:bg-rose-600 text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                              >
+                                <i className="las la-trash text-xs" />
+                                <span className="hidden sm:inline">Remove</span>
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })()}
+
+                      {screenshots.length > 1 && (
+                        <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
+                          {screenshots.map((url, idx) => (
+                            <button
+                              key={`${url}-${idx}`}
+                              type="button"
+                              onClick={() => setActiveShotIdx(idx)}
+                              className={`relative w-20 h-14 rounded-lg overflow-hidden border-2 shrink-0 bg-slate-950 cursor-pointer transition-all ${
+                                idx === Math.min(activeShotIdx, screenshots.length - 1)
+                                  ? "border-blue-500 scale-[1.02]"
+                                  : "border-default opacity-70 hover:opacity-100"
+                              }`}
+                            >
+                              <img
+                                src={url}
+                                alt={`Thumbnail ${idx + 1}`}
+                                className="w-full h-full object-contain"
+                              />
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {/* Notes Card */}
+                <div className="rounded-xl bg-base border border-default p-3.5 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="text-xs font-bold text-primary">
+                      Trade Notes
+                    </label>
+                    <Button
+                      type="button"
+                      variant="primary"
+                      size="sm"
+                      disabled={savingMeta}
+                      onClick={handleSaveTelemetry}
+                    >
+                      {savingMeta ? "Saving..." : "Save Notes"}
+                    </Button>
+                  </div>
+                  <textarea
+                    rows={3}
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
+                    placeholder="Write why you took this trade, what worked, or any mistake..."
+                    className="w-full bg-surface border border-default rounded-lg px-3 py-2 text-xs sm:text-sm text-primary placeholder:text-muted focus:outline-none focus:border-blue-500 resize-none"
                   />
-                  Moved SL to Breakeven (C2C)
-                </label>
-                {c2cMoved && (
-                  <select
-                    value={c2cTiming}
-                    onChange={(e) =>
-                      setC2cTiming(e.target.value as NonNullable<BreakevenState["timing"]>)
-                    }
-                    className="bg-surface border border-default rounded-lg px-2.5 py-1 text-xs font-semibold text-amber-600 dark:text-amber-400 focus:outline-none focus:border-blue-500"
-                  >
-                    <option value="BEFORE_SWEEP">Before Sweep</option>
-                    <option value="AFTER_SWEEP">After Sweep</option>
-                    <option value="AT_1R">At 1R</option>
-                    <option value="AT_TARGET">Near Target</option>
-                  </select>
-                )}
-              </div>
-
-              <div className="pt-1">
-                <label className="block text-[10px] font-bold uppercase tracking-wider text-muted mb-1">
-                  Execution Notes
-                </label>
-                <textarea
-                  rows={2}
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  placeholder="Add execution notes, emotions, or post-trade review..."
-                  className="w-full bg-surface border border-default rounded-lg px-3 py-2 text-xs text-primary placeholder:text-muted focus:outline-none focus:border-blue-500 resize-none"
-                />
-              </div>
-
-              {/* Multiple Trade Screenshots */}
-              <div className="pt-2 border-t border-subtle space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-muted">
-                    Trade Screenshots ({screenshots.length})
-                  </span>
-                  <label className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold cursor-pointer transition-colors">
-                    <i className={`las ${uploadingShots ? "la-spinner la-spin" : "la-camera"} text-sm`} />
-                    <span>{uploadingShots ? "Uploading..." : "+ Add Screenshots"}</span>
-                    <input
-                      type="file"
-                      accept="image/png,image/jpeg,image/webp,image/gif"
-                      multiple
-                      disabled={uploadingShots}
-                      onChange={handleUploadScreenshots}
-                      className="hidden"
-                    />
-                  </label>
                 </div>
-
-                {screenshots.length > 0 && (
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-                    {screenshots.map((url, idx) => (
-                      <div
-                        key={`${url}-${idx}`}
-                        className="relative group rounded-xl overflow-hidden border border-default bg-slate-950/80 aspect-video"
-                      >
-                        <img
-                          src={url}
-                          alt={`Trade screenshot ${idx + 1}`}
-                          onClick={() => setLightboxUrl(url)}
-                          className="w-full h-full object-contain cursor-pointer hover:opacity-90 transition-opacity"
-                        />
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleRemoveScreenshot(url);
-                          }}
-                          title="Remove screenshot"
-                          aria-label="Remove screenshot"
-                          className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-black/75 hover:bg-rose-600 text-white flex items-center justify-center text-xs cursor-pointer transition-colors"
-                        >
-                          <i className="las la-times" />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Single Trade Execution Breakdown */}
-            {!isCombined && (
-              <div className="rounded-xl bg-base border border-subtle p-3.5 space-y-2.5">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-muted block">
-                  Execution Breakdown
-                </span>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
-                  <div>
-                    <span className="text-[10px] text-muted uppercase block">Gross P&amp;L</span>
-                    <span className={`font-mono tabular-nums font-bold ${(trade.profit_loss || 0) >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}`}>
-                      {(trade.profit_loss || 0) >= 0 ? "+" : "-"}{formatMoney(trade.profit_loss || 0)}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-[10px] text-muted uppercase block">Duration</span>
-                    <span className="font-mono tabular-nums font-semibold text-primary">
-                      {getTradeDuration(trade.open_time, trade.close_time)}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-[10px] text-muted uppercase block">Pips / Points</span>
-                    <span className="font-mono tabular-nums font-semibold text-primary">
-                      {trade.pips ? `${trade.pips > 0 ? "+" : ""}${trade.pips}` : "—"}
-                    </span>
-                  </div>
-                </div>
-                {trade.mistake_tags && trade.mistake_tags.length > 0 && (
-                  <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-subtle">
-                    <span className="text-[10px] font-bold uppercase text-muted mr-1">Mistakes:</span>
-                    {trade.mistake_tags.map((m, i) => (
-                      <span key={i} className="text-[10px] font-semibold px-2 py-0.5 rounded bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20">
-                        {m}
-                      </span>
-                    ))}
-                  </div>
-                )}
               </div>
             )}
 
-            {(trade.combined_entries || []).map((entry, idx) => {
-              const entryNet = isDomestic
-                ? entry.net_pnl ?? entry.profit_loss ?? 0
-                : (entry.profit_loss || 0) - (entry.commission || 0);
-              const isWin = entryNet >= 0;
+            {modalTab === "tags" && (
+              <div className="rounded-xl bg-base border border-default p-4 space-y-4">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <h4 className="text-xs sm:text-sm font-bold text-primary">
+                      Strategy &amp; Setup Tags
+                    </h4>
+                    <p className="text-[11px] text-secondary">
+                      Tag your setup so Analytics can track what works best.
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="primary"
+                    size="sm"
+                    disabled={savingMeta}
+                    onClick={handleSaveTelemetry}
+                  >
+                    {savingMeta ? "Saving..." : "Save Tags"}
+                  </Button>
+                </div>
 
-              return (
-                <div
-                  key={`${entry.id}-${idx}`}
-                  className="rounded-xl bg-base border border-subtle p-3.5 space-y-2"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span className="px-2 py-0.5 rounded-md bg-surface border border-default text-[11px] font-mono font-bold text-primary">
-                        Entry #{idx + 1}
-                      </span>
-                      <span className="text-xs font-mono text-secondary">
-                        {isDomestic ? "Qty" : "Lots"}:{" "}
-                        <strong className="text-primary">
-                          {isDomestic ? entry.size : Number(entry.size).toFixed(2)}
-                        </strong>
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <span
-                        className={`text-sm font-mono font-extrabold shrink-0 ${
-                          isWin
-                            ? "text-emerald-600 dark:text-emerald-400"
-                            : "text-rose-600 dark:text-rose-400"
-                        }`}
-                      >
-                        {isWin ? "+" : "-"}
-                        {formatMoney(entryNet)}
-                      </span>
-                      <button
-                        type="button"
-                        disabled={deletingEntryIdx === idx}
-                        onClick={() => handleDeleteCombinedEntry(idx)}
-                        title={`Delete Entry #${idx + 1}`}
-                        aria-label={`Delete Entry #${idx + 1}`}
-                        className="p-1.5 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 transition-colors cursor-pointer disabled:opacity-50"
-                      >
-                        <i className={`las ${deletingEntryIdx === idx ? "la-spinner la-spin" : "la-trash"} text-base`} />
-                      </button>
-                    </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-bold text-secondary mb-1">
+                      Strategy
+                    </label>
+                    <select
+                      value={strategyId}
+                      onChange={(e) => setStrategyId(e.target.value)}
+                      className="w-full bg-surface border border-default rounded-lg px-3 py-2 text-xs font-semibold text-primary focus:outline-none focus:border-blue-500"
+                    >
+                      <option value="">No Strategy Assigned</option>
+                      {strategies.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.name}
+                        </option>
+                      ))}
+                    </select>
                   </div>
 
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-[11px] font-mono text-secondary">
-                    {getLocalJsDate(entry.open_time) ? (
-                      <>
-                        <span>
-                          <strong className="text-primary">Open:</strong>{" "}
-                          {formatTradeDate(entry.open_time)}
-                        </span>
-                        <span>
-                          <strong className="text-primary">Close:</strong>{" "}
-                          {formatTradeDate(entry.close_time)}
-                        </span>
-                      </>
-                    ) : (
-                      <span>
-                        <strong className="text-primary">Time:</strong>{" "}
-                        {formatTradeDate(entry.close_time)}
-                      </span>
-                    )}
+                  <div>
+                    <label className="block text-[11px] font-bold text-secondary mb-1">
+                      Liquidity Sweep
+                    </label>
+                    <select
+                      value={sweepType}
+                      onChange={(e) => setSweepType(e.target.value as LiquiditySweepType)}
+                      className="w-full bg-surface border border-default rounded-lg px-3 py-2 text-xs font-semibold text-primary focus:outline-none focus:border-blue-500"
+                    >
+                      {LIQUIDITY_SWEEP_OPTIONS.map((o) => (
+                        <option key={o.value} value={o.value}>
+                          {o.shortLabel}
+                        </option>
+                      ))}
+                    </select>
                   </div>
 
-                  <div className="text-[11px] font-mono text-secondary flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-subtle">
-                    <span>
-                      Price: <strong className="text-primary">{formatPrice(entry.open_price)}</strong> →{" "}
-                      <strong className="text-primary">{formatPrice(entry.close_price)}</strong>
-                    </span>
-                    {entry.notes && (
-                      <span className="text-muted truncate max-w-xs">{entry.notes}</span>
-                    )}
+                  <div>
+                    <label className="block text-[11px] font-bold text-secondary mb-1">
+                      Fibonacci Zone
+                    </label>
+                    <select
+                      value={fibZone}
+                      onChange={(e) => setFibZone(e.target.value as FibZone)}
+                      className="w-full bg-surface border border-default rounded-lg px-3 py-2 text-xs font-semibold text-primary focus:outline-none focus:border-blue-500"
+                    >
+                      {FIB_ZONE_OPTIONS.map((o) => (
+                        <option key={o.value} value={o.value}>
+                          {o.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-secondary mb-1">
+                      Timeframe Confirmation
+                    </label>
+                    <select
+                      value={tfConfirm}
+                      onChange={(e) => setTfConfirm(e.target.value as TimeframeConfirmation)}
+                      className="w-full bg-surface border border-default rounded-lg px-3 py-2 text-xs font-semibold text-primary focus:outline-none focus:border-blue-500"
+                    >
+                      {TF_CONFIRMATION_OPTIONS.map((o) => (
+                        <option key={o.value} value={o.value}>
+                          {o.label}
+                        </option>
+                      ))}
+                    </select>
                   </div>
                 </div>
-              );
-            })}
+
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-subtle">
+                  <label className="inline-flex items-center gap-2 text-xs font-semibold text-primary cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={c2cMoved}
+                      onChange={(e) => setC2cMoved(e.target.checked)}
+                      className="rounded border-default text-blue-600 focus:ring-blue-500"
+                    />
+                    Moved SL to Breakeven (C2C)
+                  </label>
+                  {c2cMoved && (
+                    <select
+                      value={c2cTiming}
+                      onChange={(e) =>
+                        setC2cTiming(e.target.value as NonNullable<BreakevenState["timing"]>)
+                      }
+                      className="bg-surface border border-default rounded-lg px-2.5 py-1.5 text-xs font-semibold text-amber-600 dark:text-amber-400 focus:outline-none focus:border-blue-500"
+                    >
+                      <option value="BEFORE_SWEEP">Before Sweep</option>
+                      <option value="AFTER_SWEEP">After Sweep</option>
+                      <option value="AT_1R">At 1R</option>
+                      <option value="AT_TARGET">Near Target</option>
+                    </select>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {modalTab === "entries" && (
+              <div className="space-y-3">
+                {/* Single Trade Execution Breakdown */}
+                {!isCombined && (
+                  <div className="rounded-xl bg-base border border-subtle p-4 space-y-3">
+                    <span className="text-xs font-bold text-primary block">
+                      Trade Execution Breakdown
+                    </span>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                      <div>
+                        <span className="text-[10px] text-muted uppercase block">Gross P&amp;L</span>
+                        <span className={`font-mono tabular-nums font-bold ${(trade.profit_loss || 0) >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}`}>
+                          {(trade.profit_loss || 0) >= 0 ? "+" : "-"}{formatMoney(trade.profit_loss || 0)}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-[10px] text-muted uppercase block">Fees &amp; Swap</span>
+                        <span className="font-mono tabular-nums font-semibold text-secondary">
+                          {formatMoney((trade.commission || 0) + Math.abs(trade.swap || 0))}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-[10px] text-muted uppercase block">Duration</span>
+                        <span className="font-mono tabular-nums font-semibold text-primary">
+                          {getTradeDuration(trade.open_time, trade.close_time)}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-[10px] text-muted uppercase block">Pips / Points</span>
+                        <span className="font-mono tabular-nums font-semibold text-primary">
+                          {trade.pips ? `${trade.pips > 0 ? "+" : ""}${trade.pips}` : "—"}
+                        </span>
+                      </div>
+                    </div>
+                    {trade.mistake_tags && trade.mistake_tags.length > 0 && (
+                      <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-subtle">
+                        <span className="text-[10px] font-bold uppercase text-muted mr-1">Mistakes:</span>
+                        {trade.mistake_tags.map((m, i) => (
+                          <span key={i} className="text-[10px] font-semibold px-2 py-0.5 rounded bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20">
+                            {m}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {(trade.combined_entries || []).map((entry, idx) => {
+                  const entryNet = isDomestic
+                    ? entry.net_pnl ?? entry.profit_loss ?? 0
+                    : (entry.profit_loss || 0) - (entry.commission || 0);
+                  const isWin = entryNet >= 0;
+
+                  return (
+                    <div
+                      key={`${entry.id}-${idx}`}
+                      className="rounded-xl bg-base border border-subtle p-3.5 space-y-2"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="px-2 py-0.5 rounded-md bg-surface border border-default text-[11px] font-mono font-bold text-primary">
+                            Entry #{idx + 1}
+                          </span>
+                          <span className="text-xs font-mono text-secondary">
+                            {isDomestic ? "Qty" : "Lots"}:{" "}
+                            <strong className="text-primary">
+                              {isDomestic ? entry.size : Number(entry.size).toFixed(2)}
+                            </strong>
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span
+                            className={`text-sm font-mono font-extrabold shrink-0 ${
+                              isWin
+                                ? "text-emerald-600 dark:text-emerald-400"
+                                : "text-rose-600 dark:text-rose-400"
+                            }`}
+                          >
+                            {isWin ? "+" : "-"}
+                            {formatMoney(entryNet)}
+                          </span>
+                          <button
+                            type="button"
+                            disabled={deletingEntryIdx === idx}
+                            onClick={() => handleDeleteCombinedEntry(idx)}
+                            title={`Delete Entry #${idx + 1}`}
+                            aria-label={`Delete Entry #${idx + 1}`}
+                            className="w-7 h-7 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 border border-rose-500/25 flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50"
+                          >
+                            <i className={`las ${deletingEntryIdx === idx ? "la-spinner la-spin" : "la-trash"} text-sm`} />
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] font-mono text-secondary pt-1 border-t border-subtle">
+                        <span>
+                          {getLocalJsDate(entry.open_time)
+                            ? `${formatTradeDate(entry.open_time)} → ${formatTradeDate(entry.close_time)}`
+                            : formatTradeDate(entry.close_time)}
+                        </span>
+                        <span>
+                          <strong className="text-primary">{formatPrice(entry.open_price)}</strong> →{" "}
+                          <strong className="text-primary">{formatPrice(entry.close_price)}</strong>
+                        </span>
+                      </div>
+                      {entry.notes && (
+                        <p className="text-[11px] text-muted truncate">{entry.notes}</p>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
-          {/* Footer with Replay, Share & Uncombine */}
-          <div className="p-4 border-t border-subtle flex flex-wrap items-center justify-between gap-2 bg-base/40">
-            <span className="text-[11px] text-muted">
+          {/* Compact Single-Row Footer */}
+          <div className="px-3.5 py-2.5 sm:px-4 sm:py-3 border-t border-subtle flex items-center justify-between gap-2 bg-base/60 pb-[max(0.65rem,env(safe-area-inset-bottom))]">
+            <span className="text-[11px] text-muted hidden sm:inline">
               {isCombined
                 ? `Merged ${trade.combined_entries!.length} entries into 1 trade`
                 : `Trade ID: ${trade.id.slice(0, 12)}`}
             </span>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center justify-between sm:justify-end gap-1.5 w-full sm:w-auto">
               <Link
                 href={`/trade/${trade.id}`}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition-colors"
+                className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1 px-2.5 py-2 sm:py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-colors"
               >
                 <i className="las la-play-circle text-sm" />
-                Replay
+                <span>Replay</span>
               </Link>
               {onShare && (
-                <Button
+                <button
                   type="button"
-                  variant="outline"
-                  size="sm"
                   onClick={() => onShare(trade)}
-                  leftIcon={<i className="las la-share-alt text-sm" />}
+                  className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1 px-2.5 py-2 sm:py-1.5 rounded-lg bg-surface border border-default hover:border-blue-500/40 text-primary text-xs font-semibold cursor-pointer"
                 >
-                  Share
-                </Button>
+                  <i className="las la-share-alt text-sm" />
+                  <span>Share</span>
+                </button>
               )}
               {onUncombined && isCombined && (
-                <Button
+                <button
                   type="button"
-                  variant="outline"
-                  size="sm"
                   disabled={splitting}
                   onClick={handleUncombine}
-                  className="text-amber-600 dark:text-amber-400 border-amber-500/30 hover:bg-amber-500/10"
+                  className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1 px-2.5 py-2 sm:py-1.5 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-amber-600 dark:text-amber-400 text-xs font-bold cursor-pointer disabled:opacity-50"
                 >
-                  {splitting ? "Splitting..." : "Uncombine"}
-                </Button>
+                  <i className="las la-unlink text-sm" />
+                  <span>{splitting ? "..." : "Split"}</span>
+                </button>
               )}
-              <Button
+              <button
                 type="button"
-                variant="outline"
-                size="sm"
                 disabled={deletingTrade}
                 onClick={handleDeleteWholeTrade}
-                className="text-rose-600 dark:text-rose-400 border-rose-500/30 hover:bg-rose-500/10"
-                leftIcon={<i className="las la-trash text-sm" />}
+                className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1 px-2.5 py-2 sm:py-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-600 dark:text-rose-400 text-xs font-bold cursor-pointer disabled:opacity-50"
+                title="Delete trade"
               >
-                {deletingTrade ? "Deleting..." : "Delete"}
-              </Button>
-              <Button type="button" variant="secondary" size="sm" onClick={onClose}>
-                Close
-              </Button>
+                <i className={`las ${deletingTrade ? "la-spinner la-spin" : "la-trash"} text-sm`} />
+                <span>{deletingTrade ? "..." : "Delete"}</span>
+              </button>
             </div>
           </div>
         </div>

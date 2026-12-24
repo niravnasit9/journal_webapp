@@ -21,8 +21,10 @@ import { formatTradeDate, getLocalJsDate, getTradeDuration } from "@/lib/dateUti
 import { useUiStore } from "@/store/useUiStore";
 import ShareTradeModal from "@/components/dashboard/ShareTradeModal";
 import CombinedTradeModal from "@/components/dashboard/CombinedTradeModal";
+import PyramidedToast from "@/components/dashboard/PyramidedToast";
 import { WorkspaceBadge } from "@/components/shared/WorkspaceBadge";
 import { LIQUIDITY_SWEEP_OPTIONS } from "@/config/strategies";
+import { deleteManualTradeClient } from "@/lib/tradeClientActions";
 
 
 export default function TradesPage() {
@@ -41,6 +43,27 @@ export default function TradesPage() {
   const [inspectedCombinedTrade, setInspectedCombinedTrade] = useState<TradeDoc | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [combining, setCombining] = useState(false);
+  const [deletingTradeId, setDeletingTradeId] = useState<string | null>(null);
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+  const [mobileSelectMode, setMobileSelectMode] = useState(false);
+  const [bulkDeleting, setBulkDeleting] = useState(false);
+
+  const handleDeleteTrade = async (trade: TradeDoc) => {
+    if (!window.confirm(`Delete ${trade.symbol} (${trade.direction}) trade permanently?`)) return;
+    setDeletingTradeId(trade.id);
+    try {
+      if (!(isDemoMode || role === "admin")) {
+        const res = await deleteManualTradeClient(trade.id, trade.account_id);
+        if (!res.success) throw new Error(res.error || "Failed to delete trade");
+      }
+      setTrades((prev) => prev.filter((t) => t.id !== trade.id));
+      toast.success("Trade deleted");
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to delete trade");
+    } finally {
+      setDeletingTradeId(null);
+    }
+  };
   const [dismissedClusters, setDismissedClusters] = useState<string[]>([]);
   const [sweepFilter, setSweepFilter] = useState<string>("ALL");
   const [directionFilter, setDirectionFilter] = useState<"ALL" | "BUY" | "SELL">("ALL");
@@ -62,6 +85,29 @@ export default function TradesPage() {
       fetchGlobalTrades();
     }
   }, [user, role, isDemoMode]);
+
+  const handleBulkDeleteSelected = async () => {
+    const picked = trades.filter((t) => selectedIds.includes(t.id));
+    if (picked.length === 0) return;
+    if (!window.confirm(`Delete ${picked.length} selected trade${picked.length > 1 ? "s" : ""} permanently?`)) return;
+    setBulkDeleting(true);
+    try {
+      if (!(isDemoMode || role === "admin")) {
+        for (const t of picked) {
+          const res = await deleteManualTradeClient(t.id, t.account_id);
+          if (!res.success) throw new Error(res.error || "Failed to delete trade");
+        }
+      }
+      const delSet = new Set(selectedIds);
+      setTrades((prev) => prev.filter((t) => !delSet.has(t.id)));
+      setSelectedIds([]);
+      toast.success(`Deleted ${picked.length} trade${picked.length > 1 ? "s" : ""}`);
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to delete selected trades");
+    } finally {
+      setBulkDeleting(false);
+    }
+  };
 
   const fetchGlobalTrades = async () => {
     try {
@@ -343,154 +389,168 @@ export default function TradesPage() {
     return { totalNet, totalFees, wr, wins, losses, profitFactor, avgWin, avgLoss };
   }, [filteredTrades, isDomestic]);
 
+  const activeAdvancedFilterCount =
+    (selectedAccountId !== "ALL" ? 1 : 0) +
+    (strategyFilter !== "ALL" ? 1 : 0) +
+    (sweepFilter !== "ALL" ? 1 : 0) +
+    (sortBy !== "newest" ? 1 : 0) +
+    (isDomestic && !includeIpos ? 1 : 0);
+
   return (
-    <div className="w-full min-w-0 space-y-4 max-w-7xl mx-auto animate-in fade-in font-sans pb-10">
-      {/* Cockpit Hero Header */}
-      <div className="rounded-2xl bg-surface border border-default overflow-hidden shadow-sm">
-        <div className={`h-1 w-full ${isDomestic ? "bg-emerald-600" : "bg-blue-600"}`} />
-        <div className="px-5 py-4 sm:px-6 sm:py-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="flex items-center gap-3.5">
-            <div className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 ${
-              isDomestic
-                ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-600 dark:text-emerald-400"
-                : "bg-blue-500/10 border-blue-500/20 text-blue-600 dark:text-blue-400"
-            }`}>
-              <i className="las la-book-open text-xl" />
+    <div className="w-full min-w-0 space-y-4 max-w-7xl mx-auto animate-in fade-in font-sans pb-24 sm:pb-12">
+      {/* Floating Pyramided Trades Notification (auto-hides after 5s) */}
+      <PyramidedToast
+        clusters={pyramidedClusters}
+        combining={combining}
+        onCombine={handleCombineGroup}
+        onDismissCluster={(key) => setDismissedClusters((prev) => [...prev, key])}
+      />
+
+      {/* Sleek Minimal Top Bar */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+        <div className="flex items-center justify-between gap-3 min-w-0">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <h1 className="text-xl sm:text-2xl font-extrabold text-primary tracking-tight truncate">
+                {isDomestic ? "Domestic" : "Global"} Trades
+              </h1>
+              <span className="text-xs font-mono tabular-nums font-bold px-2.5 py-0.5 rounded-full bg-surface border border-default text-secondary shrink-0">
+                {filteredTrades.length}
+              </span>
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-lg sm:text-xl font-extrabold text-primary tracking-tight">
-                  {isDomestic ? "Domestic" : "Global"} Trade Ledger
-                </h1>
-                <span className="text-[11px] font-mono tabular-nums px-2 py-0.5 rounded-full bg-base border border-default text-secondary">
-                  {filteredTrades.length} {filteredTrades.length === 1 ? "trade" : "trades"}
-                </span>
-              </div>
-              <p className="text-secondary text-xs mt-0.5">
-                Inspect, filter, combine pyramided entries, and share verified executions across your {isDomestic ? "Domestic (INR)" : "Global (USD)"} accounts.
-              </p>
-            </div>
+            <p className="text-xs text-muted mt-0.5 truncate">
+              Tap any execution to inspect charts, notes, or entries
+            </p>
           </div>
+        </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="flex items-center bg-base border border-default rounded-xl p-0.5">
-              <button
-                type="button"
-                onClick={() => setWorkspace("GLOBAL")}
-                className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
-                  !isDomestic ? "bg-blue-600 text-white shadow-sm" : "text-secondary hover:text-primary"
-                }`}
-              >
-                Global (USD)
-              </button>
-              <button
-                type="button"
-                onClick={() => setWorkspace("DOMESTIC")}
-                className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
-                  isDomestic ? "bg-emerald-600 text-white shadow-sm" : "text-secondary hover:text-primary"
-                }`}
-              >
-                Domestic (INR)
-              </button>
-            </div>
-
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleExportCSV}
-              className={!isProOrElite ? "opacity-75" : ""}
-              leftIcon={<i className={`las ${isProOrElite ? "la-download" : "la-lock"} text-base`} />}
+        <div className="flex items-center justify-between sm:justify-end gap-2">
+          <div className="grid grid-cols-2 sm:flex items-center bg-surface border border-default rounded-xl p-1 flex-1 sm:flex-initial">
+            <button
+              type="button"
+              onClick={() => setWorkspace("GLOBAL")}
+              className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer text-center ${
+                !isDomestic ? "bg-blue-600 text-white shadow-sm" : "text-secondary hover:text-primary"
+              }`}
             >
-              Export CSV
-            </Button>
+              Global
+            </button>
+            <button
+              type="button"
+              onClick={() => setWorkspace("DOMESTIC")}
+              className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer text-center ${
+                isDomestic ? "bg-emerald-600 text-white shadow-sm" : "text-secondary hover:text-primary"
+              }`}
+            >
+              Domestic
+            </button>
           </div>
+
+          <button
+            type="button"
+            onClick={handleExportCSV}
+            title="Export CSV"
+            className={`h-9 px-3 rounded-xl bg-surface border border-default hover:border-strong text-xs font-bold text-primary inline-flex items-center gap-1.5 cursor-pointer shrink-0 ${
+              !isProOrElite ? "opacity-75" : ""
+            }`}
+          >
+            <i className={`las ${isProOrElite ? "la-download" : "la-lock"} text-base`} />
+            <span className="hidden sm:inline">Export</span>
+          </button>
         </div>
       </div>
 
-      {/* Institutional 4-Card KPI Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="rounded-xl bg-surface border border-default px-4 py-3.5 flex flex-col justify-between">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-muted">Total Trades</span>
-            <span className="text-[11px] font-mono tabular-nums text-secondary">
-              <span className="text-emerald-600 dark:text-emerald-400 font-semibold">{summaryStats.wins}W</span>
-              {" · "}
-              <span className="text-rose-600 dark:text-rose-400 font-semibold">{summaryStats.losses}L</span>
-            </span>
-          </div>
-          <span className="text-xl font-mono tabular-nums font-extrabold text-primary mt-1.5">
-            {filteredTrades.length}
-          </span>
-        </div>
-
-        <div className="rounded-xl bg-surface border border-default px-4 py-3.5 min-w-0 flex flex-col justify-between">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-muted">Net P&amp;L</span>
+      {/* Unified Performance Summary Strip */}
+      <div className="rounded-2xl bg-surface border border-default p-4 sm:p-5 shadow-sm">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 lg:gap-6 items-center">
+          <div className="col-span-2 lg:col-span-1 flex items-center justify-between lg:block pb-3 lg:pb-0 border-b lg:border-b-0 lg:border-r border-subtle lg:pr-5">
+            <div>
+              <span className="text-[10px] font-bold uppercase tracking-wider text-muted block">
+                Net Performance
+              </span>
+              <span
+                className={`text-2xl sm:text-3xl font-mono tabular-nums font-black tracking-tight mt-0.5 block ${
+                  summaryStats.totalNet >= 0
+                    ? "text-emerald-600 dark:text-emerald-400"
+                    : "text-rose-600 dark:text-rose-400"
+                }`}
+              >
+                {summaryStats.totalNet >= 0 ? "+" : "-"}
+                {currencySymbol}
+                {Math.abs(summaryStats.totalNet).toLocaleString(isDomestic ? "en-IN" : "en-US", {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                })}
+              </span>
+            </div>
             {summaryStats.totalFees > 0 && (
-              <span className="text-[10px] font-mono tabular-nums text-muted truncate">
-                Fees: {currencySymbol}{summaryStats.totalFees.toLocaleString(isDomestic ? "en-IN" : "en-US", { maximumFractionDigits: 0 })}
+              <span className="text-[11px] font-mono tabular-nums text-muted lg:mt-1 block">
+                Fees: {currencySymbol}
+                {summaryStats.totalFees.toLocaleString(isDomestic ? "en-IN" : "en-US", {
+                  maximumFractionDigits: 2,
+                })}
               </span>
             )}
           </div>
-          <span
-            className={`text-xl font-mono tabular-nums font-extrabold mt-1.5 truncate ${
-              summaryStats.totalNet >= 0
-                ? "text-emerald-600 dark:text-emerald-400"
-                : "text-rose-600 dark:text-rose-400"
-            }`}
-          >
-            {summaryStats.totalNet >= 0 ? "+" : "-"}
-            {currencySymbol}
-            {Math.abs(summaryStats.totalNet).toLocaleString(isDomestic ? "en-IN" : "en-US", {
-              minimumFractionDigits: 2,
-              maximumFractionDigits: 2,
-            })}
-          </span>
-        </div>
 
-        <div className="rounded-xl bg-surface border border-default px-4 py-3.5 flex flex-col justify-between">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-muted">Win Rate</span>
-            <span className="text-[11px] font-mono tabular-nums text-muted">
-              {summaryStats.wins}/{filteredTrades.length || 0}
+          <div className="lg:border-r border-subtle lg:pr-5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-muted">Win Rate</span>
+              <span className="text-[11px] font-mono tabular-nums text-secondary">
+                {summaryStats.wins}W · {summaryStats.losses}L
+              </span>
+            </div>
+            <div className="mt-1.5 flex items-center gap-2.5">
+              <span className="text-lg sm:text-xl font-mono tabular-nums font-extrabold text-primary">
+                {summaryStats.wr.toFixed(1)}%
+              </span>
+              <div className="flex-1 h-2 rounded-full bg-rose-500/20 overflow-hidden">
+                <div
+                  className="h-full bg-emerald-500 rounded-full transition-all"
+                  style={{ width: `${Math.min(100, Math.max(0, summaryStats.wr))}%` }}
+                />
+              </div>
+            </div>
+          </div>
+
+          <div className="lg:border-r border-subtle lg:pr-5">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-muted block">
+              Profit Factor
+            </span>
+            <span
+              className={`text-lg sm:text-xl font-mono tabular-nums font-extrabold mt-1 block ${
+                summaryStats.profitFactor >= 1.5
+                  ? "text-emerald-600 dark:text-emerald-400"
+                  : summaryStats.profitFactor >= 1
+                  ? "text-amber-600 dark:text-amber-400"
+                  : "text-rose-600 dark:text-rose-400"
+              }`}
+            >
+              {summaryStats.profitFactor === Infinity ? "∞" : summaryStats.profitFactor.toFixed(2)}
             </span>
           </div>
-          <div className="mt-1.5 space-y-1.5">
-            <span className="text-xl font-mono tabular-nums font-extrabold text-blue-600 dark:text-blue-400 block leading-none">
-              {summaryStats.wr.toFixed(1)}%
+
+          <div className="col-span-2 lg:col-span-1 flex items-center justify-between lg:block pt-2 lg:pt-0 border-t lg:border-t-0 border-subtle">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-muted block">
+              Avg Win / Avg Loss
             </span>
-            <div className="h-1.5 w-full rounded-full bg-rose-500/20 overflow-hidden">
-              <div
-                className="h-full bg-emerald-500 rounded-full transition-all"
-                style={{ width: `${Math.min(100, Math.max(0, summaryStats.wr))}%` }}
-              />
+            <div className="text-xs sm:text-sm font-mono tabular-nums font-bold mt-1 flex items-center gap-2">
+              <span className="text-emerald-600 dark:text-emerald-400">
+                +{currencySymbol}{summaryStats.avgWin.toFixed(2)}
+              </span>
+              <span className="text-muted">/</span>
+              <span className="text-rose-600 dark:text-rose-400">
+                -{currencySymbol}{summaryStats.avgLoss.toFixed(2)}
+              </span>
             </div>
           </div>
         </div>
-
-        <div className="rounded-xl bg-surface border border-default px-4 py-3.5 min-w-0 flex flex-col justify-between">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-muted">Profit Factor</span>
-            <span className="text-[10px] font-mono tabular-nums text-muted truncate">
-              Avg {currencySymbol}{summaryStats.avgWin.toFixed(0)} / -{currencySymbol}{summaryStats.avgLoss.toFixed(0)}
-            </span>
-          </div>
-          <span className={`text-xl font-mono tabular-nums font-extrabold mt-1.5 ${
-            summaryStats.profitFactor >= 1.5
-              ? "text-emerald-600 dark:text-emerald-400"
-              : summaryStats.profitFactor >= 1
-              ? "text-amber-600 dark:text-amber-400"
-              : "text-rose-600 dark:text-rose-400"
-          }`}>
-            {summaryStats.profitFactor === Infinity ? "∞" : summaryStats.profitFactor.toFixed(2)}
-          </span>
-        </div>
       </div>
 
-      {/* Multi-Facet Filter Toolbar */}
-      <div className="rounded-2xl bg-surface border border-default p-3 sm:p-3.5 space-y-2.5 shadow-sm">
-        <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5">
-          <div className="w-full sm:flex-1 sm:min-w-[180px]">
+      {/* Search + Quick Chips + Filter Drawer */}
+      <div className="space-y-2.5">
+        <div className="flex items-center gap-2">
+          <div className="flex-1 min-w-0">
             <Input
               placeholder="Search symbol or account..."
               value={searchTerm}
@@ -499,7 +559,94 @@ export default function TradesPage() {
             />
           </div>
 
-          <div className="w-full sm:w-44">
+          <button
+            type="button"
+            onClick={() => setMobileFiltersOpen((v) => !v)}
+            className={`h-10 px-3 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors ${
+              mobileFiltersOpen || activeAdvancedFilterCount > 0
+                ? "bg-blue-600/10 border-blue-500/40 text-blue-600 dark:text-blue-400"
+                : "bg-surface border-default text-primary hover:border-strong"
+            }`}
+          >
+            <i className="las la-sliders-h text-base" />
+            <span>Filters</span>
+            {activeAdvancedFilterCount > 0 && (
+              <span className="w-4 h-4 rounded-full bg-blue-600 text-white text-[10px] font-mono flex items-center justify-center">
+                {activeAdvancedFilterCount}
+              </span>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setMobileSelectMode((v) => {
+                if (v) setSelectedIds([]);
+                return !v;
+              });
+            }}
+            className={`md:hidden h-10 px-3 rounded-xl border text-xs font-bold inline-flex items-center gap-1 shrink-0 cursor-pointer transition-colors ${
+              mobileSelectMode || selectedIds.length > 0
+                ? "bg-blue-600 text-white border-blue-600"
+                : "bg-surface border-default text-secondary"
+            }`}
+          >
+            <i className="las la-check-square text-base" />
+            <span>{mobileSelectMode ? "Done" : "Select"}</span>
+          </button>
+        </div>
+
+        {/* Horizontal 1-Tap Quick Filter Pills */}
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+          {[
+            { label: "All", active: outcomeFilter === "ALL" && directionFilter === "ALL", onClick: () => { setOutcomeFilter("ALL"); setDirectionFilter("ALL"); } },
+            { label: "Winners", active: outcomeFilter === "WIN", onClick: () => setOutcomeFilter(outcomeFilter === "WIN" ? "ALL" : "WIN") },
+            { label: "Losers", active: outcomeFilter === "LOSS", onClick: () => setOutcomeFilter(outcomeFilter === "LOSS" ? "ALL" : "LOSS") },
+            { label: "Buy", active: directionFilter === "BUY", onClick: () => setDirectionFilter(directionFilter === "BUY" ? "ALL" : "BUY") },
+            { label: "Sell", active: directionFilter === "SELL", onClick: () => setDirectionFilter(directionFilter === "SELL" ? "ALL" : "SELL") },
+          ].map((chip) => (
+            <button
+              key={chip.label}
+              type="button"
+              onClick={chip.onClick}
+              className={`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap border transition-colors cursor-pointer shrink-0 ${
+                chip.active
+                  ? "bg-primary text-base border-primary shadow-sm"
+                  : "bg-surface border-default text-secondary hover:text-primary"
+              }`}
+            >
+              {chip.label}
+            </button>
+          ))}
+
+          {isDomestic && (
+            <button
+              type="button"
+              onClick={() => setIncludeIpos(!includeIpos)}
+              className={`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap border transition-colors cursor-pointer shrink-0 ${
+                includeIpos
+                  ? "bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/30"
+                  : "bg-surface border-default text-secondary"
+              }`}
+            >
+              {includeIpos ? "IPOs Included" : "Trades Only"}
+            </button>
+          )}
+
+          {hasActiveFilters && (
+            <button
+              type="button"
+              onClick={clearAllFilters}
+              className="px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap text-rose-600 dark:text-rose-400 bg-rose-500/10 border border-rose-500/20 hover:bg-rose-500/20 cursor-pointer shrink-0"
+            >
+              Reset
+            </button>
+          )}
+        </div>
+
+        {/* Expandable Advanced Filters Panel */}
+        {mobileFiltersOpen && (
+          <div className="rounded-2xl bg-surface border border-default p-3.5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 animate-in fade-in slide-in-from-top-1">
             <Select
               options={[
                 { value: "ALL", label: `All ${isDomestic ? "Domestic" : "Global"} Accounts` },
@@ -508,9 +655,6 @@ export default function TradesPage() {
               value={selectedAccountId}
               onChange={(e) => setSelectedAccountId(e.target.value)}
             />
-          </div>
-
-          <div className="w-full sm:w-44">
             <Select
               options={[
                 { value: "ALL", label: "All Strategies" },
@@ -523,9 +667,6 @@ export default function TradesPage() {
               value={strategyFilter}
               onChange={(e) => setStrategyFilter(e.target.value)}
             />
-          </div>
-
-          <div className="w-full sm:w-40">
             <Select
               options={[
                 { value: "ALL", label: "All Sweep Types" },
@@ -537,9 +678,6 @@ export default function TradesPage() {
               value={sweepFilter}
               onChange={(e) => setSweepFilter(e.target.value)}
             />
-          </div>
-
-          <div className="w-full sm:w-36">
             <Select
               options={[
                 { value: "newest", label: "Newest First" },
@@ -551,177 +689,50 @@ export default function TradesPage() {
               onChange={(e) => setSortBy(e.target.value as any)}
             />
           </div>
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-subtle">
-          <div className="flex flex-wrap items-center gap-2">
-            {/* Direction Pills */}
-            <div className="inline-flex items-center bg-base border border-default rounded-lg p-0.5">
-              {(["ALL", "BUY", "SELL"] as const).map((dir) => (
-                <button
-                  key={dir}
-                  type="button"
-                  onClick={() => setDirectionFilter(dir)}
-                  className={`px-2.5 py-1 text-[11px] font-semibold rounded-md transition-colors cursor-pointer ${
-                    directionFilter === dir
-                      ? dir === "BUY"
-                        ? "bg-emerald-600 text-white"
-                        : dir === "SELL"
-                        ? "bg-rose-600 text-white"
-                        : "bg-blue-600 text-white"
-                      : "text-secondary hover:text-primary"
-                  }`}
-                >
-                  {dir === "ALL" ? "All Sides" : dir === "BUY" ? "Long / Buy" : "Short / Sell"}
-                </button>
-              ))}
-            </div>
-
-            {/* Outcome Pills */}
-            <div className="inline-flex items-center bg-base border border-default rounded-lg p-0.5">
-              {(["ALL", "WIN", "LOSS"] as const).map((out) => (
-                <button
-                  key={out}
-                  type="button"
-                  onClick={() => setOutcomeFilter(out)}
-                  className={`px-2.5 py-1 text-[11px] font-semibold rounded-md transition-colors cursor-pointer ${
-                    outcomeFilter === out
-                      ? out === "WIN"
-                        ? "bg-emerald-600 text-white"
-                        : out === "LOSS"
-                        ? "bg-rose-600 text-white"
-                        : "bg-blue-600 text-white"
-                      : "text-secondary hover:text-primary"
-                  }`}
-                >
-                  {out === "ALL" ? "All Outcomes" : out === "WIN" ? "Winners" : "Losers"}
-                </button>
-              ))}
-            </div>
-
-            {isDomestic && (
-              <button
-                type="button"
-                onClick={() => setIncludeIpos(!includeIpos)}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
-                  includeIpos
-                    ? "bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/30"
-                    : "bg-base text-secondary border-default hover:text-primary"
-                }`}
-              >
-                {includeIpos ? "IPOs Included" : "Trades Only"}
-              </button>
-            )}
-          </div>
-
-          {hasActiveFilters && (
-            <button
-              type="button"
-              onClick={clearAllFilters}
-              className="text-xs font-semibold text-rose-600 dark:text-rose-400 hover:underline flex items-center gap-1 cursor-pointer"
-            >
-              <i className="las la-times-circle text-sm" />
-              Reset Filters
-            </button>
-          )}
-        </div>
+        )}
       </div>
 
-      {/* Auto-Detected Pyramided Trades Banner */}
-      {pyramidedClusters.length > 0 && (
-        <div className="rounded-2xl bg-amber-500/10 border border-amber-500/25 p-3.5 sm:p-4 space-y-2.5">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <i className="las la-layer-group text-amber-600 dark:text-amber-400 text-lg shrink-0" />
-              <span className="text-xs sm:text-sm font-bold text-primary">
-                Pyramided Trades Detected ({pyramidedClusters.length} group{pyramidedClusters.length > 1 ? "s" : ""})
-              </span>
-            </div>
-            <span className="text-[11px] text-secondary hidden sm:inline">
-              Same symbol &amp; direction opened within 30m
-            </span>
-          </div>
-          <div className="flex flex-col gap-2">
-            {pyramidedClusters.slice(0, 3).map((cluster) => (
-              <div
-                key={cluster.key}
-                className="rounded-xl bg-surface border border-default px-3 py-2 flex flex-wrap items-center justify-between gap-2"
-              >
-                <div className="flex items-center gap-2 min-w-0">
-                  <span className="text-xs font-bold text-primary">{cluster.symbol}</span>
-                  <span
-                    className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
-                      cluster.direction === "BUY"
-                        ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
-                        : "bg-rose-500/15 text-rose-600 dark:text-rose-400"
-                    }`}
-                  >
-                    {cluster.direction}
-                  </span>
-                  <span className="text-xs font-mono text-secondary">
-                    {cluster.trades.length} entries
-                  </span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Button
-                    type="button"
-                    variant="primary"
-                    size="sm"
-                    disabled={combining}
-                    onClick={() => handleCombineGroup(cluster.trades)}
-                  >
-                    Combine {cluster.trades.length} into 1
-                  </Button>
-                  <button
-                    type="button"
-                    onClick={() => setDismissedClusters((prev) => [...prev, cluster.key])}
-                    className="w-7 h-7 rounded-lg bg-base border border-default text-muted hover:text-primary flex items-center justify-center cursor-pointer"
-                    title="Dismiss suggestion"
-                  >
-                    <i className="las la-times text-xs" />
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* Combine Pyramided Trades Bar */}
+      {/* Floating Bulk Action Dock */}
       {selectedIds.length > 0 && (
-        <div className="rounded-2xl bg-surface border border-blue-500/40 p-3.5 sm:px-5 flex flex-wrap items-center justify-between gap-3 shadow-sm">
-          <div className="flex items-center gap-2.5">
-            <span className="w-7 h-7 rounded-lg bg-blue-600 text-white text-xs font-mono font-bold flex items-center justify-center">
+        <div className="fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-1.5rem)] max-w-lg rounded-2xl bg-surface/95 backdrop-blur-md border border-blue-500/40 px-3.5 py-2.5 shadow-2xl flex items-center justify-between gap-2 animate-in fade-in slide-in-from-bottom-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="w-7 h-7 rounded-xl bg-blue-600 text-white text-xs font-mono font-bold flex items-center justify-center shrink-0">
               {selectedIds.length}
             </span>
-            <div>
-              <p className="text-xs sm:text-sm font-bold text-primary">
-                {selectedIds.length === 1
-                  ? "Select 1+ more pyramided entry (same symbol & direction) to combine"
-                  : `${selectedIds.length} pyramided trades selected`}
-              </p>
-              <p className="text-[11px] text-muted">
-                Merges size, P&amp;L, fees, and calculates weighted-average entry/exit price into 1 trade.
-              </p>
-            </div>
+            <span className="text-xs font-bold text-primary truncate">Selected</span>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 shrink-0">
             <Button
               type="button"
               variant="secondary"
               size="sm"
-              onClick={() => setSelectedIds([])}
+              onClick={() => {
+                setSelectedIds([]);
+                setMobileSelectMode(false);
+              }}
             >
               Clear
             </Button>
+            {selectedIds.length >= 2 && (
+              <Button
+                type="button"
+                variant="primary"
+                size="sm"
+                disabled={combining}
+                onClick={handleCombineTrades}
+              >
+                {combining ? "..." : "Combine"}
+              </Button>
+            )}
             <Button
               type="button"
-              variant="primary"
+              variant="outline"
               size="sm"
-              disabled={selectedIds.length < 2 || combining}
-              onClick={handleCombineTrades}
+              disabled={bulkDeleting}
+              onClick={handleBulkDeleteSelected}
+              className="text-rose-600 dark:text-rose-400 border-rose-500/30 hover:bg-rose-500/10"
             >
-              {combining ? "Combining..." : `Combine ${selectedIds.length} into 1`}
+              {bulkDeleting ? "..." : "Delete"}
             </Button>
           </div>
         </div>
@@ -777,25 +788,44 @@ export default function TradesPage() {
             const sweepOpt = LIQUIDITY_SWEEP_OPTIONS.find((o) => o.value === trade.sweep_type);
             const strategyObj = strategies.find((s) => s.id === trade.strategy_id);
 
+            const shotCount = Array.from(
+              new Set(
+                [
+                  ...(trade.screenshot_urls || []),
+                  ...(trade.screenshot_url ? [trade.screenshot_url] : []),
+                  ...(trade.entry_chart_url ? [trade.entry_chart_url] : []),
+                  ...(trade.exit_chart_url ? [trade.exit_chart_url] : []),
+                ].filter(Boolean)
+              )
+            ).length;
+
             return (
               <div
                 key={trade.id}
-                onClick={() => setInspectedCombinedTrade(trade)}
-                className={`rounded-2xl bg-surface border p-4 space-y-3 relative overflow-hidden transition-colors cursor-pointer ${
-                  isSelected ? "border-blue-500/50 bg-blue-500/[0.03]" : "border-default hover:border-strong"
+                onClick={() => {
+                  if (mobileSelectMode) {
+                    toggleSelectTrade(trade.id);
+                  } else {
+                    setInspectedCombinedTrade(trade);
+                  }
+                }}
+                className={`rounded-2xl bg-surface border p-3.5 space-y-2.5 relative overflow-hidden transition-colors cursor-pointer ${
+                  isSelected ? "border-blue-500/50 bg-blue-500/[0.04]" : "border-default hover:border-strong"
                 }`}
               >
                 <div className={`absolute top-0 left-0 w-1 h-full ${isWin ? "bg-emerald-500" : "bg-rose-500"}`} />
                 <div className="flex items-start justify-between gap-2 pl-2">
                   <div className="flex items-start gap-2.5 min-w-0">
-                    <input
-                      type="checkbox"
-                      checked={isSelected}
-                      onClick={(e) => e.stopPropagation()}
-                      onChange={() => toggleSelectTrade(trade.id)}
-                      className="mt-1 rounded border-default text-blue-600 focus:ring-blue-500 cursor-pointer shrink-0"
-                      aria-label={`Select ${trade.symbol} trade`}
-                    />
+                    {mobileSelectMode && (
+                      <input
+                        type="checkbox"
+                        checked={isSelected}
+                        onClick={(e) => e.stopPropagation()}
+                        onChange={() => toggleSelectTrade(trade.id)}
+                        className="mt-1 rounded border-default text-blue-600 focus:ring-blue-500 cursor-pointer shrink-0"
+                        aria-label={`Select ${trade.symbol} trade`}
+                      />
+                    )}
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span className="font-bold text-base text-primary truncate">{trade.symbol}</span>
@@ -804,7 +834,13 @@ export default function TradesPage() {
                         </Badge>
                         {trade.combined_entries && trade.combined_entries.length > 1 && (
                           <span className="text-[10px] font-mono tabular-nums font-bold px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
-                            Combined ({trade.combined_entries.length})
+                            {trade.combined_entries.length}x
+                          </span>
+                        )}
+                        {shotCount > 0 && (
+                          <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25 inline-flex items-center gap-1">
+                            <i className="las la-camera text-xs" />
+                            {shotCount}
                           </span>
                         )}
                       </div>
@@ -817,7 +853,7 @@ export default function TradesPage() {
                           {getTradeDuration(trade.open_time, trade.close_time)}
                         </span>
                       </div>
-                      {(strategyObj || (sweepOpt && sweepOpt.value !== "NONE") || trade.breakeven_c2c?.moved) ? (
+                      {(strategyObj || (sweepOpt && sweepOpt.value !== "NONE") || (trade.fib_zone && trade.fib_zone !== "NONE") || trade.breakeven_c2c?.moved) && (
                         <div className="flex flex-wrap items-center gap-1 mt-1.5">
                           {strategyObj && (
                             <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20">
@@ -839,27 +875,8 @@ export default function TradesPage() {
                               C2C BE
                             </span>
                           )}
-                          {(() => {
-                            const shotCount = Array.from(
-                              new Set(
-                                [
-                                  ...(trade.screenshot_urls || []),
-                                  ...(trade.screenshot_url ? [trade.screenshot_url] : []),
-                                  ...(trade.entry_chart_url ? [trade.entry_chart_url] : []),
-                                  ...(trade.exit_chart_url ? [trade.exit_chart_url] : []),
-                                ].filter(Boolean)
-                              )
-                            ).length;
-                            if (shotCount === 0) return null;
-                            return (
-                              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25 inline-flex items-center gap-1">
-                                <i className="las la-camera text-xs" />
-                                {shotCount}
-                              </span>
-                            );
-                          })()}
                         </div>
-                      ) : null}
+                      )}
                       <p className="text-[11px] font-mono tabular-nums text-secondary mt-1">
                         {formatTradeDate(trade.close_time || (trade as any).trade_date)}
                       </p>
@@ -879,19 +896,25 @@ export default function TradesPage() {
                   </span>
                 </div>
 
-                <div className="flex items-center justify-between gap-2 pl-2 pt-2 border-t border-subtle text-xs font-mono tabular-nums text-secondary">
-                  <span>
-                    {isDomestic ? "Qty" : "Lots"}: <strong className="text-primary">{isDomestic ? qty : Number(qty).toFixed(2)}</strong>
-                  </span>
-                  <span>
-                    {isDomestic ? trade.open_price.toFixed(2) : trade.open_price.toFixed(5)} →{" "}
-                    {isDomestic ? trade.close_price.toFixed(2) : trade.close_price.toFixed(5)}
-                  </span>
-                  <div className="flex items-center gap-1.5 font-sans">
+                <div className="pl-2 pt-2 border-t border-subtle space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono tabular-nums text-secondary">
+                    <span>
+                      {isDomestic ? "Qty" : "Lots"}:{" "}
+                      <strong className="text-primary">
+                        {isDomestic ? qty : Number(qty).toFixed(2)}
+                      </strong>
+                    </span>
+                    <span className="truncate">
+                      {isDomestic ? trade.open_price.toFixed(2) : trade.open_price.toFixed(5)} →{" "}
+                      {isDomestic ? trade.close_price.toFixed(2) : trade.close_price.toFixed(5)}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-2 font-sans">
                     <Link
                       href={`/trade/${trade.id}`}
                       onClick={(e) => e.stopPropagation()}
-                      className="px-2.5 py-1 rounded-lg bg-base border border-default text-secondary hover:text-blue-600 dark:hover:text-blue-400 flex items-center gap-1"
+                      className="py-2 px-2 rounded-xl bg-base border border-default text-secondary hover:text-blue-600 dark:hover:text-blue-400 flex items-center justify-center gap-1.5 text-xs font-semibold"
                     >
                       <i className="las la-play-circle text-sm" />
                       <span>Replay</span>
@@ -902,10 +925,23 @@ export default function TradesPage() {
                         e.stopPropagation();
                         setShareTrade(trade);
                       }}
-                      className="px-2.5 py-1 rounded-lg bg-base border border-default text-secondary hover:text-blue-600 dark:hover:text-blue-400 flex items-center gap-1 cursor-pointer"
+                      className="py-2 px-2 rounded-xl bg-base border border-default text-secondary hover:text-blue-600 dark:hover:text-blue-400 flex items-center justify-center gap-1.5 text-xs font-semibold cursor-pointer"
                     >
                       <i className="las la-share-alt text-sm" />
                       <span>Share</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={deletingTradeId === trade.id}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleDeleteTrade(trade);
+                      }}
+                      className="py-2 px-2 rounded-xl bg-rose-500/10 border border-rose-500/25 text-rose-600 dark:text-rose-400 hover:bg-rose-500/20 flex items-center justify-center gap-1.5 text-xs font-bold cursor-pointer disabled:opacity-50"
+                      title="Delete trade"
+                    >
+                      <i className={`las ${deletingTradeId === trade.id ? "la-spinner la-spin" : "la-trash"} text-sm`} />
+                      <span>Delete</span>
                     </button>
                   </div>
                 </div>
@@ -1154,6 +1190,19 @@ export default function TradesPage() {
                             title="Share trade"
                           >
                             <i className="las la-share-alt text-sm" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={deletingTradeId === trade.id}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleDeleteTrade(trade);
+                            }}
+                            className="w-8 h-8 rounded-lg bg-rose-500/10 border border-rose-500/25 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 inline-flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50"
+                            title="Delete trade"
+                            aria-label="Delete trade"
+                          >
+                            <i className={`las ${deletingTradeId === trade.id ? "la-spinner la-spin" : "la-trash"} text-sm`} />
                           </button>
                         </div>
                       </td>
