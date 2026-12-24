@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useMemo } from "react";
+import { Fragment, useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import { db } from "@/lib/firebase/config";
 import { collection, query, where, getDocs } from "firebase/firestore";
@@ -79,6 +79,14 @@ export default function AnalyticsOverview() {
   const [selectedSymbol, setSelectedSymbol] = useState<string>("ALL");
   const [activeTab, setActiveTab] = useState<AnalyticsTab>("performance");
   const [chartMode, setChartMode] = useState<"equity" | "daily">("equity");
+  const [durationFilter, setDurationFilter] = useState<"ALL" | "PROFITABLE" | "LOSS">("ALL");
+  const [durationSort, setDurationSort] = useState<"TIME" | "BEST_PNL" | "WORST_PNL" | "WIN_RATE" | "TRADES">("TIME");
+  const [hourFilter, setHourFilter] = useState<"ALL" | "PROFITABLE" | "LOSS">("ALL");
+  const [hourSort, setHourSort] = useState<"TIME" | "BEST_PNL" | "WORST_PNL" | "WIN_RATE" | "TRADES">("TIME");
+  const [expandedDurationKey, setExpandedDurationKey] = useState<string | null>(null);
+  const [expandedHourKey, setExpandedHourKey] = useState<number | null>(null);
+  const [drillFilter, setDrillFilter] = useState<"ALL" | "WINS" | "LOSSES">("ALL");
+  const [drillSort, setDrillSort] = useState<"RECENT" | "BEST" | "WORST" | "HOLD">("RECENT");
 
   useEffect(() => {
     if (!user) {
@@ -230,13 +238,73 @@ export default function AnalyticsOverview() {
       { symbol: string; trades: number; wins: number; losses: number; pnl: number; grossWin: number; grossLoss: number; best: number; worst: number; holdMins: number; holdCount: number }
     >();
 
-    const durationBuckets = [
-      { key: "< 5m", min: 0, max: 5, trades: 0, wins: 0, pnl: 0 },
-      { key: "5m - 15m", min: 5, max: 15, trades: 0, wins: 0, pnl: 0 },
-      { key: "15m - 1h", min: 15, max: 60, trades: 0, wins: 0, pnl: 0 },
-      { key: "1h - 4h", min: 60, max: 240, trades: 0, wins: 0, pnl: 0 },
-      { key: "4h+", min: 240, max: Infinity, trades: 0, wins: 0, pnl: 0 },
+    type DrillTradeItem = {
+      id: string;
+      symbol: string;
+      direction: string;
+      net: number;
+      holdMins: number;
+      openTime: string;
+      closeTime: string;
+      size: number;
+    };
+
+    const durationBuckets: Array<{
+      key: string;
+      min: number;
+      max: number;
+      trades: number;
+      wins: number;
+      losses: number;
+      pnl: number;
+      grossWin: number;
+      grossLoss: number;
+      bestTrade: number;
+      worstTrade: number;
+      items: DrillTradeItem[];
+    }> = [
+      { key: "< 1m", min: 0, max: 1, trades: 0, wins: 0, losses: 0, pnl: 0, grossWin: 0, grossLoss: 0, bestTrade: -Infinity, worstTrade: Infinity, items: [] },
+      { key: "1m - 5m", min: 1, max: 5, trades: 0, wins: 0, losses: 0, pnl: 0, grossWin: 0, grossLoss: 0, bestTrade: -Infinity, worstTrade: Infinity, items: [] },
+      { key: "5m - 15m", min: 5, max: 15, trades: 0, wins: 0, losses: 0, pnl: 0, grossWin: 0, grossLoss: 0, bestTrade: -Infinity, worstTrade: Infinity, items: [] },
+      { key: "15m - 30m", min: 15, max: 30, trades: 0, wins: 0, losses: 0, pnl: 0, grossWin: 0, grossLoss: 0, bestTrade: -Infinity, worstTrade: Infinity, items: [] },
+      { key: "30m - 1h", min: 30, max: 60, trades: 0, wins: 0, losses: 0, pnl: 0, grossWin: 0, grossLoss: 0, bestTrade: -Infinity, worstTrade: Infinity, items: [] },
+      { key: "1h - 4h", min: 60, max: 240, trades: 0, wins: 0, losses: 0, pnl: 0, grossWin: 0, grossLoss: 0, bestTrade: -Infinity, worstTrade: Infinity, items: [] },
+      { key: "4h - 24h", min: 240, max: 1440, trades: 0, wins: 0, losses: 0, pnl: 0, grossWin: 0, grossLoss: 0, bestTrade: -Infinity, worstTrade: Infinity, items: [] },
+      { key: "1d+", min: 1440, max: Infinity, trades: 0, wins: 0, losses: 0, pnl: 0, grossWin: 0, grossLoss: 0, bestTrade: -Infinity, worstTrade: Infinity, items: [] },
     ];
+
+    const hourlyMap = new Map<
+      number,
+      {
+        hour: number;
+        label: string;
+        trades: number;
+        wins: number;
+        losses: number;
+        pnl: number;
+        grossWin: number;
+        grossLoss: number;
+        bestTrade: number;
+        worstTrade: number;
+        items: DrillTradeItem[];
+      }
+    >();
+    for (let h = 0; h < 24; h++) {
+      const hStr = String(h).padStart(2, "0");
+      hourlyMap.set(h, {
+        hour: h,
+        label: `${hStr}:00`,
+        trades: 0,
+        wins: 0,
+        losses: 0,
+        pnl: 0,
+        grossWin: 0,
+        grossLoss: 0,
+        bestTrade: -Infinity,
+        worstTrade: Infinity,
+        items: [],
+      });
+    }
 
     const sessionDefs = isDomestic
       ? [
@@ -366,8 +434,26 @@ export default function AnalyticsOverview() {
         const bucket = durationBuckets.find((b) => holdMins >= b.min && holdMins < b.max);
         if (bucket) {
           bucket.trades++;
-          if (net > 0) bucket.wins++;
+          if (net > 0) {
+            bucket.wins++;
+            bucket.grossWin += net;
+          } else if (net < 0) {
+            bucket.losses++;
+            bucket.grossLoss += Math.abs(net);
+          }
           bucket.pnl += net;
+          if (net > bucket.bestTrade) bucket.bestTrade = net;
+          if (net < bucket.worstTrade) bucket.worstTrade = net;
+          bucket.items.push({
+            id: t.id,
+            symbol: (t.symbol || "UNKNOWN").toUpperCase(),
+            direction: t.direction || "BUY",
+            net,
+            holdMins,
+            openTime: t.open_time || "",
+            closeTime: t.close_time || t.open_time || "",
+            size: Number((t as any).quantity ?? t.lot_size ?? (t as any).lots ?? 0),
+          });
         }
       }
 
@@ -419,6 +505,31 @@ export default function AnalyticsOverview() {
         matchedSession.trades++;
         if (net > 0) matchedSession.wins++;
         matchedSession.pnl += net;
+
+        const hRec = hourlyMap.get(ist.hour % 24);
+        if (hRec) {
+          hRec.trades++;
+          if (net > 0) {
+            hRec.wins++;
+            hRec.grossWin += net;
+          } else if (net < 0) {
+            hRec.losses++;
+            hRec.grossLoss += Math.abs(net);
+          }
+          hRec.pnl += net;
+          if (net > hRec.bestTrade) hRec.bestTrade = net;
+          if (net < hRec.worstTrade) hRec.worstTrade = net;
+          hRec.items.push({
+            id: t.id,
+            symbol: (t.symbol || "UNKNOWN").toUpperCase(),
+            direction: t.direction || "BUY",
+            net,
+            holdMins: holdMins >= 0 ? holdMins : 0,
+            openTime: t.open_time || "",
+            closeTime: t.close_time || t.open_time || "",
+            size: Number((t as any).quantity ?? t.lot_size ?? (t as any).lots ?? 0),
+          });
+        }
       }
 
       // Position / Lot size breakdown
@@ -456,6 +567,37 @@ export default function AnalyticsOverview() {
 
     const lotStats = Array.from(lotMap.values()).sort((a, b) => a.numeric - b.numeric);
     const weekdayStats = weekdayOrder.map((d) => weekdayMap.get(d)!);
+    const durationStats = durationBuckets.map((b) => ({
+      ...b,
+      winRate: b.trades > 0 ? (b.wins / b.trades) * 100 : 0,
+      avgPnl: b.trades > 0 ? b.pnl / b.trades : 0,
+      profitFactor: b.grossLoss > 0 ? b.grossWin / b.grossLoss : b.grossWin > 0 ? 99 : 0,
+    }));
+    const activeDurations = durationStats.filter((d) => d.trades > 0);
+    const bestDuration =
+      activeDurations.length > 0
+        ? activeDurations.reduce((best, d) => (d.pnl > best.pnl ? d : best), activeDurations[0])
+        : null;
+    const worstDuration =
+      activeDurations.length > 0
+        ? activeDurations.reduce((worst, d) => (d.pnl < worst.pnl ? d : worst), activeDurations[0])
+        : null;
+
+    const hourlyStats = Array.from(hourlyMap.values())
+      .filter((h) => h.trades > 0)
+      .map((h) => ({
+        ...h,
+        winRate: h.trades > 0 ? (h.wins / h.trades) * 100 : 0,
+        avgPnl: h.trades > 0 ? h.pnl / h.trades : 0,
+      }));
+    const bestHour =
+      hourlyStats.length > 0
+        ? hourlyStats.reduce((best, h) => (h.pnl > best.pnl ? h : best), hourlyStats[0])
+        : null;
+    const worstHour =
+      hourlyStats.length > 0
+        ? hourlyStats.reduce((worst, h) => (h.pnl < worst.pnl ? h : worst), hourlyStats[0])
+        : null;
 
     return {
       total,
@@ -490,7 +632,12 @@ export default function AnalyticsOverview() {
       bestDay: bestDay.pnl === -Infinity ? null : bestDay,
       worstDay: worstDay.pnl === Infinity ? null : worstDay,
       symbolStats,
-      durationBuckets,
+      durationBuckets: durationStats,
+      bestDuration,
+      worstDuration,
+      hourlyStats,
+      bestHour,
+      worstHour,
       sessionDefs,
       weekdayStats,
       lotStats,
@@ -507,6 +654,192 @@ export default function AnalyticsOverview() {
       currency: isDomestic ? "INR" : "USD",
       minimumFractionDigits: 2,
     }).format(val);
+
+  const filteredDurations = useMemo(() => {
+    let list = analytics.durationBuckets.filter((b) => {
+      if (durationFilter === "PROFITABLE") return b.trades > 0 && b.pnl > 0;
+      if (durationFilter === "LOSS") return b.trades > 0 && b.pnl < 0;
+      return true;
+    });
+    if (durationSort === "BEST_PNL") list = [...list].sort((a, b) => b.pnl - a.pnl);
+    else if (durationSort === "WORST_PNL") list = [...list].sort((a, b) => a.pnl - b.pnl);
+    else if (durationSort === "WIN_RATE") list = [...list].sort((a, b) => b.winRate - a.winRate || b.trades - a.trades);
+    else if (durationSort === "TRADES") list = [...list].sort((a, b) => b.trades - a.trades);
+    return list;
+  }, [analytics.durationBuckets, durationFilter, durationSort]);
+
+  const filteredHours = useMemo(() => {
+    let list = analytics.hourlyStats.filter((h) => {
+      if (hourFilter === "PROFITABLE") return h.pnl > 0;
+      if (hourFilter === "LOSS") return h.pnl < 0;
+      return true;
+    });
+    if (hourSort === "BEST_PNL") list = [...list].sort((a, b) => b.pnl - a.pnl);
+    else if (hourSort === "WORST_PNL") list = [...list].sort((a, b) => a.pnl - b.pnl);
+    else if (hourSort === "WIN_RATE") list = [...list].sort((a, b) => b.winRate - a.winRate || b.trades - a.trades);
+    else if (hourSort === "TRADES") list = [...list].sort((a, b) => b.trades - a.trades);
+    return list;
+  }, [analytics.hourlyStats, hourFilter, hourSort]);
+
+  const renderInlineTradeList = (
+    items: Array<{
+      id: string;
+      symbol: string;
+      direction: string;
+      net: number;
+      holdMins: number;
+      openTime: string;
+      closeTime: string;
+      size: number;
+    }>
+  ) => {
+    const bestItem =
+      items.length > 0 ? items.reduce((b, it) => (it.net > b.net ? it : b), items[0]) : null;
+    const worstItem =
+      items.length > 0 ? items.reduce((w, it) => (it.net < w.net ? it : w), items[0]) : null;
+
+    let list = items.filter((it) => {
+      if (drillFilter === "WINS") return it.net > 0;
+      if (drillFilter === "LOSSES") return it.net < 0;
+      return true;
+    });
+    if (drillSort === "BEST") list = [...list].sort((a, b) => b.net - a.net);
+    else if (drillSort === "WORST") list = [...list].sort((a, b) => a.net - b.net);
+    else if (drillSort === "HOLD") list = [...list].sort((a, b) => b.holdMins - a.holdMins);
+    else {
+      list = [...list].sort(
+        (a, b) =>
+          new Date(b.closeTime || b.openTime).getTime() -
+          new Date(a.closeTime || a.openTime).getTime()
+      );
+    }
+
+    const formatIstShort = (iso?: string) => {
+      if (!iso) return "—";
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) return iso;
+      return new Intl.DateTimeFormat("en-IN", {
+        timeZone: "Asia/Kolkata",
+        day: "2-digit",
+        month: "short",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false,
+      }).format(d);
+    };
+
+    return (
+      <div className="rounded-xl bg-base border border-default overflow-hidden shadow-inner">
+        {(bestItem || worstItem) && (
+          <div className="p-3 border-b border-subtle grid grid-cols-1 sm:grid-cols-2 gap-2.5 bg-elevated/30">
+            {bestItem && (
+              <div className="rounded-lg bg-emerald-500/10 border border-emerald-500/25 px-3 py-2 flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <span className="text-[10px] font-extrabold uppercase text-emerald-600 dark:text-emerald-400 block">
+                    Best Trade
+                  </span>
+                  <span className="text-xs font-bold text-primary truncate block">
+                    {bestItem.symbol} ({bestItem.direction}) • Held: {formatDuration(bestItem.holdMins)}
+                  </span>
+                </div>
+                <span className="text-xs font-extrabold font-mono text-emerald-600 dark:text-emerald-400 shrink-0">
+                  {bestItem.net >= 0 ? "+" : ""}{formatMoney(bestItem.net)}
+                </span>
+              </div>
+            )}
+            {worstItem && (
+              <div className="rounded-lg bg-rose-500/10 border border-rose-500/25 px-3 py-2 flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <span className="text-[10px] font-extrabold uppercase text-rose-600 dark:text-rose-400 block">
+                    Worst Trade
+                  </span>
+                  <span className="text-xs font-bold text-primary truncate block">
+                    {worstItem.symbol} ({worstItem.direction}) • Held: {formatDuration(worstItem.holdMins)}
+                  </span>
+                </div>
+                <span className="text-xs font-extrabold font-mono text-rose-600 dark:text-rose-400 shrink-0">
+                  {worstItem.net >= 0 ? "+" : ""}{formatMoney(worstItem.net)}
+                </span>
+              </div>
+            )}
+          </div>
+        )}
+
+        <div className="px-3 py-2 border-b border-subtle flex flex-wrap items-center justify-between gap-2 bg-surface/60">
+          <div className="inline-flex bg-base border border-default rounded-lg p-0.5 text-[11px] font-bold">
+            {([
+              { id: "ALL", label: `All (${items.length})` },
+              { id: "WINS", label: "Wins" },
+              { id: "LOSSES", label: "Losses" },
+            ] as const).map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => setDrillFilter(f.id)}
+                className={`px-2 py-0.5 rounded-md cursor-pointer transition-colors ${
+                  drillFilter === f.id ? "bg-blue-600 text-white" : "text-secondary hover:text-primary"
+                }`}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
+          <select
+            value={drillSort}
+            onChange={(e) => setDrillSort(e.target.value as any)}
+            className="bg-base border border-default rounded-lg px-2 py-1 text-[11px] font-bold text-primary focus:outline-none focus:border-blue-500 cursor-pointer"
+          >
+            <option value="RECENT">Sort: Newest</option>
+            <option value="BEST">Sort: Best P&amp;L</option>
+            <option value="WORST">Sort: Worst P&amp;L</option>
+            <option value="HOLD">Sort: Longest Hold</option>
+          </select>
+        </div>
+
+        <div className="max-h-72 overflow-y-auto divide-y divide-subtle">
+          {list.length === 0 ? (
+            <div className="p-4 text-center text-xs text-secondary">No trades match this filter.</div>
+          ) : (
+            list.map((it, idx) => (
+              <div
+                key={`${it.id}-${idx}`}
+                className="px-3.5 py-2.5 flex items-center justify-between gap-3 hover:bg-elevated/30 transition-colors"
+              >
+                <div className="min-w-0 space-y-0.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="font-bold text-xs text-primary">{it.symbol}</span>
+                    <span
+                      className={`text-[10px] font-bold px-1.5 py-0.5 rounded border ${
+                        it.direction === "BUY"
+                          ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/25"
+                          : "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/25"
+                      }`}
+                    >
+                      {it.direction}
+                    </span>
+                    <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/25">
+                      Held: {formatDuration(it.holdMins)}
+                    </span>
+                  </div>
+                  <p className="text-[11px] font-mono text-secondary truncate">
+                    {formatIstShort(it.openTime)} → {formatIstShort(it.closeTime)} IST
+                    {it.size > 0 ? ` • ${isDomestic ? `${it.size} qty` : `${it.size} lots`}` : ""}
+                  </p>
+                </div>
+                <span
+                  className={`font-mono font-extrabold text-xs shrink-0 ${
+                    it.net >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"
+                  }`}
+                >
+                  {it.net >= 0 ? "+" : ""}{formatMoney(it.net)}
+                </span>
+              </div>
+            ))
+          )}
+        </div>
+      </div>
+    );
+  };
 
   if (loading) {
     return (
@@ -1136,22 +1469,99 @@ export default function AnalyticsOverview() {
                 </div>
               </div>
 
-              {/* Holding Duration Breakdown Chart */}
-              <div className="bg-surface border border-default rounded-2xl p-4 sm:p-6 shadow-sm space-y-4">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              {/* Holding Duration Breakdown Chart & Table */}
+              <div className="bg-surface border border-default rounded-2xl p-4 sm:p-6 shadow-sm space-y-5">
+                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                   <div>
-                    <h2 className="text-base font-bold text-primary">Holding Duration vs P&amp;L</h2>
-                    <p className="text-xs text-secondary">
+                    <h2 className="text-base font-bold text-primary">Holding Duration vs Wins &amp; P&amp;L</h2>
+                    <p className="text-xs text-secondary mt-0.5">
                       Avg Win Hold: <strong className="text-emerald-600 dark:text-emerald-400">{formatDuration(analytics.avgWinHold)}</strong> • Avg Loss Hold:{" "}
                       <strong className="text-rose-600 dark:text-rose-400">{formatDuration(analytics.avgLossHold)}</strong>
                     </p>
                   </div>
+
+                  {/* Filter & Sort Controls */}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="inline-flex bg-base border border-default rounded-xl p-0.5 text-[11px] font-bold">
+                      {([
+                        { id: "ALL", label: "All" },
+                        { id: "PROFITABLE", label: "Profitable" },
+                        { id: "LOSS", label: "Loss" },
+                      ] as const).map((f) => (
+                        <button
+                          key={f.id}
+                          type="button"
+                          onClick={() => setDurationFilter(f.id)}
+                          className={`px-2.5 py-1 rounded-lg transition-colors cursor-pointer ${
+                            durationFilter === f.id
+                              ? "bg-blue-600 text-white"
+                              : "text-secondary hover:text-primary"
+                          }`}
+                        >
+                          {f.label}
+                        </button>
+                      ))}
+                    </div>
+                    <select
+                      value={durationSort}
+                      onChange={(e) => setDurationSort(e.target.value as any)}
+                      className="bg-base border border-default rounded-xl px-2.5 py-1.5 text-[11px] font-bold text-primary focus:outline-none focus:border-blue-500 cursor-pointer"
+                    >
+                      <option value="TIME">Sort: Duration</option>
+                      <option value="BEST_PNL">Sort: Best P&amp;L</option>
+                      <option value="WORST_PNL">Sort: Worst P&amp;L</option>
+                      <option value="WIN_RATE">Sort: Highest Win Rate</option>
+                      <option value="TRADES">Sort: Most Trades</option>
+                    </select>
+                  </div>
                 </div>
+
+                {/* Top Best vs Worst Duration Summary */}
+                {(analytics.bestDuration || analytics.worstDuration) && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {analytics.bestDuration && (
+                      <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/25 p-3.5 flex items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <span className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 block">
+                            Best Duration
+                          </span>
+                          <span className="text-sm sm:text-base font-extrabold font-mono text-primary">
+                            {analytics.bestDuration.key}
+                          </span>
+                          <span className="text-[11px] text-secondary block font-mono">
+                            {analytics.bestDuration.wins}W / {analytics.bestDuration.losses}L • {analytics.bestDuration.winRate.toFixed(0)}% WR
+                          </span>
+                        </div>
+                        <span className="text-sm sm:text-base font-extrabold font-mono text-emerald-600 dark:text-emerald-400 shrink-0">
+                          {analytics.bestDuration.pnl >= 0 ? "+" : ""}{formatMoney(analytics.bestDuration.pnl)}
+                        </span>
+                      </div>
+                    )}
+                    {analytics.worstDuration && (
+                      <div className="rounded-xl bg-rose-500/10 border border-rose-500/25 p-3.5 flex items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <span className="text-[10px] font-extrabold uppercase tracking-wider text-rose-600 dark:text-rose-400 block">
+                            Worst Duration
+                          </span>
+                          <span className="text-sm sm:text-base font-extrabold font-mono text-primary">
+                            {analytics.worstDuration.key}
+                          </span>
+                          <span className="text-[11px] text-secondary block font-mono">
+                            {analytics.worstDuration.wins}W / {analytics.worstDuration.losses}L • {analytics.worstDuration.winRate.toFixed(0)}% WR
+                          </span>
+                        </div>
+                        <span className="text-sm sm:text-base font-extrabold font-mono text-rose-600 dark:text-rose-400 shrink-0">
+                          {analytics.worstDuration.pnl >= 0 ? "+" : ""}{formatMoney(analytics.worstDuration.pnl)}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                )}
+
                 <div className="h-[240px] w-full">
                   <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={analytics.durationBuckets.map((b) => ({
+                    <BarChart data={filteredDurations.map((b) => ({
                       ...b,
-                      winRate: b.trades > 0 ? (b.wins / b.trades) * 100 : 0,
                       pnlVal: Number(b.pnl.toFixed(2)),
                     }))}>
                       <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.15)" />
@@ -1164,9 +1574,12 @@ export default function AnalyticsOverview() {
                           return (
                             <div className="bg-elevated border border-default rounded-xl px-3.5 py-2.5 shadow-md text-xs space-y-1 font-mono">
                               <div className="font-bold text-primary">{b.key}</div>
-                              <div className="text-secondary">{b.trades} trades • {b.winRate.toFixed(0)}% WR</div>
+                              <div className="text-secondary">
+                                {b.trades} trades ({b.wins}W / {b.losses}L) • {b.winRate.toFixed(0)}% WR
+                              </div>
+                              <div className="text-secondary">Avg: {b.avgPnl >= 0 ? "+" : ""}{formatMoney(b.avgPnl)}</div>
                               <div className={b.pnlVal >= 0 ? "text-emerald-500 font-bold" : "text-rose-500 font-bold"}>
-                                {b.pnlVal >= 0 ? "+" : ""}{formatMoney(b.pnlVal)}
+                                Net: {b.pnlVal >= 0 ? "+" : ""}{formatMoney(b.pnlVal)}
                               </div>
                             </div>
                           );
@@ -1174,12 +1587,163 @@ export default function AnalyticsOverview() {
                       />
                       <ReferenceLine y={0} stroke="#64748b" />
                       <Bar dataKey="pnlVal" radius={[4, 4, 0, 0]}>
-                        {analytics.durationBuckets.map((entry, idx) => (
+                        {filteredDurations.map((entry, idx) => (
                           <Cell key={idx} fill={entry.pnl >= 0 ? "#10b981" : "#ef4444"} />
                         ))}
                       </Bar>
                     </BarChart>
                   </ResponsiveContainer>
+                </div>
+
+                {/* Detailed Duration Breakdown (Mobile Cards + Desktop Table) */}
+                <div className="sm:hidden space-y-2.5">
+                  {filteredDurations
+                    .filter((b) => durationFilter !== "ALL" || b.trades > 0)
+                    .map((b) => {
+                      const isExpanded = expandedDurationKey === b.key;
+                      return (
+                        <div key={b.key} className="space-y-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (b.trades === 0) return;
+                              if (isExpanded) {
+                                setExpandedDurationKey(null);
+                              } else {
+                                setDrillFilter("ALL");
+                                setDrillSort("RECENT");
+                                setExpandedDurationKey(b.key);
+                              }
+                            }}
+                            className={`w-full text-left rounded-xl bg-base border p-3 space-y-2 cursor-pointer transition-colors ${
+                              isExpanded ? "border-blue-500 ring-1 ring-blue-500/30" : "border-subtle hover:border-blue-500/50"
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-mono font-bold text-sm text-primary flex items-center gap-1.5">
+                                {b.key}
+                                <i className={`las ${isExpanded ? "la-angle-up" : "la-angle-down"} text-xs text-blue-500`} />
+                              </span>
+                              <span className={`font-mono font-bold text-sm ${b.pnl >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}`}>
+                                {b.pnl >= 0 ? "+" : ""}{formatMoney(b.pnl)}
+                              </span>
+                            </div>
+                            <div className="grid grid-cols-3 gap-2 text-xs font-mono text-secondary">
+                              <span>{b.wins}W / {b.losses}L ({b.trades})</span>
+                              <span>WR: {b.winRate.toFixed(0)}%</span>
+                              <span>PF: {b.profitFactor >= 99 ? "∞" : b.profitFactor.toFixed(2)}</span>
+                            </div>
+                            <div className="flex items-center justify-between text-[11px] font-mono pt-1 border-t border-subtle">
+                              <span className="text-emerald-600 dark:text-emerald-400">
+                                Best: {b.bestTrade === -Infinity ? "—" : `${b.bestTrade >= 0 ? "+" : ""}${formatMoney(b.bestTrade)}`}
+                              </span>
+                              <span className="text-rose-600 dark:text-rose-400">
+                                Worst: {b.worstTrade === Infinity ? "—" : `${b.worstTrade >= 0 ? "+" : ""}${formatMoney(b.worstTrade)}`}
+                              </span>
+                            </div>
+                          </button>
+                          {isExpanded && renderInlineTradeList(b.items)}
+                        </div>
+                      );
+                    })}
+                </div>
+
+                <div className="hidden sm:block overflow-x-auto rounded-xl border border-subtle">
+                  <table className="w-full text-left text-xs whitespace-nowrap">
+                    <thead className="bg-elevated/60 text-[11px] font-bold text-secondary uppercase tracking-wider border-b border-default">
+                      <tr>
+                        <th className="px-4 py-2.5">Hold Duration</th>
+                        <th className="px-4 py-2.5">Trades</th>
+                        <th className="px-4 py-2.5">Wins / Losses</th>
+                        <th className="px-4 py-2.5">Win Rate</th>
+                        <th className="px-4 py-2.5">Best Trade</th>
+                        <th className="px-4 py-2.5">Worst Trade</th>
+                        <th className="px-4 py-2.5">Avg P&amp;L</th>
+                        <th className="px-4 py-2.5">Profit Factor</th>
+                        <th className="px-4 py-2.5 text-right">Net P&amp;L</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-subtle font-mono">
+                      {filteredDurations.map((b) => {
+                        const isExpanded = expandedDurationKey === b.key;
+                        return (
+                          <Fragment key={b.key}>
+                            <tr
+                              onClick={() => {
+                                if (b.trades === 0) return;
+                                if (isExpanded) {
+                                  setExpandedDurationKey(null);
+                                } else {
+                                  setDrillFilter("ALL");
+                                  setDrillSort("RECENT");
+                                  setExpandedDurationKey(b.key);
+                                }
+                              }}
+                              className={
+                                b.trades === 0
+                                  ? "opacity-45"
+                                  : isExpanded
+                                    ? "bg-blue-500/10 cursor-pointer transition-colors"
+                                    : "hover:bg-blue-500/5 cursor-pointer transition-colors"
+                              }
+                            >
+                              <td className="px-4 py-2.5 font-bold text-primary">
+                                <span className="inline-flex items-center gap-1.5">
+                                  {b.key}
+                                  {b.trades > 0 && (
+                                    <i className={`las ${isExpanded ? "la-angle-up" : "la-angle-down"} text-xs text-blue-500`} />
+                                  )}
+                                </span>
+                              </td>
+                              <td className="px-4 py-2.5 text-secondary">{b.trades}</td>
+                              <td className="px-4 py-2.5">
+                                <span className="text-emerald-600 dark:text-emerald-400 font-bold">{b.wins}W</span>
+                                <span className="text-muted mx-1">/</span>
+                                <span className="text-rose-600 dark:text-rose-400 font-bold">{b.losses}L</span>
+                              </td>
+                              <td className="px-4 py-2.5">
+                                <div className="flex items-center gap-2">
+                                  <span className="w-9 text-primary font-semibold">{b.winRate.toFixed(0)}%</span>
+                                  <div className="w-16 h-1.5 rounded-full bg-elevated overflow-hidden">
+                                    <div
+                                      className={`h-full rounded-full ${b.winRate >= 50 ? "bg-emerald-500" : "bg-rose-500"}`}
+                                      style={{ width: `${Math.min(100, b.winRate)}%` }}
+                                    />
+                                  </div>
+                                </div>
+                              </td>
+                              <td className="px-4 py-2.5 text-emerald-600 dark:text-emerald-400 font-semibold">
+                                {b.trades === 0 || b.bestTrade === -Infinity
+                                  ? "—"
+                                  : `${b.bestTrade >= 0 ? "+" : ""}${formatMoney(b.bestTrade)}`}
+                              </td>
+                              <td className="px-4 py-2.5 text-rose-600 dark:text-rose-400 font-semibold">
+                                {b.trades === 0 || b.worstTrade === Infinity
+                                  ? "—"
+                                  : `${b.worstTrade >= 0 ? "+" : ""}${formatMoney(b.worstTrade)}`}
+                              </td>
+                              <td className={`px-4 py-2.5 font-semibold ${b.avgPnl >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}`}>
+                                {b.avgPnl >= 0 ? "+" : ""}{formatMoney(b.avgPnl)}
+                              </td>
+                              <td className="px-4 py-2.5 text-primary">
+                                {b.trades === 0 ? "—" : b.profitFactor >= 99 ? "∞" : b.profitFactor.toFixed(2)}
+                              </td>
+                              <td className={`px-4 py-2.5 text-right font-bold ${b.pnl >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}`}>
+                                {b.pnl >= 0 ? "+" : ""}{formatMoney(b.pnl)}
+                              </td>
+                            </tr>
+                            {isExpanded && (
+                              <tr>
+                                <td colSpan={9} className="p-3 bg-elevated/30 font-sans">
+                                  {renderInlineTradeList(b.items)}
+                                </td>
+                              </tr>
+                            )}
+                          </Fragment>
+                        );
+                      })}
+                    </tbody>
+                  </table>
                 </div>
               </div>
               {/* Liquidity Sweep & Fib Zone Execution Edge Breakdown */}
@@ -1338,6 +1902,188 @@ export default function AnalyticsOverview() {
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
+              </div>
+
+              {/* Time of Day (Hourly IST) Win Rate & P&L */}
+              <div className="bg-surface border border-default rounded-2xl p-4 sm:p-6 shadow-sm space-y-5">
+                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-base font-bold text-primary">Time of Day Analysis (Hourly IST)</h2>
+                    <p className="text-xs text-secondary">
+                      Winning trades, win rate, and net P&amp;L by entry hour
+                    </p>
+                  </div>
+
+                  {/* Filter & Sort Controls */}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="inline-flex bg-base border border-default rounded-xl p-0.5 text-[11px] font-bold">
+                      {([
+                        { id: "ALL", label: "All" },
+                        { id: "PROFITABLE", label: "Profitable" },
+                        { id: "LOSS", label: "Loss" },
+                      ] as const).map((f) => (
+                        <button
+                          key={f.id}
+                          type="button"
+                          onClick={() => setHourFilter(f.id)}
+                          className={`px-2.5 py-1 rounded-lg transition-colors cursor-pointer ${
+                            hourFilter === f.id
+                              ? "bg-blue-600 text-white"
+                              : "text-secondary hover:text-primary"
+                          }`}
+                        >
+                          {f.label}
+                        </button>
+                      ))}
+                    </div>
+                    <select
+                      value={hourSort}
+                      onChange={(e) => setHourSort(e.target.value as any)}
+                      className="bg-base border border-default rounded-xl px-2.5 py-1.5 text-[11px] font-bold text-primary focus:outline-none focus:border-blue-500 cursor-pointer"
+                    >
+                      <option value="TIME">Sort: Time</option>
+                      <option value="BEST_PNL">Sort: Best P&amp;L</option>
+                      <option value="WORST_PNL">Sort: Worst P&amp;L</option>
+                      <option value="WIN_RATE">Sort: Highest Win Rate</option>
+                      <option value="TRADES">Sort: Most Trades</option>
+                    </select>
+                  </div>
+                </div>
+
+                {/* Top Best vs Worst Hour Summary */}
+                {(analytics.bestHour || analytics.worstHour) && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {analytics.bestHour && (
+                      <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/25 p-3.5 flex items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <span className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 block">
+                            Best Time (Hour)
+                          </span>
+                          <span className="text-sm sm:text-base font-extrabold font-mono text-primary">
+                            {analytics.bestHour.label} IST
+                          </span>
+                          <span className="text-[11px] text-secondary block font-mono">
+                            {analytics.bestHour.wins}W / {analytics.bestHour.losses}L • {analytics.bestHour.winRate.toFixed(0)}% WR
+                          </span>
+                        </div>
+                        <span className="text-sm sm:text-base font-extrabold font-mono text-emerald-600 dark:text-emerald-400 shrink-0">
+                          {analytics.bestHour.pnl >= 0 ? "+" : ""}{formatMoney(analytics.bestHour.pnl)}
+                        </span>
+                      </div>
+                    )}
+                    {analytics.worstHour && (
+                      <div className="rounded-xl bg-rose-500/10 border border-rose-500/25 p-3.5 flex items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <span className="text-[10px] font-extrabold uppercase tracking-wider text-rose-600 dark:text-rose-400 block">
+                            Worst Time (Hour)
+                          </span>
+                          <span className="text-sm sm:text-base font-extrabold font-mono text-primary">
+                            {analytics.worstHour.label} IST
+                          </span>
+                          <span className="text-[11px] text-secondary block font-mono">
+                            {analytics.worstHour.wins}W / {analytics.worstHour.losses}L • {analytics.worstHour.winRate.toFixed(0)}% WR
+                          </span>
+                        </div>
+                        <span className="text-sm sm:text-base font-extrabold font-mono text-rose-600 dark:text-rose-400 shrink-0">
+                          {analytics.worstHour.pnl >= 0 ? "+" : ""}{formatMoney(analytics.worstHour.pnl)}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {filteredHours.length === 0 ? (
+                  <p className="text-xs text-secondary py-6 text-center">No hourly trades match this filter.</p>
+                ) : (
+                  <>
+                    <div className="h-[240px] w-full">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <BarChart data={filteredHours.map((h) => ({ ...h, pnlVal: Number(h.pnl.toFixed(2)) }))}>
+                          <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.15)" />
+                          <XAxis dataKey="label" tick={{ fontSize: 11, fill: "#94a3b8" }} />
+                          <YAxis tick={{ fontSize: 11, fill: "#94a3b8" }} width={64} />
+                          <Tooltip
+                            content={({ active, payload }) => {
+                              if (!active || !payload || !payload.length) return null;
+                              const h = payload[0].payload;
+                              return (
+                                <div className="bg-elevated border border-default rounded-xl px-3.5 py-2.5 shadow-md text-xs space-y-1 font-mono">
+                                  <div className="font-bold text-primary">{h.label} IST</div>
+                                  <div className="text-secondary">
+                                    {h.trades} trades ({h.wins}W / {h.losses}L) • {h.winRate.toFixed(0)}% WR
+                                  </div>
+                                  <div className={h.pnlVal >= 0 ? "text-emerald-500 font-bold" : "text-rose-500 font-bold"}>
+                                    Net: {h.pnlVal >= 0 ? "+" : ""}{formatMoney(h.pnlVal)}
+                                  </div>
+                                </div>
+                              );
+                            }}
+                          />
+                          <ReferenceLine y={0} stroke="#64748b" />
+                          <Bar dataKey="pnlVal" radius={[4, 4, 0, 0]}>
+                            {filteredHours.map((entry, idx) => (
+                              <Cell key={idx} fill={entry.pnl >= 0 ? "#10b981" : "#ef4444"} />
+                            ))}
+                          </Bar>
+                        </BarChart>
+                      </ResponsiveContainer>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                      {filteredHours.map((h) => {
+                        const isExpanded = expandedHourKey === h.hour;
+                        return (
+                          <div
+                            key={h.hour}
+                            className={isExpanded ? "sm:col-span-2 lg:col-span-3 space-y-2" : ""}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (isExpanded) {
+                                  setExpandedHourKey(null);
+                                } else {
+                                  setDrillFilter("ALL");
+                                  setDrillSort("RECENT");
+                                  setExpandedHourKey(h.hour);
+                                }
+                              }}
+                              className={`w-full text-left rounded-xl bg-base border px-3.5 py-2.5 space-y-1.5 text-xs font-mono cursor-pointer transition-colors ${
+                                isExpanded
+                                  ? "border-blue-500 ring-1 ring-blue-500/30"
+                                  : "border-subtle hover:border-blue-500/50"
+                              }`}
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <div>
+                                  <span className="font-bold text-primary inline-flex items-center gap-1.5">
+                                    {h.label} IST
+                                    <i className={`las ${isExpanded ? "la-angle-up" : "la-angle-down"} text-xs text-blue-500`} />
+                                  </span>
+                                  <span className="text-[11px] text-secondary block">
+                                    {h.wins}W / {h.losses}L • {h.winRate.toFixed(0)}% WR
+                                  </span>
+                                </div>
+                                <span className={`font-bold ${h.pnl >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}`}>
+                                  {h.pnl >= 0 ? "+" : ""}{formatMoney(h.pnl)}
+                                </span>
+                              </div>
+                              <div className="flex items-center justify-between text-[10px] pt-1 border-t border-subtle">
+                                <span className="text-emerald-600 dark:text-emerald-400">
+                                  Best: {h.bestTrade === -Infinity ? "—" : `${h.bestTrade >= 0 ? "+" : ""}${formatMoney(h.bestTrade)}`}
+                                </span>
+                                <span className="text-rose-600 dark:text-rose-400">
+                                  Worst: {h.worstTrade === Infinity ? "—" : `${h.worstTrade >= 0 ? "+" : ""}${formatMoney(h.worstTrade)}`}
+                                </span>
+                              </div>
+                            </button>
+                            {isExpanded && renderInlineTradeList(h.items)}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </>
+                )}
               </div>
 
               <div className="bg-surface border border-default rounded-2xl p-4 sm:p-6 shadow-sm space-y-4">

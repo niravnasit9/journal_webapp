@@ -1,6 +1,6 @@
 import { db } from "@/lib/firebase/config";
 import { CombinedTradeEntry, TradeDoc } from "@/lib/firebase/schema";
-import { doc, writeBatch, deleteField } from "firebase/firestore";
+import { doc, getDoc, writeBatch, deleteField } from "firebase/firestore";
 import { getLocalJsDate } from "@/lib/dateUtils";
 
 export interface CombineTradesResult {
@@ -332,4 +332,112 @@ export async function uncombineTradeGroup(
     restoredTrades,
     originalCombinedId: combinedTrade.id,
   };
+}
+
+/**
+ * Removes a single entry from a combined trade and recalculates totals (or reverts to single trade if 1 remains).
+ */
+export async function removeEntryFromCombinedTrade(
+  combinedTrade: TradeDoc,
+  entryIndex: number,
+  isDomestic: boolean,
+  demoOnly: boolean
+): Promise<TradeDoc> {
+  const entries = Array.isArray(combinedTrade.combined_entries)
+    ? [...combinedTrade.combined_entries]
+    : [];
+  if (entries.length < 2 || entryIndex < 0 || entryIndex >= entries.length) {
+    throw new Error("Cannot remove entry from this trade.");
+  }
+
+  const [removed] = entries.splice(entryIndex, 1);
+  const removedNet = isDomestic
+    ? Number(removed.net_pnl ?? removed.profit_loss ?? 0)
+    : Number(removed.profit_loss || 0) - Number(removed.commission || 0);
+
+  let totalWeight = 0;
+  let weightedOpen = 0;
+  let weightedClose = 0;
+  let sumSize = 0;
+  let sumPnl = 0;
+  let sumComm = 0;
+  let sumNetPnl = 0;
+  let earliestOpen = Infinity;
+  let latestClose = 0;
+
+  entries.forEach((e) => {
+    const w = Number(e.size || 1) || 1;
+    totalWeight += w;
+    weightedOpen += (e.open_price || 0) * w;
+    weightedClose += (e.close_price || 0) * w;
+    sumSize += Number(e.size || 0);
+    sumPnl += Number(e.profit_loss || 0);
+    sumComm += Number(e.commission || 0);
+    sumNetPnl += Number(e.net_pnl ?? e.profit_loss ?? 0);
+
+    const oMs = getLocalJsDate(e.open_time)?.getTime();
+    const cMs = getLocalJsDate(e.close_time)?.getTime();
+    if (oMs && oMs < earliestOpen) earliestOpen = oMs;
+    if (cMs && cMs > latestClose) latestClose = cMs;
+  });
+
+  const avgOpen = totalWeight > 0 ? weightedOpen / totalWeight : entries[0].open_price;
+  const avgClose = totalWeight > 0 ? weightedClose / totalWeight : entries[0].close_price;
+  const openIso =
+    earliestOpen !== Infinity ? new Date(earliestOpen).toISOString() : entries[0].open_time;
+  const closeIso =
+    latestClose > 0 ? new Date(latestClose).toISOString() : entries[entries.length - 1].close_time;
+
+  const updatedTrade: TradeDoc = {
+    ...combinedTrade,
+    open_time: openIso,
+    close_time: closeIso,
+    open_price: Number(avgOpen.toFixed(5)),
+    close_price: Number(avgClose.toFixed(5)),
+    profit_loss: Number(sumPnl.toFixed(2)),
+    commission: Number(sumComm.toFixed(2)),
+    ...(isDomestic
+      ? {
+          lot_size: sumSize,
+          quantity: sumSize,
+          units: sumSize,
+          net_pnl: Number(sumNetPnl.toFixed(2)),
+        }
+      : {
+          lot_size: Number(sumSize.toFixed(2)),
+          lots: Number(sumSize.toFixed(2)),
+        }),
+  };
+
+  if (entries.length === 1) {
+    delete updatedTrade.combined_entries;
+  } else {
+    updatedTrade.combined_entries = entries;
+  }
+
+  if (!demoOnly) {
+    const batch = writeBatch(db);
+    const tradePayload: any = {
+      ...updatedTrade,
+      ...(entries.length === 1 ? { combined_entries: deleteField() } : {}),
+    };
+    delete tradePayload.id;
+    batch.update(doc(db, "trades", combinedTrade.id), tradePayload);
+
+    if (combinedTrade.account_id) {
+      const accRef = doc(db, "accounts", combinedTrade.account_id);
+      const accSnap = await getDoc(accRef);
+      if (accSnap.exists()) {
+        const curBal = Number(accSnap.data()?.current_balance || 0);
+        const nextBal = Number((curBal - removedNet).toFixed(2));
+        batch.update(accRef, {
+          current_balance: nextBal,
+          current_equity: nextBal,
+        });
+      }
+    }
+    await batch.commit();
+  }
+
+  return updatedTrade;
 }

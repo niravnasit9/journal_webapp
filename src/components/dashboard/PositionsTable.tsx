@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useUiStore } from "@/store/useUiStore";
 import { StrategyDoc, TradeDoc } from "@/lib/firebase/schema";
 import { db } from "@/lib/firebase/config";
-import { collection, getDocs, query, where } from "firebase/firestore";
+import { collection, deleteDoc, doc, getDocs, query, where } from "firebase/firestore";
 import { DEMO_STRATEGIES } from "@/lib/adminDemoData";
 import { format } from "date-fns";
 import { DateRangePicker, DateRangePreset, DateRange } from "@/components/ui/DateRangePicker";
@@ -23,6 +23,7 @@ interface PositionsTableProps {
   onTradesCombined?: (updatedPrimary: TradeDoc, deletedIds: string[]) => void;
   onTradesUncombined?: (restoredTrades: TradeDoc[], originalCombinedId: string) => void;
   onTradeUpdated?: (updatedTrade: TradeDoc) => void;
+  onTradeDeleted?: (deletedTradeId: string) => void;
 }
 
 export default function PositionsTable({
@@ -30,6 +31,7 @@ export default function PositionsTable({
   onTradesCombined,
   onTradesUncombined,
   onTradeUpdated,
+  onTradeDeleted,
 }: PositionsTableProps) {
   const { user, role } = useAuth();
   const { isDemoMode } = useDemo();
@@ -62,7 +64,78 @@ export default function PositionsTable({
   const [inspectedCombinedTrade, setInspectedCombinedTrade] = useState<TradeDoc | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [combining, setCombining] = useState(false);
+  const [cleaningDuplicates, setCleaningDuplicates] = useState(false);
   const [dismissedClusters, setDismissedClusters] = useState<string[]>([]);
+
+  // Detect duplicate trades (either repeated top-level trades OR trades already inside combined_entries)
+  const duplicateIds = useMemo(() => {
+    const toSec = (iso?: string) => {
+      if (!iso) return "";
+      const d = new Date(iso);
+      return Number.isNaN(d.getTime()) ? String(iso) : d.toISOString().slice(0, 19);
+    };
+    const sig = (sym?: string, open?: string, dir?: string, closeP?: number) =>
+      `${(sym || "").toUpperCase()}_${toSec(open)}_${(dir || "BUY").toUpperCase()}_${Number(closeP || 0).toFixed(5)}`;
+
+    const combinedEntrySigs = new Set<string>();
+    const combinedEntryIds = new Set<string>();
+    positions.forEach((p) => {
+      if (Array.isArray(p.combined_entries)) {
+        p.combined_entries.forEach((e) => {
+          if (e.id) combinedEntryIds.add(e.id);
+          combinedEntrySigs.add(sig(p.symbol, e.open_time, p.direction, e.close_price));
+        });
+      }
+    });
+
+    // Score richness so we keep combined / non-zero / annotated trade first
+    const score = (p: TradeDoc) =>
+      (Array.isArray(p.combined_entries) && p.combined_entries.length > 1 ? 100 : 0) +
+      (Math.abs(p.profit_loss || 0) > 0 ? 10 : 0) +
+      (p.strategy_id ? 5 : 0) +
+      (p.screenshot_url || (p.screenshot_urls && p.screenshot_urls.length > 0) ? 5 : 0);
+
+    const sorted = [...positions].sort((a, b) => score(b) - score(a));
+    const seen = new Set<string>();
+    const dups: string[] = [];
+
+    for (const p of sorted) {
+      const isCombinedParent = Array.isArray(p.combined_entries) && p.combined_entries.length > 1;
+      const key = sig(p.symbol, p.open_time, p.direction, p.close_price);
+
+      if (!isCombinedParent && (combinedEntryIds.has(p.id) || combinedEntrySigs.has(key))) {
+        dups.push(p.id);
+        continue;
+      }
+      if (seen.has(key)) {
+        dups.push(p.id);
+      } else {
+        seen.add(key);
+      }
+    }
+    return dups;
+  }, [positions]);
+
+  const handleCleanDuplicates = async () => {
+    if (duplicateIds.length === 0) return;
+    if (!window.confirm(`Remove ${duplicateIds.length} duplicate trade${duplicateIds.length > 1 ? "s" : ""}?`)) {
+      return;
+    }
+    setCleaningDuplicates(true);
+    try {
+      if (!(isDemoMode || role === "admin")) {
+        await Promise.all(
+          duplicateIds.map((id) => deleteDoc(doc(db, "trades", id)))
+        );
+      }
+      duplicateIds.forEach((id) => onTradeDeleted?.(id));
+      toast.success(`Removed ${duplicateIds.length} duplicate trade${duplicateIds.length > 1 ? "s" : ""}!`);
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to clean duplicates");
+    } finally {
+      setCleaningDuplicates(false);
+    }
+  };
 
   const toggleSelect = (id: string) => {
     setSelectedIds((prev) =>
@@ -270,6 +343,17 @@ export default function PositionsTable({
                 }}
               />
             </div>
+
+            {duplicateIds.length > 0 && (
+              <button
+                type="button"
+                disabled={cleaningDuplicates}
+                onClick={handleCleanDuplicates}
+                className="px-3 py-1.5 rounded-xl text-xs font-bold text-amber-700 dark:text-amber-300 bg-amber-500/15 border border-amber-500/30 hover:bg-amber-500/25 transition-colors cursor-pointer disabled:opacity-60"
+              >
+                {cleaningDuplicates ? "Cleaning..." : `Clean Duplicates (${duplicateIds.length})`}
+              </button>
+            )}
 
             {hasActiveFilters && (
               <button
@@ -707,6 +791,10 @@ export default function PositionsTable({
         onUpdated={(updatedTrade) => {
           setInspectedCombinedTrade(updatedTrade);
           onTradeUpdated?.(updatedTrade);
+        }}
+        onDeleted={(deletedId) => {
+          setInspectedCombinedTrade(null);
+          onTradeDeleted?.(deletedId);
         }}
         onUncombined={onTradesUncombined}
       />

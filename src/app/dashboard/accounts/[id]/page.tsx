@@ -352,6 +352,18 @@ export default function AccountDetailView() {
               setTrades(nextTrades);
               setRawExecutions(buildMergedExecutions(nextTrades, []));
             }}
+            onTradeUpdated={(updatedTrade) => {
+              const nextTrades = trades.map((t) =>
+                t.id === updatedTrade.id ? updatedTrade : t
+              );
+              setTrades(nextTrades);
+              setRawExecutions(buildMergedExecutions(nextTrades, []));
+            }}
+            onTradeDeleted={(deletedId) => {
+              const nextTrades = trades.filter((t) => t.id !== deletedId);
+              setTrades(nextTrades);
+              setRawExecutions(buildMergedExecutions(nextTrades, []));
+            }}
             onTradesUncombined={(restoredTrades, originalCombinedId) => {
               const nextTrades = [
                 ...trades.filter((t) => t.id !== originalCombinedId),

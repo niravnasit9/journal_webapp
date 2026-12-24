@@ -6,7 +6,13 @@ import toast from "react-hot-toast";
 import * as xlsx from 'xlsx';
 import { syncCsvTradesAction } from "../app/actions/csvActions";
 import { syncDhanApiAction } from "@/app/actions/importActions";
-import { importBulkGlobalTradesClient } from "@/lib/importClientTrades";
+import {
+  CheckedImportItem,
+  checkImportDuplicatesClient,
+  GlobalTradeImportInput,
+  importBulkGlobalTradesClient,
+  updateExistingTradesClient,
+} from "@/lib/importClientTrades";
 import { useUiStore } from "@/store/useUiStore";
 import Portal from "@/components/ui/Portal";
 import { DateRangePicker, DateRangePreset, DateRange } from "@/components/ui/DateRangePicker";
@@ -27,6 +33,9 @@ export default function ImportTradesModal({ isOpen, onClose, accountId, onSucces
   );
   const [loading, setLoading] = useState(false);
   const [pasteText, setPasteText] = useState("");
+  const [reviewItems, setReviewItems] = useState<CheckedImportItem[] | null>(null);
+  const [selectedReviewIdx, setSelectedReviewIdx] = useState<Set<number>>(new Set());
+  const [updateReviewIdx, setUpdateReviewIdx] = useState<Set<number>>(new Set());
 
   // API Sync State
   const [clientId, setClientId] = useState("");
@@ -83,6 +92,112 @@ export default function ImportTradesModal({ isOpen, onClose, accountId, onSucces
     }
   };
 
+  const startImportWithDuplicateCheck = async (trades: GlobalTradeImportInput[]) => {
+    if (!trades || trades.length === 0) {
+      toast.error("No valid trades found to import.");
+      return;
+    }
+    setLoading(true);
+    try {
+      const checked = await checkImportDuplicatesClient(accountId, trades);
+      const hasDuplicates = checked.some((c) => c.isDuplicate);
+
+      if (hasDuplicates) {
+        setReviewItems(checked);
+        setSelectedReviewIdx(
+          new Set(checked.filter((c) => !c.isDuplicate).map((c) => c.index))
+        );
+        // Auto-select "Update Existing" for any duplicate that currently has 0 P/L
+        setUpdateReviewIdx(
+          new Set(
+            checked
+              .filter(
+                (c) =>
+                  c.isDuplicate &&
+                  Boolean(c.existingTradeId) &&
+                  Math.abs(c.existingPnl || 0) < 0.001 &&
+                  Math.abs(c.trade.profit_loss || 0) > 0.001
+              )
+              .map((c) => c.index)
+          )
+        );
+        toast("Duplicate entries detected — review or update existing trades");
+        setLoading(false);
+        return;
+      }
+
+      const res = await importBulkGlobalTradesClient(accountId, trades);
+      if (res.success) {
+        toast.success(
+          res.count === 0
+            ? res.message || "All trades are already imported."
+            : `Imported ${res.count} trade${res.count > 1 ? "s" : ""}!`
+        );
+        setPasteText("");
+        setReviewItems(null);
+        onSuccess();
+        onClose();
+      } else {
+        toast.error(res.error || "Import failed");
+      }
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to check/import trades");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleConfirmReviewedImport = async () => {
+    if (!reviewItems) return;
+    const toUpdate = reviewItems
+      .filter((item) => updateReviewIdx.has(item.index) && item.existingTradeId)
+      .map((item) => ({ id: item.existingTradeId!, trade: item.trade }));
+
+    const toImport = reviewItems
+      .filter((item) => selectedReviewIdx.has(item.index) && !updateReviewIdx.has(item.index))
+      .map((item) => item.trade);
+
+    if (toImport.length === 0 && toUpdate.length === 0) {
+      toast.error("Select at least 1 trade to import or update (or click Back).");
+      return;
+    }
+
+    setLoading(true);
+    try {
+      let importedCount = 0;
+      let updatedCount = 0;
+
+      if (toUpdate.length > 0) {
+        const upRes = await updateExistingTradesClient(accountId, toUpdate);
+        if (!upRes.success) throw new Error(upRes.error || "Update failed");
+        updatedCount = upRes.count;
+      }
+
+      if (toImport.length > 0) {
+        const res = await importBulkGlobalTradesClient(accountId, toImport, {
+          skipDedup: true,
+        });
+        if (!res.success) throw new Error(res.error || "Import failed");
+        importedCount = res.count;
+      }
+
+      const msgs: string[] = [];
+      if (importedCount > 0) msgs.push(`Imported ${importedCount} new`);
+      if (updatedCount > 0) msgs.push(`Updated ${updatedCount} existing`);
+      toast.success(msgs.join(" • ") || "Done!");
+
+      setPasteText("");
+      setReviewItems(null);
+      setUpdateReviewIdx(new Set());
+      onSuccess();
+      onClose();
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to import/update selected trades");
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -103,19 +218,8 @@ export default function ImportTradesModal({ isOpen, onClose, accountId, onSucces
           setLoading(false);
           return;
         }
-        const res = await importBulkGlobalTradesClient(accountId, parsed.trades);
-        if (res.success) {
-          toast.success(
-            res.count === 0
-              ? res.message || "All trades from this PDF are already imported."
-              : `Imported ${res.count} trade${res.count > 1 ? "s" : ""} from PDF statement!`
-          );
-          onSuccess();
-          onClose();
-        } else {
-          toast.error(res.error || "PDF import failed");
-        }
         setLoading(false);
+        await startImportWithDuplicateCheck(parsed.trades);
         return;
       }
 
@@ -181,15 +285,8 @@ export default function ImportTradesModal({ isOpen, onClose, accountId, onSucces
               return;
             }
 
-            const res = await importBulkGlobalTradesClient(accountId, globalRows);
-            if (res.success) {
-              toast.success(res.count === 0 ? (res.message || "All trades already imported.") : `Imported ${res.count} trades from file!`);
-              onSuccess();
-              onClose();
-            } else {
-              toast.error("Import failed: " + res.error);
-            }
             setLoading(false);
+            await startImportWithDuplicateCheck(globalRows);
             return;
           }
 
@@ -298,16 +395,73 @@ export default function ImportTradesModal({ isOpen, onClose, accountId, onSucces
     const cleaned = raw.trim();
     if (!cleaned) return [];
 
-    const results: Array<{
-      symbol: string;
-      direction: "BUY" | "SELL";
-      open_price: number;
-      close_price: number;
-      lot_size: number;
-      profit_loss: number;
-      open_time: string;
-      close_time: string;
-    }> = [];
+    const results: GlobalTradeImportInput[] = [];
+
+    // Format 0: Exness Web History multi-line copy-paste
+    const rawLines = cleaned.split(/\n+/).map((l) => l.trim()).filter(Boolean);
+    const exnessDateRe = /^(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+\d{1,2},(?:\s+\d{4})?\s+\d{1,2}:\d{2}(?::\d{2})?(?:\s*[AP]M)?$/i;
+    const parseExnessDate = (str: string): Date | null => {
+      const hasYear = /\b\d{4}\b/.test(str);
+      const yr = new Date().getFullYear();
+      const candidate = hasYear ? str : str.replace(/^([A-Za-z]+\s+\d{1,2}),\s*/, `$1, ${yr} `);
+      const d = new Date(candidate);
+      if (Number.isNaN(d.getTime())) return null;
+      if (!hasYear && d.getTime() - Date.now() > 48 * 3600 * 1000) {
+        d.setFullYear(yr - 1);
+      }
+      return d;
+    };
+    const parseLeadingNum = (str?: string): number => {
+      if (!str) return NaN;
+      const m = str.replace(/\u2212/g, "-").replace(/[$₹,]/g, "").trim().match(/^([+-]?\d+(?:\.\d+)?)/);
+      return m ? parseFloat(m[1]) : NaN;
+    };
+
+    for (let i = 0; i < rawLines.length - 1; i++) {
+      if (exnessDateRe.test(rawLines[i]) && exnessDateRe.test(rawLines[i + 1]) && i >= 8) {
+        const openDate = parseExnessDate(rawLines[i]);
+        const closeDate = parseExnessDate(rawLines[i + 1]);
+        if (!openDate || !closeDate) continue;
+
+        const posId = /^\d{5,}$/.test(rawLines[i - 1]) ? rawLines[i - 1] : "";
+        const closePrice = parseFloat(rawLines[i - 4].replace(/,/g, ""));
+        const openPrice = parseFloat(rawLines[i - 5].replace(/,/g, ""));
+        const lotSize = parseFloat(rawLines[i - 6].replace(/,/g, ""));
+        const dirRaw = rawLines[i - 7].toLowerCase();
+        const rawSym = rawLines[i - 8];
+
+        if (!/^(buy|sell|long|short)$/i.test(dirRaw)) continue;
+        const symbol = rawSym.replace(/\//g, "").replace(/[^A-Za-z0-9._-]/g, "").toUpperCase();
+        if (!symbol || [openPrice, closePrice, lotSize].some(Number.isNaN)) continue;
+
+        const swap = parseLeadingNum(rawLines[i + 2]);
+        const swapVal = Number.isNaN(swap) ? 0 : swap;
+        const lineAfterSwap = rawLines[i + 3] || "";
+        let pnlVal = parseLeadingNum(lineAfterSwap);
+        let reason = "";
+        if (Number.isNaN(pnlVal)) {
+          reason = lineAfterSwap;
+          pnlVal = parseLeadingNum(rawLines[i + 4]);
+        }
+        if (Number.isNaN(pnlVal)) continue;
+
+        const direction: "BUY" | "SELL" = dirRaw.includes("buy") || dirRaw.includes("long") ? "BUY" : "SELL";
+        results.push({
+          symbol,
+          direction,
+          open_price: openPrice,
+          close_price: closePrice,
+          lot_size: lotSize,
+          profit_loss: pnlVal,
+          swap: swapVal,
+          open_time: openDate.toISOString(),
+          close_time: closeDate.toISOString(),
+          notes: [posId ? `#${posId}` : "", reason].filter(Boolean).join(" • ") || "Imported via Exness Paste",
+        });
+        i += 2;
+      }
+    }
+    if (results.length > 0) return results;
 
     // Format A: Blocks starting with "Dec 3, 202619:31" or "Dec 3, 2026 19:31"
     const dateRegex = /"?(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+\d{1,2},\s*\d{4}\s*\d{1,2}:\d{2}"?/gi;
@@ -459,26 +613,7 @@ export default function ImportTradesModal({ isOpen, onClose, accountId, onSucces
       toast.error("No valid trades detected in pasted text.");
       return;
     }
-    setLoading(true);
-    try {
-      const res = await importBulkGlobalTradesClient(accountId, parsedPreview);
-      if (res.success) {
-        if (res.count === 0) {
-          toast.success(res.message || "All trades were already imported.");
-        } else {
-          toast.success(`Imported ${res.count} trades!`);
-        }
-        setPasteText("");
-        onSuccess();
-        onClose();
-      } else {
-        toast.error(res.error || "Import failed");
-      }
-    } catch (err: any) {
-      toast.error(err.message || "Failed to import trades");
-    } finally {
-      setLoading(false);
-    }
+    await startImportWithDuplicateCheck(parsedPreview);
   };
 
   if (!isOpen) return null;
@@ -495,6 +630,192 @@ export default function ImportTradesModal({ isOpen, onClose, accountId, onSucces
           Import Trades
         </h2>
 
+        {reviewItems ? (
+          <div className="space-y-4">
+            <div className="rounded-xl bg-amber-500/10 border border-amber-500/30 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <p className="text-xs sm:text-sm font-bold text-primary">
+                  Duplicate Check: {reviewItems.filter((i) => !i.isDuplicate).length} New •{" "}
+                  <span className="text-amber-600 dark:text-amber-400">
+                    {reviewItems.filter((i) => i.isDuplicate).length} Duplicate
+                  </span>
+                </p>
+                <p className="text-[11px] text-secondary">
+                  Duplicates are unchecked by default. Check any trade to add it anyway, or leave unchecked to remove/skip.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                {reviewItems.some((i) => i.isDuplicate && i.existingTradeId) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setUpdateReviewIdx(
+                        new Set(
+                          reviewItems
+                            .filter((i) => i.isDuplicate && i.existingTradeId)
+                            .map((i) => i.index)
+                        )
+                      );
+                      setSelectedReviewIdx(
+                        new Set(reviewItems.filter((i) => !i.isDuplicate).map((i) => i.index))
+                      );
+                    }}
+                    className="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold cursor-pointer"
+                  >
+                    Update All Matched
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setUpdateReviewIdx(new Set());
+                    setSelectedReviewIdx(
+                      new Set(reviewItems.filter((i) => !i.isDuplicate).map((i) => i.index))
+                    );
+                  }}
+                  className="px-2.5 py-1 rounded-lg bg-surface border border-default text-[11px] font-bold text-secondary hover:text-primary cursor-pointer"
+                >
+                  Skip Duplicates
+                </button>
+              </div>
+            </div>
+
+            <div className="max-h-72 overflow-y-auto divide-y divide-subtle rounded-xl border border-default bg-base">
+              {reviewItems.map((item) => {
+                const isAdd = selectedReviewIdx.has(item.index);
+                const isUpdate = updateReviewIdx.has(item.index);
+                const t = item.trade;
+                return (
+                  <div
+                    key={item.index}
+                    className={`p-3 flex items-center justify-between gap-3 transition-colors ${
+                      item.isDuplicate ? "bg-amber-500/5" : "hover:bg-elevated/40"
+                    }`}
+                  >
+                    <div className="flex items-start gap-2.5 min-w-0">
+                      <input
+                        type="checkbox"
+                        checked={isAdd || isUpdate}
+                        onChange={() => {
+                          if (isUpdate) {
+                            setUpdateReviewIdx((prev) => {
+                              const next = new Set(prev);
+                              next.delete(item.index);
+                              return next;
+                            });
+                          } else {
+                            setSelectedReviewIdx((prev) => {
+                              const next = new Set(prev);
+                              if (next.has(item.index)) next.delete(item.index);
+                              else next.add(item.index);
+                              return next;
+                            });
+                          }
+                        }}
+                        className="mt-1 rounded border-default text-blue-600 focus:ring-blue-500"
+                      />
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="font-bold text-xs text-primary">{t.symbol}</span>
+                          <span
+                            className={`text-[10px] font-bold px-1.5 py-0.5 rounded border ${
+                              t.direction === "BUY"
+                                ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/25"
+                                : "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/25"
+                            }`}
+                          >
+                            {t.direction}
+                          </span>
+                          {item.isDuplicate ? (
+                            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30">
+                              Duplicate
+                            </span>
+                          ) : (
+                            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
+                              New
+                            </span>
+                          )}
+                          {item.isDuplicate && item.existingTradeId && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setUpdateReviewIdx((prev) => {
+                                  const next = new Set(prev);
+                                  if (next.has(item.index)) next.delete(item.index);
+                                  else next.add(item.index);
+                                  return next;
+                                });
+                                setSelectedReviewIdx((prev) => {
+                                  const next = new Set(prev);
+                                  next.delete(item.index);
+                                  return next;
+                                });
+                              }}
+                              className={`text-[10px] font-bold px-2 py-0.5 rounded border cursor-pointer transition-colors ${
+                                isUpdate
+                                  ? "bg-blue-600 text-white border-blue-600"
+                                  : "bg-surface text-blue-600 dark:text-blue-400 border-blue-500/30 hover:bg-blue-500/10"
+                              }`}
+                            >
+                              {isUpdate ? "Will Update ✓" : "Update Existing"}
+                            </button>
+                          )}
+                        </div>
+                        <p className="text-[11px] font-mono text-secondary truncate mt-0.5">
+                          {new Date(t.open_time).toLocaleString()} • {t.lot_size} lots • {t.open_price} → {t.close_price}
+                        </p>
+                        {item.matchReason && (
+                          <p className="text-[10px] text-amber-600 dark:text-amber-400 font-medium">
+                            {item.matchReason}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                    <span
+                      className={`font-mono font-extrabold text-xs shrink-0 ${
+                        t.profit_loss >= 0
+                          ? "text-emerald-600 dark:text-emerald-400"
+                          : "text-rose-600 dark:text-rose-400"
+                      }`}
+                    >
+                      {t.profit_loss >= 0 ? "+" : ""}
+                      {t.profit_loss.toFixed(2)}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="flex flex-col-reverse sm:flex-row items-center justify-between gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setReviewItems(null);
+                  setUpdateReviewIdx(new Set());
+                }}
+                className="w-full sm:w-auto px-4 py-2 rounded-xl border border-default bg-elevated text-xs font-bold text-secondary hover:text-primary cursor-pointer"
+              >
+                ← Back
+              </button>
+              <button
+                type="button"
+                disabled={loading || (selectedReviewIdx.size === 0 && updateReviewIdx.size === 0)}
+                onClick={handleConfirmReviewedImport}
+                className="btn-primary w-full sm:w-auto flex items-center justify-center gap-2 disabled:opacity-50"
+              >
+                {loading ? (
+                  <LoadingSpinner className="w-4 h-4 border-white" />
+                ) : (
+                  <i className="las la-check-circle text-base" />
+                )}
+                <span>
+                  Apply ({selectedReviewIdx.size} Add, {updateReviewIdx.size} Update)
+                </span>
+              </button>
+            </div>
+          </div>
+        ) : (
+        <>
         <div className="flex gap-4 border-b border-default mb-6 overflow-x-auto no-scrollbar">
           <button
             type="button"
@@ -727,6 +1048,8 @@ export default function ImportTradesModal({ isOpen, onClose, accountId, onSucces
               </label>
             )}
           </div>
+        )}
+        </>
         )}
       </div>
       </div>

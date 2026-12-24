@@ -15,7 +15,8 @@ import {
 import { formatTradeDate, getLocalJsDate, getTradeDuration } from "@/lib/dateUtils";
 import { useAuth } from "@/lib/firebase/authContext";
 import { useDemo } from "@/lib/demoContext";
-import { uncombineTradeGroup } from "@/lib/tradeCombine";
+import { removeEntryFromCombinedTrade, uncombineTradeGroup } from "@/lib/tradeCombine";
+import { deleteManualTradeClient } from "@/lib/tradeClientActions";
 import { db } from "@/lib/firebase/config";
 import { doc, setDoc } from "firebase/firestore";
 import {
@@ -33,6 +34,7 @@ interface CombinedTradeModalProps {
   onClose: () => void;
   onUncombined?: (restoredTrades: TradeDoc[], originalCombinedId: string) => void;
   onUpdated?: (updatedTrade: TradeDoc) => void;
+  onDeleted?: (deletedTradeId: string) => void;
   onShare?: (trade: TradeDoc) => void;
 }
 
@@ -44,12 +46,15 @@ export default function CombinedTradeModal({
   onClose,
   onUncombined,
   onUpdated,
+  onDeleted,
   onShare,
 }: CombinedTradeModalProps) {
   const { user, role } = useAuth();
   const { isDemoMode } = useDemo();
   const [splitting, setSplitting] = useState(false);
   const [savingMeta, setSavingMeta] = useState(false);
+  const [deletingTrade, setDeletingTrade] = useState(false);
+  const [deletingEntryIdx, setDeletingEntryIdx] = useState<number | null>(null);
   const [uploadingShots, setUploadingShots] = useState(false);
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
 
@@ -219,6 +224,43 @@ export default function CombinedTradeModal({
       toast.error(err?.message || "Failed to uncombine trade.");
     } finally {
       setSplitting(false);
+    }
+  };
+
+  const handleDeleteWholeTrade = async () => {
+    if (!window.confirm("Delete this trade entry permanently?")) return;
+    setDeletingTrade(true);
+    try {
+      if (!(isDemoMode || role === "admin")) {
+        const res = await deleteManualTradeClient(trade.id, trade.account_id);
+        if (!res.success) throw new Error(res.error || "Failed to delete trade");
+      }
+      toast.success("Trade deleted");
+      onDeleted?.(trade.id);
+      onClose();
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to delete trade");
+    } finally {
+      setDeletingTrade(false);
+    }
+  };
+
+  const handleDeleteCombinedEntry = async (entryIndex: number) => {
+    if (!window.confirm(`Delete Entry #${entryIndex + 1} from this combined trade?`)) return;
+    setDeletingEntryIdx(entryIndex);
+    try {
+      const updated = await removeEntryFromCombinedTrade(
+        trade,
+        entryIndex,
+        isDomestic,
+        isDemoMode || role === "admin"
+      );
+      onUpdated?.(updated);
+      toast.success(`Entry #${entryIndex + 1} removed`);
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to remove entry");
+    } finally {
+      setDeletingEntryIdx(null);
     }
   };
 
@@ -560,16 +602,28 @@ export default function CombinedTradeModal({
                         </strong>
                       </span>
                     </div>
-                    <span
-                      className={`text-sm font-mono font-extrabold shrink-0 ${
-                        isWin
-                          ? "text-emerald-600 dark:text-emerald-400"
-                          : "text-rose-600 dark:text-rose-400"
-                      }`}
-                    >
-                      {isWin ? "+" : "-"}
-                      {formatMoney(entryNet)}
-                    </span>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span
+                        className={`text-sm font-mono font-extrabold shrink-0 ${
+                          isWin
+                            ? "text-emerald-600 dark:text-emerald-400"
+                            : "text-rose-600 dark:text-rose-400"
+                        }`}
+                      >
+                        {isWin ? "+" : "-"}
+                        {formatMoney(entryNet)}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={deletingEntryIdx === idx}
+                        onClick={() => handleDeleteCombinedEntry(idx)}
+                        title={`Delete Entry #${idx + 1}`}
+                        aria-label={`Delete Entry #${idx + 1}`}
+                        className="p-1.5 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 transition-colors cursor-pointer disabled:opacity-50"
+                      >
+                        <i className={`las ${deletingEntryIdx === idx ? "la-spinner la-spin" : "la-trash"} text-base`} />
+                      </button>
+                    </div>
                   </div>
 
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-[11px] font-mono text-secondary">
@@ -639,11 +693,22 @@ export default function CombinedTradeModal({
                   size="sm"
                   disabled={splitting}
                   onClick={handleUncombine}
-                  className="text-rose-600 dark:text-rose-400 border-rose-500/30 hover:bg-rose-500/10"
+                  className="text-amber-600 dark:text-amber-400 border-amber-500/30 hover:bg-amber-500/10"
                 >
-                  {splitting ? "Splitting..." : "Uncombine / Split Back"}
+                  {splitting ? "Splitting..." : "Uncombine"}
                 </Button>
               )}
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={deletingTrade}
+                onClick={handleDeleteWholeTrade}
+                className="text-rose-600 dark:text-rose-400 border-rose-500/30 hover:bg-rose-500/10"
+                leftIcon={<i className="las la-trash text-sm" />}
+              >
+                {deletingTrade ? "Deleting..." : "Delete"}
+              </Button>
               <Button type="button" variant="secondary" size="sm" onClick={onClose}>
                 Close
               </Button>

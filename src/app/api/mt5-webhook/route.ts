@@ -1,6 +1,6 @@
 import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { doc, getDoc, writeBatch } from "firebase/firestore";
+import { collection, doc, getDoc, getDocs, query, where, writeBatch } from "firebase/firestore";
 import { db } from "@/lib/firebase/config";
 import { getAdminFirestore } from "@/lib/firebase/serverAuth";
 import { TradeDoc } from "@/lib/firebase/schema";
@@ -51,6 +51,20 @@ export async function POST(req: NextRequest) {
     let syncedCount = 0;
 
     if (adminDb) {
+      const existingAccTrades = await adminDb
+        .collection("trades")
+        .where("account_id", "==", account_id)
+        .get();
+      const combinedIds = new Set<string>();
+      existingAccTrades.docs.forEach((d) => {
+        const ce = d.data()?.combined_entries;
+        if (Array.isArray(ce)) {
+          ce.forEach((entry: any) => {
+            if (entry?.id) combinedIds.add(String(entry.id));
+          });
+        }
+      });
+
       const batch = adminDb.batch();
 
       if (Array.isArray(trades)) {
@@ -62,6 +76,7 @@ export async function POST(req: NextRequest) {
           if (!ticketStr) continue;
 
           const tradeId = `mt5_${ticketStr}`;
+          if (combinedIds.has(tradeId)) continue; // Already combined into a grouped trade
           const tradeRef = adminDb.collection("trades").doc(tradeId);
           const existingSnap = await tradeRef.get();
 
@@ -128,6 +143,19 @@ export async function POST(req: NextRequest) {
     }
 
     // Fallback using client SDK when firebase-admin credentials are not configured
+    const existingAccSnap = await getDocs(
+      query(collection(db, "trades"), where("account_id", "==", account_id))
+    ).catch(() => null);
+    const fallbackCombinedIds = new Set<string>();
+    existingAccSnap?.docs.forEach((d: any) => {
+      const ce = d.data()?.combined_entries;
+      if (Array.isArray(ce)) {
+        ce.forEach((entry: any) => {
+          if (entry?.id) fallbackCombinedIds.add(String(entry.id));
+        });
+      }
+    });
+
     const batch = writeBatch(db);
 
     if (Array.isArray(trades)) {
@@ -137,6 +165,7 @@ export async function POST(req: NextRequest) {
         }
         const ticketStr = String(trade.ticket).replace(/[^A-Za-z0-9_-]/g, "");
         if (!ticketStr) continue;
+        if (fallbackCombinedIds.has(`mt5_${ticketStr}`)) continue;
 
         const tradeRef = doc(db, "trades", `mt5_${ticketStr}`);
         const newTrade: TradeDoc = {

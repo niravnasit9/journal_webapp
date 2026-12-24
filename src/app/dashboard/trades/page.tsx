@@ -1208,6 +1208,10 @@ export default function TradesPage() {
           );
           setInspectedCombinedTrade(updatedTrade);
         }}
+        onDeleted={(deletedId) => {
+          setTrades((prev) => prev.filter((t) => t.id !== deletedId));
+          setInspectedCombinedTrade(null);
+        }}
         onUncombined={(restoredTrades, originalCombinedId) => {
           setTrades((prev) => {
             const next = [...prev.filter((t) => t.id !== originalCombinedId), ...restoredTrades];

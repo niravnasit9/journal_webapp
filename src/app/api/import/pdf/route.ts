@@ -18,7 +18,10 @@ interface ParsedPdfTrade {
 }
 
 function normalizeDateTimeToIso(dtStr: string): string | null {
-  const cleaned = dtStr.trim().replace(/\./g, "-").replace(" ", "T");
+  let cleaned = dtStr.trim().replace(/\./g, "-").replace(" ", "T");
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(cleaned)) {
+    cleaned += ":00";
+  }
   const d = new Date(cleaned);
   return Number.isNaN(d.getTime()) ? null : d.toISOString();
 }
@@ -29,7 +32,11 @@ function parseStatementText(rawText: string): {
   currency?: string;
   summaryBalance?: number;
 } {
-  const text = rawText.replace(/\u00A0/g, " ").replace(/\r/g, "\n");
+  const text = rawText
+    .replace(/\u00A0/g, " ")
+    .replace(/\u2212/g, "-")
+    .replace(/([+-])\s+(\d)/g, "$1$2")
+    .replace(/\r/g, "\n");
   const accMatch = text.match(/Account:\s*(\d+)/i);
   const currMatch = text.match(/Currency:\s*([A-Z]{3})/i);
   const balMatch = text.match(/Balance:\s*([+-]?[\d,]+(?:\.\d+)?)/i);
@@ -41,9 +48,10 @@ function parseStatementText(rawText: string): {
   const flat = text.replace(/\s+/g, " ");
 
   // Pattern 1: Exness / Vanvest / MT4-style Closed Transactions:
-  // <PositionID> <buy|sell> <YYYY-MM-DD HH:MM:SS> <Symbol> <OpenPrice> <Vol> <YYYY-MM-DD HH:MM:SS> <ClosePrice> <Vol> [SL TP Commission Taxes Swap Profit...]
+  // <PositionID> <buy|sell> <YYYY-MM-DD HH:MM(:SS)> <Symbol> <OpenPrice> <Vol> <YYYY-MM-DD HH:MM(:SS)> <ClosePrice> <Vol2> <SL> <TP> <Commission> <Taxes> <Swap> <Profit>
+  // Note: cap tail at {1,7} and stop before the summary row ("0 0 0 <Total> Deposit/Withdrawal")
   const pattern1 =
-    /(\d{5,})\s+(buy|sell)\s+(\d{4}[.-]\d{2}[.-]\d{2}\s+\d{2}:\d{2}:\d{2})\s+([A-Za-z0-9._/#-]+)\s+([\d,.]+)\s+([\d,.]+)\s+(\d{4}[.-]\d{2}[.-]\d{2}\s+\d{2}:\d{2}:\d{2})\s+([\d,.]+)\s+([\d,.]+)((?:\s+(?!\d{5,}\s+(?:buy|sell|balance|credit)\b)[+-]?[\d,.]+){1,7})/gi;
+    /(\d{5,})\s+(buy|sell)\s+(\d{4}[.-]\d{2}[.-]\d{2}\s+\d{2}:\d{2}(?::\d{2})?)\s+([A-Za-z0-9._/#-]+)\s+([\d,.]+)\s+([\d,.]+)\s+(\d{4}[.-]\d{2}[.-]\d{2}\s+\d{2}:\d{2}(?::\d{2})?)\s+([\d,.]+)((?:\s+(?!\d{5,}\s+(?:buy|sell|balance|credit)\b)(?!0\s+0\s+0\s+[+-]?[\d,.]+\s+Deposit\/Withdrawal)[+-]?[\d,.]+){1,7})/gi;
 
   for (const m of flat.matchAll(pattern1)) {
     const posId = m[1];
@@ -54,7 +62,7 @@ function parseStatementText(rawText: string): {
     const lotSize = parseFloat(m[6].replace(/,/g, ""));
     const closeIso = normalizeDateTimeToIso(m[7]);
     const closePrice = parseFloat(m[8].replace(/,/g, ""));
-    const tailNums = m[10]
+    const tailNums = m[9]
       .trim()
       .split(/\s+/)
       .map((n) => parseFloat(n.replace(/,/g, "")))
@@ -84,7 +92,7 @@ function parseStatementText(rawText: string): {
       close_price: closePrice,
       lot_size: lotSize,
       profit_loss: profitLoss,
-      commission: Math.abs(commission) ? commission : 0,
+      commission: Math.abs(commission) || 0,
       swap: swap || 0,
       open_time: openIso,
       close_time: closeIso,
@@ -93,10 +101,10 @@ function parseStatementText(rawText: string): {
   }
 
   // Pattern 2: Standard MetaTrader 5 Positions PDF:
-  // <YYYY.MM.DD HH:MM:SS> <PositionID> <Symbol> <buy|sell> <Vol> <OpenPrice> [SL] [TP] <YYYY.MM.DD HH:MM:SS> <ClosePrice> <Comm> <Swap> <Profit>
+  // <YYYY.MM.DD HH:MM(:SS)> <PositionID> <Symbol> <buy|sell> <Vol> <OpenPrice> [SL] [TP] <YYYY.MM.DD HH:MM(:SS)> <ClosePrice> <Comm> <Swap> <Profit>
   if (trades.length === 0) {
     const pattern2 =
-      /(\d{4}[.-]\d{2}[.-]\d{2}\s+\d{2}:\d{2}:\d{2})\s+(\d{5,})\s+([A-Za-z0-9._/#-]+)\s+(buy|sell)\s+([\d,.]+)\s+([\d,.]+)(?:\s+[\d,.]+){0,2}\s+(\d{4}[.-]\d{2}[.-]\d{2}\s+\d{2}:\d{2}:\d{2})\s+([\d,.]+)((?:\s+(?!\d{4}[.-]\d{2}[.-]\d{2}\s+\d{2}:\d{2}:\d{2})[+-]?[\d,.]+){1,5})/gi;
+      /(\d{4}[.-]\d{2}[.-]\d{2}\s+\d{2}:\d{2}(?::\d{2})?)\s+(\d{5,})\s+([A-Za-z0-9._/#-]+)\s+(buy|sell)\s+([\d,.]+)\s+([\d,.]+)(?:\s+[\d,.]+){0,2}\s+(\d{4}[.-]\d{2}[.-]\d{2}\s+\d{2}:\d{2}(?::\d{2})?)\s+([\d,.]+)((?:\s+(?!\d{4}[.-]\d{2}[.-]\d{2}\s+\d{2}:\d{2})[+-]?[\d,.]+){1,5})/gi;
 
     for (const m of flat.matchAll(pattern2)) {
       const openIso = normalizeDateTimeToIso(m[1]);
