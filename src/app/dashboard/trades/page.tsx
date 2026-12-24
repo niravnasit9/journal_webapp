@@ -839,6 +839,25 @@ export default function TradesPage() {
                               C2C BE
                             </span>
                           )}
+                          {(() => {
+                            const shotCount = Array.from(
+                              new Set(
+                                [
+                                  ...(trade.screenshot_urls || []),
+                                  ...(trade.screenshot_url ? [trade.screenshot_url] : []),
+                                  ...(trade.entry_chart_url ? [trade.entry_chart_url] : []),
+                                  ...(trade.exit_chart_url ? [trade.exit_chart_url] : []),
+                                ].filter(Boolean)
+                              )
+                            ).length;
+                            if (shotCount === 0) return null;
+                            return (
+                              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25 inline-flex items-center gap-1">
+                                <i className="las la-camera text-xs" />
+                                {shotCount}
+                              </span>
+                            );
+                          })()}
                         </div>
                       ) : null}
                       <p className="text-[11px] font-mono tabular-nums text-secondary mt-1">
@@ -1021,6 +1040,25 @@ export default function TradesPage() {
                               C2C BE
                             </span>
                           )}
+                          {(() => {
+                            const shotCount = Array.from(
+                              new Set(
+                                [
+                                  ...(trade.screenshot_urls || []),
+                                  ...(trade.screenshot_url ? [trade.screenshot_url] : []),
+                                  ...(trade.entry_chart_url ? [trade.entry_chart_url] : []),
+                                  ...(trade.exit_chart_url ? [trade.exit_chart_url] : []),
+                                ].filter(Boolean)
+                              )
+                            ).length;
+                            if (shotCount === 0) return null;
+                            return (
+                              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25 inline-flex items-center gap-1">
+                                <i className="las la-camera text-xs" />
+                                {shotCount}
+                              </span>
+                            );
+                          })()}
                         </div>
                         <div className="flex items-center gap-1.5 mt-0.5">
                           <span

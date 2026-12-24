@@ -551,24 +551,27 @@ export default function CombinedTradeModal({
                 </div>
 
                 {screenshots.length > 0 && (
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                     {screenshots.map((url, idx) => (
                       <div
                         key={`${url}-${idx}`}
-                        className="relative group rounded-xl overflow-hidden border border-default bg-surface aspect-video"
+                        className="relative group rounded-xl overflow-hidden border border-default bg-slate-950/80 aspect-video"
                       >
                         <img
                           src={url}
                           alt={`Trade screenshot ${idx + 1}`}
                           onClick={() => setLightboxUrl(url)}
-                          className="w-full h-full object-cover cursor-pointer hover:opacity-90 transition-opacity"
+                          className="w-full h-full object-contain cursor-pointer hover:opacity-90 transition-opacity"
                         />
                         <button
                           type="button"
-                          onClick={() => handleRemoveScreenshot(url)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleRemoveScreenshot(url);
+                          }}
                           title="Remove screenshot"
                           aria-label="Remove screenshot"
-                          className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-black/70 hover:bg-rose-600 text-white flex items-center justify-center text-xs cursor-pointer transition-colors"
+                          className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-black/75 hover:bg-rose-600 text-white flex items-center justify-center text-xs cursor-pointer transition-colors"
                         >
                           <i className="las la-times" />
                         </button>

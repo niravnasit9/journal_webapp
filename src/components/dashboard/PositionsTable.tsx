@@ -66,6 +66,7 @@ export default function PositionsTable({
   const [combining, setCombining] = useState(false);
   const [cleaningDuplicates, setCleaningDuplicates] = useState(false);
   const [dismissedClusters, setDismissedClusters] = useState<string[]>([]);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
 
   // Detect duplicate trades (either repeated top-level trades OR trades already inside combined_entries)
   const duplicateIds = useMemo(() => {
@@ -626,6 +627,16 @@ export default function PositionsTable({
 
                       const strategyObj = strategies.find((s) => s.id === t.strategy_id);
                       const isCombined = Boolean(t.combined_entries && t.combined_entries.length > 1);
+                      const shots = Array.from(
+                        new Set(
+                          [
+                            ...(t.screenshot_urls || []),
+                            ...(t.screenshot_url ? [t.screenshot_url] : []),
+                            ...(t.entry_chart_url ? [t.entry_chart_url] : []),
+                            ...(t.exit_chart_url ? [t.exit_chart_url] : []),
+                          ].filter(Boolean)
+                        )
+                      );
 
                       return (
                         <div
@@ -671,7 +682,34 @@ export default function PositionsTable({
                                     {(t as any).domestic_segment}
                                   </span>
                                 )}
+                                {shots.length > 0 && (
+                                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25 inline-flex items-center gap-1">
+                                    <i className="las la-camera text-xs" />
+                                    {shots.length}
+                                  </span>
+                                )}
                               </div>
+                              {shots.length > 0 && (
+                                <div className="flex items-center gap-1.5 mt-1.5 overflow-x-auto no-scrollbar">
+                                  {shots.slice(0, 4).map((url, sIdx) => (
+                                    <img
+                                      key={`${url}-${sIdx}`}
+                                      src={url}
+                                      alt={`Screenshot ${sIdx + 1}`}
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        setPreviewUrl(url);
+                                      }}
+                                      className="w-12 h-8 rounded-md object-cover border border-default bg-elevated hover:border-blue-500 transition-colors cursor-pointer shrink-0"
+                                    />
+                                  ))}
+                                  {shots.length > 4 && (
+                                    <span className="text-[10px] font-mono font-bold text-secondary px-1.5">
+                                      +{shots.length - 4}
+                                    </span>
+                                  )}
+                                </div>
+                              )}
                               <p className="text-[11px] text-muted font-mono mt-0.5">
                                 {getLocalJsDate(t.open_time)
                                   ? `Open: ${formatTradeDate(t.open_time)} · Close: ${formatTradeDate(
@@ -798,6 +836,28 @@ export default function PositionsTable({
         }}
         onUncombined={onTradesUncombined}
       />
+
+      {previewUrl && (
+        <div
+          className="fixed inset-0 z-[10000] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setPreviewUrl(null)}
+        >
+          <button
+            type="button"
+            onClick={() => setPreviewUrl(null)}
+            className="absolute top-4 right-4 w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center text-xl cursor-pointer"
+            aria-label="Close preview"
+          >
+            <i className="las la-times" />
+          </button>
+          <img
+            src={previewUrl}
+            alt="Trade screenshot"
+            onClick={(e) => e.stopPropagation()}
+            className="max-w-full max-h-[88vh] rounded-xl shadow-2xl object-contain"
+          />
+        </div>
+      )}
     </div>
   );
 }
