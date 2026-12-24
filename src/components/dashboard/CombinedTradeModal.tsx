@@ -97,6 +97,44 @@ export default function CombinedTradeModal({
   const isCombined = Boolean(trade.combined_entries && trade.combined_entries.length > 1);
   const activeStrategy = strategies.find((s) => s.id === strategyId);
 
+  const compressImageToDataUrl = (file: File): Promise<string> =>
+    new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error("Failed to read file"));
+      reader.onload = () => {
+        const rawUrl = String(reader.result || "");
+        // Keep GIFs or small files (< 1.5MB) untouched
+        if (file.type === "image/gif" || file.size <= 1.5 * 1024 * 1024) {
+          resolve(rawUrl);
+          return;
+        }
+        const img = new Image();
+        img.onerror = () => resolve(rawUrl);
+        img.onload = () => {
+          const maxDim = 1600;
+          let w = img.width;
+          let h = img.height;
+          if (w > maxDim || h > maxDim) {
+            const ratio = Math.min(maxDim / w, maxDim / h);
+            w = Math.round(w * ratio);
+            h = Math.round(h * ratio);
+          }
+          const canvas = document.createElement("canvas");
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext("2d");
+          if (!ctx) {
+            resolve(rawUrl);
+            return;
+          }
+          ctx.drawImage(img, 0, 0, w, h);
+          resolve(canvas.toDataURL("image/jpeg", 0.85));
+        };
+        img.src = rawUrl;
+      };
+      reader.readAsDataURL(file);
+    });
+
   const handleUploadScreenshots = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
     e.target.value = "";
@@ -112,16 +150,11 @@ export default function CombinedTradeModal({
       const uploadedUrls: string[] = [];
 
       for (const file of files) {
-        if (file.size > 10 * 1024 * 1024) {
-          toast.error(`${file.name} is larger than 10MB`);
+        if (file.size > 15 * 1024 * 1024) {
+          toast.error(`${file.name} is larger than 15MB`);
           continue;
         }
-        const dataUrl = await new Promise<string>((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onload = () => resolve(String(reader.result || ""));
-          reader.onerror = () => reject(new Error("Failed to read file"));
-          reader.readAsDataURL(file);
-        });
+        const dataUrl = await compressImageToDataUrl(file);
 
         const res = await fetch("/api/upload", {
           method: "POST",
@@ -131,9 +164,15 @@ export default function CombinedTradeModal({
           },
           body: JSON.stringify({ image: dataUrl }),
         });
-        const json = await res.json();
+        const text = await res.text();
+        let json: any = null;
+        try {
+          json = JSON.parse(text);
+        } catch {
+          // non-JSON response (e.g. 413 Payload Too Large)
+        }
         if (!res.ok || !json?.url) {
-          throw new Error(json?.error || `Failed to upload ${file.name}`);
+          throw new Error(json?.error || `Upload failed (${res.status}) for ${file.name}`);
         }
         uploadedUrls.push(json.url);
       }

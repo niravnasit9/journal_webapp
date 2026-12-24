@@ -41,10 +41,21 @@ export async function POST(request: Request) {
       );
     }
 
+    const publicKey = process.env.IMAGEKIT_PUBLIC_KEY || "";
+    const privateKey = process.env.IMAGEKIT_PRIVATE_KEY || "";
+    const urlEndpoint = process.env.NEXT_PUBLIC_IMAGEKIT_URL_ENDPOINT || "";
+
+    if (!publicKey || !privateKey || !urlEndpoint) {
+      return NextResponse.json(
+        { error: "ImageKit credentials are not configured on the server." },
+        { status: 500 }
+      );
+    }
+
     const imagekit = new ImageKit({
-      publicKey: process.env.IMAGEKIT_PUBLIC_KEY || "",
-      privateKey: process.env.IMAGEKIT_PRIVATE_KEY || "",
-      urlEndpoint: process.env.NEXT_PUBLIC_IMAGEKIT_URL_ENDPOINT || "",
+      publicKey,
+      privateKey,
+      urlEndpoint,
     });
 
     const uploadResponse = await imagekit.upload({
@@ -54,10 +65,10 @@ export async function POST(request: Request) {
     });
 
     return NextResponse.json({ url: uploadResponse.url });
-  } catch (error) {
+  } catch (error: any) {
     console.error("ImageKit Upload Error:", error);
     return NextResponse.json(
-      { error: "Failed to upload image" },
+      { error: error?.message || "Failed to upload image" },
       { status: 500 }
     );
   }
